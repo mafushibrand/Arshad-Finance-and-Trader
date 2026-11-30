@@ -7,6 +7,7 @@ def update(rel, fn):
  if n!=s: p.write_text(n,encoding="utf-8"); print("Updated",rel)
 
 def inventory(s):
+ s=s.replace('uiState.word("Add new product", "نیا سامان شامل کریں")','uiState.word("Add New Product", "نیا سامان شامل کریں")',1)
  if "import coil.compose.AsyncImage" not in s:
   s=s.replace("import androidx.compose.ui.unit.sp\n","import androidx.compose.ui.unit.sp\nimport androidx.compose.ui.layout.ContentScale\nimport coil.compose.AsyncImage\n",1)
  s=s.replace('leadingEmoji: String = "",\n  controls:', 'leadingEmoji: String = "", imageUri: String = "",\n  controls:',1)
