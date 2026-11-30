@@ -63,7 +63,7 @@ if "import androidx.compose.ui.platform.testTag" not in s:
     anchor = "import androidx.compose.ui.unit.dp"
     if anchor not in s:
         raise SystemExit("PremiumInventoryScreen import anchor missing; refusing unsafe rewrite")
-    s = s.replace(anchor, anchor + "\\nimport androidx.compose.ui.platform.testTag", 1)
+    s = s.replace(anchor, anchor + "\nimport androidx.compose.ui.platform.testTag", 1)
 p.write_text(s, encoding="utf-8")
 
 p = root / "app/src/test/java/com/example/StockKhataPremiumDesignTest.kt"
@@ -72,7 +72,7 @@ if "import androidx.compose.ui.test.onNodeWithTag" not in s:
     anchor = "import androidx.compose.ui.test.onNodeWithText"
     if anchor not in s:
         raise SystemExit("Stock test tag import anchor missing; refusing unsafe rewrite")
-    s = s.replace(anchor, anchor + "\\nimport androidx.compose.ui.test.onNodeWithTag", 1)
+    s = s.replace(anchor, anchor + "\nimport androidx.compose.ui.test.onNodeWithTag", 1)
 if "import androidx.compose.ui.test.performScrollToIndex" not in s:
     anchor = "import androidx.compose.ui.test.performScrollTo"
     s = s.replace(anchor, "import androidx.compose.ui.test.performScrollToIndex", 1)
