@@ -6,9 +6,10 @@ p = root / "app/src/main/java/com/example/ui/screens/PremiumInventoryScreen.kt"
 s = p.read_text(encoding="utf-8")
 old = "    }\n        }\n      }\n    }\n    if (visible.isEmpty()) item {"
 new = "    }\n    if (visible.isEmpty()) item {"
-if old not in s:
+if old in s:
+    s = s.replace(old, new, 1)
+elif "    if (visible.isEmpty()) item {" not in s:
     raise SystemExit("Unexpected Stock insight block braces; refusing unsafe rewrite")
-s = s.replace(old, new, 1)
 old_group = "            val group = products.filter { it.category.equals(category, true) }"
 new_group = """            val group = products.filter { product ->
               val d = runCatching { JSONObject(product.detailsJson) }.getOrDefault(JSONObject())
@@ -24,8 +25,19 @@ old = """      } }
     } else {"""
 new = """      }
     } else {"""
-if old not in s:
+if old in s:
+    s = s.replace(old, new, 1)
+elif "Bills overdue 30+ days" not in s:
     raise SystemExit("Unexpected Khata customer-detail scope; refusing unsafe rewrite")
-p.write_text(s.replace(old, new, 1), encoding="utf-8")
+p.write_text(s, encoding="utf-8")
 
-print("Fixed Stock insights and Khata customer-detail composable scopes.")
+# Scroll the LazyColumn to the product row before tapping it; the insights
+# panel is above the list and the product is not initially composed on screen.
+p = root / "app/src/test/java/com/example/StockKhataPremiumDesignTest.kt"
+s = p.read_text(encoding="utf-8")
+if "import androidx.compose.ui.test.hasScrollAction" not in s:
+    s = s.replace("import androidx.compose.ui.test.onNodeWithText", "import androidx.compose.ui.test.onNodeWithText\nimport androidx.compose.ui.test.hasScrollAction\nimport androidx.compose.ui.test.hasText\nimport androidx.compose.ui.test.performScrollToNode")
+s = s.replace('    compose.onNodeWithText("Premium Rice").performClick()', '    compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))\n    compose.onNodeWithText("Premium Rice").performClick()')
+p.write_text(s, encoding="utf-8")
+
+print("Fixed Stock insights and Khata customer-detail scopes; updated Stock detail test scrolling.")
