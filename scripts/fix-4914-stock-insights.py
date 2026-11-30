@@ -17,4 +17,13 @@ new_group = """            val group = products.filter { product ->
 if old_group in s:
     s = s.replace(old_group, new_group, 1)
 p.write_text(s, encoding="utf-8")
-print("Fixed Stock insights scope and Urdu category valuation grouping.")
+
+p = root / "app/src/main/java/com/example/ui/screens/PremiumBillingScreen.kt"
+s = p.read_text(encoding="utf-8")
+old = "      } }\\n    } else {"
+new = "      }\\n    } else {"
+if old not in s:
+    raise SystemExit("Unexpected Khata customer-detail scope; refusing unsafe rewrite")
+p.write_text(s.replace(old, new, 1), encoding="utf-8")
+
+print("Fixed Stock insights and Khata customer-detail composable scopes.")
