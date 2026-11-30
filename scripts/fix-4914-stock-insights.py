@@ -31,18 +31,15 @@ elif "Bills overdue 30+ days" not in s:
     raise SystemExit("Unexpected Khata customer-detail scope; refusing unsafe rewrite")
 p.write_text(s, encoding="utf-8")
 
-# Select the vertical LazyColumn explicitly. A nested horizontal scroller also
-# exposes ScrollBy semantics, so an unqualified onNode(hasScrollAction()) is ambiguous.
 p = root / "app/src/test/java/com/example/StockKhataPremiumDesignTest.kt"
 s = p.read_text(encoding="utf-8")
 if "import androidx.compose.ui.test.onAllNodes" not in s:
     s = s.replace("import androidx.compose.ui.test.onNodeWithText", "import androidx.compose.ui.test.onNodeWithText\nimport androidx.compose.ui.test.onAllNodes")
-old_line = '    compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))'
-new_line = '    compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))'
-if old_line in s:
-    s = s.replace(old_line, new_line, 1)
-elif new_line not in s:
-    raise SystemExit("Expected stock scroll test line not found; refusing unsafe rewrite")
+if 'compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))' in s:
+    s = s.replace('compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))', 'compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))')
+elif 'compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))' not in s:
+    if 'compose.onNodeWithText("Premium Rice").performClick()' not in s:
+        raise SystemExit("Stock product test anchor not found; refusing unsafe rewrite")
+    s = s.replace('    compose.onNodeWithText("Premium Rice").performClick()', '    compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))\n    compose.onNodeWithText("Premium Rice").performClick()', 1)
 p.write_text(s, encoding="utf-8")
-
 print("Fixed Stock insights and Khata customer-detail scopes; selected vertical list in Stock UI test.")
