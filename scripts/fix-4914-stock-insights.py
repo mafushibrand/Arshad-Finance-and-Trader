@@ -20,8 +20,10 @@ p.write_text(s, encoding="utf-8")
 
 p = root / "app/src/main/java/com/example/ui/screens/PremiumBillingScreen.kt"
 s = p.read_text(encoding="utf-8")
-old = "      } }\\n    } else {"
-new = "      }\\n    } else {"
+old = """      } }
+    } else {"""
+new = """      }
+    } else {"""
 if old not in s:
     raise SystemExit("Unexpected Khata customer-detail scope; refusing unsafe rewrite")
 p.write_text(s.replace(old, new, 1), encoding="utf-8")
