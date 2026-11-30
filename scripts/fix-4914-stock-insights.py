@@ -33,14 +33,20 @@ p.write_text(s, encoding="utf-8")
 
 p = root / "app/src/test/java/com/example/StockKhataPremiumDesignTest.kt"
 s = p.read_text(encoding="utf-8")
-s = s.replace("import androidx.compose.ui.test.onAllNodes\n", "")
-if "import androidx.compose.ui.test.hasScrollToIndexAction" not in s:
-    s = s.replace("import androidx.compose.ui.test.hasScrollAction", "import androidx.compose.ui.test.hasScrollAction\nimport androidx.compose.ui.test.hasScrollToIndexAction")
-s = s.replace('compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))', 'compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))')
-s = s.replace('compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))', 'compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))')
-if 'compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))' not in s:
+s = s.replace("import androidx.compose.ui.test.onAllNodes\\n", "")
+s = s.replace("import androidx.compose.ui.test.hasScrollToIndexAction\\n", "")
+if "import androidx.compose.ui.test.performScrollTo" not in s:
+    anchor = "import androidx.compose.ui.test.onNodeWithText"
+    if anchor not in s:
+        raise SystemExit("Stock test import anchor missing; refusing unsafe rewrite")
+    s = s.replace(anchor, anchor + "\\nimport androidx.compose.ui.test.performScrollTo", 1)
+# Scroll the target product node into view through Compose's supported child-scroll API.
+s = s.replace('compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))', 'compose.onNodeWithText("Premium Rice").performScrollTo()')
+s = s.replace('compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))', 'compose.onNodeWithText("Premium Rice").performScrollTo()')
+s = s.replace('compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))', 'compose.onNodeWithText("Premium Rice").performScrollTo()')
+if 'compose.onNodeWithText("Premium Rice").performScrollTo()' not in s:
     if 'compose.onNodeWithText("Premium Rice").performClick()' not in s:
         raise SystemExit("Stock product test anchor not found; refusing unsafe rewrite")
-    s = s.replace('    compose.onNodeWithText("Premium Rice").performClick()', '    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))\n    compose.onNodeWithText("Premium Rice").performClick()', 1)
+    s = s.replace('    compose.onNodeWithText("Premium Rice").performClick()', '    compose.onNodeWithText("Premium Rice").performScrollTo()\\n    compose.onNodeWithText("Premium Rice").performClick()', 1)
 p.write_text(s, encoding="utf-8")
-print("Fixed Stock insights and Khata customer-detail scopes; target the vertical LazyColumn via ScrollToIndex.")
+print("Fixed Stock insights and Khata customer-detail scopes; use supported performScrollTo child semantics.")
