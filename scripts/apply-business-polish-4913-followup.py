@@ -22,7 +22,7 @@ def translator(s):
  if "import androidx.activity.compose.BackHandler" not in s:
   s=s.replace("package com.example.ui.screens\n","package com.example.ui.screens\n\nimport androidx.activity.compose.BackHandler",1)
  if "import androidx.compose.material.icons.filled.ArrowBack" not in s:
-  s=s.replace("import androidx.compose.material.icons.filled.ContentCopy\\n","import androidx.compose.material.icons.filled.ArrowBack\\nimport androidx.compose.material.icons.filled.ContentCopy\\n",1)
+  s=s.replace("import androidx.compose.material.icons.filled.ContentCopy\n","import androidx.compose.material.icons.filled.ArrowBack\nimport androidx.compose.material.icons.filled.ContentCopy\n",1)
  s=s.replace("fun TranslationCenterScreen(state: FinanceUiState) {","fun TranslationCenterScreen(state: FinanceUiState, onBack:()->Unit = {}) {",1)
  s=s.replace("""  val context=LocalContext.current
   val scope= rememberCoroutineScope()""","""  val context=LocalContext.current
