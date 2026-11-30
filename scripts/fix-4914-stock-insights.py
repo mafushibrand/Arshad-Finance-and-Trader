@@ -33,13 +33,14 @@ p.write_text(s, encoding="utf-8")
 
 p = root / "app/src/test/java/com/example/StockKhataPremiumDesignTest.kt"
 s = p.read_text(encoding="utf-8")
-if "import androidx.compose.ui.test.onAllNodes" not in s:
-    s = s.replace("import androidx.compose.ui.test.onNodeWithText", "import androidx.compose.ui.test.onNodeWithText\nimport androidx.compose.ui.test.onAllNodes")
-if 'compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))' in s:
-    s = s.replace('compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))', 'compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))')
-elif 'compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))' not in s:
+s = s.replace("import androidx.compose.ui.test.onAllNodes\n", "")
+if "import androidx.compose.ui.test.hasScrollToIndexAction" not in s:
+    s = s.replace("import androidx.compose.ui.test.hasScrollAction", "import androidx.compose.ui.test.hasScrollAction\nimport androidx.compose.ui.test.hasScrollToIndexAction")
+s = s.replace('compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))', 'compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))')
+s = s.replace('compose.onNode(hasScrollAction()).performScrollToNode(hasText("Premium Rice"))', 'compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))')
+if 'compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))' not in s:
     if 'compose.onNodeWithText("Premium Rice").performClick()' not in s:
         raise SystemExit("Stock product test anchor not found; refusing unsafe rewrite")
-    s = s.replace('    compose.onNodeWithText("Premium Rice").performClick()', '    compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Premium Rice"))\n    compose.onNodeWithText("Premium Rice").performClick()', 1)
+    s = s.replace('    compose.onNodeWithText("Premium Rice").performClick()', '    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium Rice"))\n    compose.onNodeWithText("Premium Rice").performClick()', 1)
 p.write_text(s, encoding="utf-8")
-print("Fixed Stock insights and Khata customer-detail scopes; selected vertical list in Stock UI test.")
+print("Fixed Stock insights and Khata customer-detail scopes; target the vertical LazyColumn via ScrollToIndex.")
