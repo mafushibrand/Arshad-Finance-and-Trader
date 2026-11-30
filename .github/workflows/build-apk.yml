@@ -427,7 +427,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base64 -d "$GITHUB_WORKSPACE/scripts/apply-business-polish-4913.py.gz.b64" | gzip -dc > "$GITHUB_WORKSPACE/scripts/apply-business-polish-4913.py"
+          cat "$GITHUB_WORKSPACE"/scripts/4913-patch-part-*.b64 | base64 -d | gzip -dc > "$GITHUB_WORKSPACE/scripts/apply-business-polish-4913.py"
           python3 "$GITHUB_WORKSPACE/scripts/apply-business-polish-4913.py" "$PROJECT_DIR"
 
       - name: Set update-compatible release version 4.9.13
