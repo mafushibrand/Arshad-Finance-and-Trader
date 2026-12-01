@@ -192,8 +192,8 @@ fun InventoryScreen('''
 p=root/"app/src/test/java/com/example/StockKhataPremiumDesignTest.kt"
 s=p.read_text(encoding="utf-8")
 if "import androidx.compose.ui.test.onAllNodesWithText" not in s:
-    s=s.replace("import androidx.compose.ui.test.onNodeWithText\\n","import androidx.compose.ui.test.onNodeWithText\\nimport androidx.compose.ui.test.onAllNodesWithText\\n",1)
-anchor='  @Test fun khataUrdu() = renderKhata(AppLanguage.URDU)\\n'
+    s=s.replace("import androidx.compose.ui.test.onNodeWithText\n","import androidx.compose.ui.test.onNodeWithText\nimport androidx.compose.ui.test.onAllNodesWithText\n",1)
+anchor='  @Test fun khataUrdu() = renderKhata(AppLanguage.URDU)\n'
 if "khataSupplierLedgerAndRemovedMoreTools" not in s:
     test='''  @Test fun khataSupplierLedgerAndRemovedMoreTools() {
     val supplier=Customer(id=2,name="Premium Supplies",phone="03001112222",currentBalance=4200.0,
