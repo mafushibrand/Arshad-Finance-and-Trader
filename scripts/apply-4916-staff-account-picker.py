@@ -2,6 +2,7 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])/"app/src/main/java/com/example/ui/screens/StaffBookScreen.kt"
 s=p.read_text(encoding="utf-8")
+if "import androidx.compose.foundation.lazy.items" not in s:s=s.replace("import androidx.compose.foundation.layout.*\\n","import androidx.compose.foundation.layout.*\\nimport androidx.compose.foundation.lazy.items\\n",1)
 s=s.replace('val meta=JSONObject(staff.payload);val rows=attendance.filter {it.party==staff.id};val paid=payroll.filter {it.party==staff.id}.sumOf {it.amount}',
 'val meta=JSONObject(staff.payload);val rows=attendance.filter {it.party==staff.id};val paid=payroll.filter {it.party==staff.id}.sumOf {it.amount};val earned=rows.sumOf {it.amount}*(staff.amount/30.0)')
 s=s.replace('Text("${state.word("Days recorded","درج حاضری")}: ${rows.size} • ${state.word("Paid","ادا شدہ")}: ${state.money(paid)}",style=MaterialTheme.typography.bodySmall)',
