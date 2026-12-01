@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       version:
-        description: APK version (for example 4.9.16)
+        description: APK version (for example 4.9.17)
         required: true
         type: string
 
