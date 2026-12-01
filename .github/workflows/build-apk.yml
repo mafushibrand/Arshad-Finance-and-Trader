@@ -553,8 +553,8 @@ jobs:
               gradle_file.write_text(build, encoding="utf-8")
           test = test_file.read_text(encoding="utf-8")
           if "org.robolectric.RobolectricTestRunner" not in test:
-              test = test.replace("import org.junit.Test", "import org.junit.Test\\nimport org.junit.runner.RunWith\\nimport org.robolectric.RobolectricTestRunner\\nimport org.robolectric.annotation.Config", 1)
-              test = test.replace("class SupplierLedgerWorkflowTest {", "@RunWith(RobolectricTestRunner::class)\\n@Config(sdk=[28])\\nclass SupplierLedgerWorkflowTest {", 1)
+              test = test.replace("import org.junit.Test", "import org.junit.Test"+chr(10)+"import org.junit.runner.RunWith"+chr(10)+"import org.robolectric.RobolectricTestRunner"+chr(10)+"import org.robolectric.annotation.Config", 1)
+              test = test.replace("class SupplierLedgerWorkflowTest {", "@RunWith(RobolectricTestRunner::class)"+chr(10)+"@Config(sdk=[28])"+chr(10)+"class SupplierLedgerWorkflowTest {", 1)
               test_file.write_text(test, encoding="utf-8")
           print("Configured Maven Central mirror and Robolectric test runner.")
           PY
