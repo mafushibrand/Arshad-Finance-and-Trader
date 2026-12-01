@@ -2,9 +2,13 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])/"app/src/main/java/com/example/ui/screens/StaffBookScreen.kt"
 s=p.read_text(encoding="utf-8")
+op=root/"app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt"
+ops=op.read_text(encoding="utf-8")
 bad='if(section=="STAFF") { StaffBookScreen(state,viewModel){section="JOB"}; return }'+chr(92)+'n  PremiumPage'
 good='if(section=="STAFF") { StaffBookScreen(state,viewModel){section="JOB"}; return }'+chr(10)+'  PremiumPage'
-if bad in s:s=s.replace(bad,good,1)
+if bad in ops:
+    ops=ops.replace(bad,good,1)
+    op.write_text(ops,encoding="utf-8")
 if "import androidx.compose.foundation.lazy.items" not in s:s=s.replace("import androidx.compose.foundation.layout.*\n","import androidx.compose.foundation.layout.*\nimport androidx.compose.foundation.lazy.items\n",1)
 s=s.replace('val meta=JSONObject(staff.payload);val rows=attendance.filter {it.party==staff.id};val paid=payroll.filter {it.party==staff.id}.sumOf {it.amount}',
 'val meta=JSONObject(staff.payload);val rows=attendance.filter {it.party==staff.id};val paid=payroll.filter {it.party==staff.id}.sumOf {it.amount};val earned=rows.sumOf {it.amount}*(staff.amount/30.0)')
