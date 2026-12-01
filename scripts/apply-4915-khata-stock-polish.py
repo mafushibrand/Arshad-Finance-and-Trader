@@ -47,7 +47,7 @@ insert='''    item {
           FilterChip(selected=partyFilter==0,onClick={partyFilter=0;filter=0;search="";selectedCustomerId=0L},
             label={Text(uiState.word("Customers","گاہک"))},modifier=Modifier.weight(1f))
           FilterChip(selected=partyFilter==1,onClick={partyFilter=1;filter=0;search="";selectedCustomerId=0L},
-            label={Text(uiState.word("Suppliers","سپلائرز"))},modifier=Modifier.weight(1f))
+            label={Text(uiState.word("Suppliers","سپلائرز"))},modifier=Modifier.weight(1f).testTag("khata_suppliers_filter"))
         }
       }
     }
@@ -201,7 +201,7 @@ if "khataSupplierLedgerAndRemovedMoreTools" not in s:
     } }
     compose.onNodeWithText("More Khata tools").assertDoesNotExist()
     compose.onNodeWithTag("premium-page-list").performScrollToIndex(3)
-    compose.onNodeWithText("Suppliers").performClick()
+    compose.onNodeWithTag("khata_suppliers_filter").performClick()
     compose.onNodeWithText("To pay").assertExists()
     compose.onNodeWithTag("premium-page-list").performScrollToIndex(7)
     compose.onNodeWithText("Premium Supplies").performClick()
