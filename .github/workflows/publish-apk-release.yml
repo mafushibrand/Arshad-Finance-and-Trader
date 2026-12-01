@@ -38,7 +38,7 @@ jobs:
           test -n "$ARTIFACT_NAME"
           VERSION="${ARTIFACT_NAME#ArshadFinance-}"
           VERSION="${VERSION%-APK}"
-          [[ "$VERSION" =~ ^4\\.[0-9]+\\.[0-9]+$ ]]
+          [[ "$VERSION" =~ ^4\.[0-9]+\.[0-9]+$ ]]
           gh run download "$RUN_ID" --repo mafushibrand/Arshad-Finance-and-Trader --name "$ARTIFACT_NAME" --dir dist
           APK="dist/ArshadFinance-$VERSION.apk"
           test -s "$APK"
