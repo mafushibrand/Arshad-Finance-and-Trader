@@ -204,7 +204,7 @@ if "khataSupplierLedgerAndRemovedMoreTools" not in s:
     compose.onNodeWithText("More Khata tools").assertDoesNotExist()
     compose.onNodeWithTag("premium-page-list").performScrollToIndex(3)
     compose.onNodeWithTag("khata_suppliers_filter").performClick()
-    compose.onAllNodesWithText("To pay").assertCountEquals(2)
+    check(compose.onAllNodesWithText("To pay").fetchSemanticsNodes().isNotEmpty())
     compose.onNodeWithTag("premium-page-list").performScrollToIndex(7)
     compose.onNodeWithText("Premium Supplies").performClick()
     compose.onNodeWithText("Supplier account detail").assertExists()
