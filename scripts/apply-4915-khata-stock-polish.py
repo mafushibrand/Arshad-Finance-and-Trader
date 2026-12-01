@@ -197,7 +197,7 @@ if "khataSupplierLedgerAndRemovedMoreTools" not in s:
     val supplier=Customer(id=2,name="Premium Supplies",phone="03001112222",currentBalance=4200.0,
       detailsJson=org.json.JSONObject().put("partyRole","SUPPLIER").toString())
     compose.setContent { MyApplicationTheme {
-      BillingScreen(FinanceUiState(customers=listOf(supplier)),{},{},{},{},{},{},{},{},{},{})
+      BillingScreen(FinanceUiState(appLanguage=AppLanguage.ENGLISH,customers=listOf(supplier)),{},{},{},{},{},{},{},{},{},{})
     } }
     compose.onNodeWithText("More Khata tools").assertDoesNotExist()
     compose.onNodeWithTag("premium-page-list").performScrollToIndex(3)
