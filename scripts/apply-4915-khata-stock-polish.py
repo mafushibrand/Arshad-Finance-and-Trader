@@ -200,8 +200,10 @@ if "khataSupplierLedgerAndRemovedMoreTools" not in s:
       BillingScreen(FinanceUiState(customers=listOf(supplier)),{},{},{},{},{},{},{},{},{},{})
     } }
     compose.onNodeWithText("More Khata tools").assertDoesNotExist()
+    compose.onNodeWithTag("premium-page-list").performScrollToIndex(3)
     compose.onNodeWithText("Suppliers").performClick()
     compose.onNodeWithText("To pay").assertExists()
+    compose.onNodeWithTag("premium-page-list").performScrollToIndex(7)
     compose.onNodeWithText("Premium Supplies").performClick()
     compose.onNodeWithText("Supplier account detail").assertExists()
   }
