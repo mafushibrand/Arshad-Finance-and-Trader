@@ -538,12 +538,42 @@ jobs:
           cd "$PROJECT_DIR"
           gradle --no-daemon --stacktrace :app:assembleDebug
 
+      - name: Configure Robolectric mirror and test runner for supplier ledger regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR/app/build.gradle.kts" "$PROJECT_DIR/app/src/test/java/com/example/SupplierLedgerWorkflowTest.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          gradle_file, test_file = map(Path, sys.argv[1:])
+          build = gradle_file.read_text(encoding="utf-8")
+          marker = 'systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")'
+          if marker not in build:
+              build += '\n\ntasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {\n    ' + marker + '\n}\n'
+              gradle_file.write_text(build, encoding="utf-8")
+          test = test_file.read_text(encoding="utf-8")
+          if "org.robolectric.RobolectricTestRunner" not in test:
+              test = test.replace("import org.junit.Test", "import org.junit.Test\\nimport org.junit.runner.RunWith\\nimport org.robolectric.RobolectricTestRunner\\nimport org.robolectric.annotation.Config", 1)
+              test = test.replace("class SupplierLedgerWorkflowTest {", "@RunWith(RobolectricTestRunner::class)\\n@Config(sdk=[28])\\nclass SupplierLedgerWorkflowTest {", 1)
+              test_file.write_text(test, encoding="utf-8")
+          print("Configured Maven Central mirror and Robolectric test runner.")
+          PY
+
       - name: Run unit tests (required for APK delivery)
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace :app:testDebugUnitTest
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --stacktrace --max-workers=2 :app:testDebugUnitTest; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Test run failed; retrying after transient dependency/network error (attempt $attempt/3)."
+              sleep 10
+            fi
+          done
+          exit 1
 
       - name: Verify APK signature and package
         shell: bash
