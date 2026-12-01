@@ -453,6 +453,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 "$GITHUB_WORKSPACE/scripts/apply-4916-digikhata-workflows.py" "$PROJECT_DIR"
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4916-staff-account-picker.py" "$PROJECT_DIR"
 
       - name: Set update-compatible release version 4.9.16
         shell: bash
