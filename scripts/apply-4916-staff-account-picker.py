@@ -1,6 +1,7 @@
 from pathlib import Path
 import sys
-p=Path(sys.argv[1])/"app/src/main/java/com/example/ui/screens/StaffBookScreen.kt"
+root=Path(sys.argv[1])
+p=root/"app/src/main/java/com/example/ui/screens/StaffBookScreen.kt"
 s=p.read_text(encoding="utf-8")
 op=root/"app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt"
 ops=op.read_text(encoding="utf-8")
