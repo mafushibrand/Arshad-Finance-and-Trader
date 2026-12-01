@@ -212,4 +212,14 @@ if "khataSupplierLedgerAndRemovedMoreTools" not in s:
     if anchor not in s: raise SystemExit("Khata supplier regression test anchor missing")
     s=s.replace(anchor,test+anchor,1)
     p.write_text(s,encoding="utf-8")
+
+# The insights panel is a later lazy-list item after the redesigned taller tool tiles.
+p=root/"app/src/test/java/com/example/StockKhataPremiumDesignTest.kt"
+s=p.read_text(encoding="utf-8")
+old='    compose.onNodeWithText(if(language == AppLanguage.URDU) "اسٹاک تجزیہ" else "Stock insights").performClick()\n'
+new=old+'    compose.onNodeWithTag("premium-page-list").performScrollToIndex(6)\n'
+if old not in s: raise SystemExit("Stock insights scroll test anchor missing")
+s=s.replace(old,new,1)
+p.write_text(s,encoding="utf-8")
+
 print("Khata supplier ledger, More Khata tools removal, premium Stock tools and product detail imagery applied.")
