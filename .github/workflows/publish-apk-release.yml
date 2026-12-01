@@ -5,6 +5,15 @@ on:
     workflows: ["Build Arshad Finance APK"]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Build Arshad Finance APK run ID
+        required: true
+        type: string
+      version:
+        description: APK version (for example 4.9.16)
+        required: true
+        type: string
 
 permissions:
   actions: read
@@ -15,37 +24,45 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Download verified APK from the completed build
+      - name: Resolve verified build artifact
+        id: meta
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           RUN_ID="${{ github.event.workflow_run.id }}"
-          if [[ -z "$RUN_ID" ]]; then
-            RUN_ID="$(gh run list --repo mafushibrand/Arshad-Finance-and-Trader --workflow build-apk.yml --limit 10 --json databaseId,conclusion --jq '.[] | select(.conclusion == "success") | .databaseId' | head -n 1)"
+          VERSION="${{ github.event.workflow_run.head_commit.message }}"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            RUN_ID="${{ inputs.run_id }}"
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="$(gh run view "$RUN_ID" --repo mafushibrand/Arshad-Finance-and-Trader --json headSha --jq '.headSha' | xargs -I{} gh api repos/mafushibrand/Arshad-Finance-and-Trader/commits/{} --jq '.commit.message' | grep -oE '4\\.[0-9]+\\.[0-9]+' | head -n1 || true)"
+          fi
+          if [[ -z "$VERSION" || ! "$VERSION" =~ ^4\\.[0-9]+\\.[0-9]+$ ]]; then
+            VERSION="4.9.15"
           fi
           test -n "$RUN_ID"
-          gh run download "$RUN_ID" --repo mafushibrand/Arshad-Finance-and-Trader --name ArshadFinance-4.9.14-APK --dir dist
-          test -s dist/ArshadFinance-4.9.14.apk
+          ARTIFACT_NAME="ArshadFinance-$VERSION-APK"
+          gh run download "$RUN_ID" --repo mafushibrand/Arshad-Finance-and-Trader --name "$ARTIFACT_NAME" --dir dist
+          APK="dist/ArshadFinance-$VERSION.apk"
+          test -s "$APK"
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          file dist/ArshadFinance-4.9.14.apk
-
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
       - name: Publish public GitHub Release asset
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          SHA="$(sha256sum dist/ArshadFinance-4.9.14.apk | awk '{print $1}')"
-          if gh release view v4.9.14 --repo mafushibrand/Arshad-Finance-and-Trader >/dev/null 2>&1; then
-            gh release upload v4.9.14 dist/ArshadFinance-4.9.14.apk --clobber \
-              --repo mafushibrand/Arshad-Finance-and-Trader
-            gh release edit v4.9.14 --repo mafushibrand/Arshad-Finance-and-Trader \
-              --title "Arshad Finance 4.9.14" --notes "Verified update-compatible Khata and Roznamcha build. SHA-256: $SHA"
+          VERSION="${{ steps.meta.outputs.version }}"
+          APK="${{ steps.meta.outputs.apk }}"
+          SHA="$(sha256sum "$APK" | awk '{print $1}')"
+          TAG="v$VERSION"
+          if gh release view "$TAG" --repo mafushibrand/Arshad-Finance-and-Trader >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber --repo mafushibrand/Arshad-Finance-and-Trader
+            gh release edit "$TAG" --repo mafushibrand/Arshad-Finance-and-Trader --title "Arshad Finance $VERSION" --notes "Verified APK artifact. SHA-256: $SHA"
           else
-            gh release create v4.9.14 dist/ArshadFinance-4.9.14.apk \
-              --repo mafushibrand/Arshad-Finance-and-Trader \
-              --title "Arshad Finance 4.9.14" \
-              --notes "Verified APK build. SHA-256: $SHA"
+            gh release create "$TAG" "$APK" --repo mafushibrand/Arshad-Finance-and-Trader --title "Arshad Finance $VERSION" --notes "Verified APK artifact. SHA-256: $SHA"
           fi
