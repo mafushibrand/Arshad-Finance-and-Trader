@@ -635,21 +635,22 @@ jobs:
               s=s.replace(marker,dialogs+"\n"+marker,1)
 
           old_group='''        filtered.groupBy { SimpleDateFormat("MMMM yyyy",Locale.ENGLISH).format(Date(it.createdAt)) }.forEach { (month, monthMovements) ->
-                  item(key="stock-month-$month") { Text(month,Modifier.fillMaxWidth().padding(top=8.dp,bottom=2.dp),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary) }
-                  items(monthMovements,key={it.id}) { movement ->
+          item(key="stock-month-$month") { Text(month,Modifier.fillMaxWidth().padding(top=8.dp,bottom=2.dp),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary) }
+          items(monthMovements,key={it.id}) { movement ->
           '''
           new_group='''        filtered.groupBy { SimpleDateFormat("yyyy",Locale.ENGLISH).format(Date(it.createdAt)) }.toSortedMap(compareByDescending { it }).forEach { (year, yearMovements) ->
-                  item(key="stock-year-$year") { Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) { Text(year,Modifier.padding(horizontal=15.dp,vertical=10.dp),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer) } }
-                  yearMovements.groupBy { SimpleDateFormat("MMMM",Locale.ENGLISH).format(Date(it.createdAt)) }.forEach { (month, monthMovements) ->
-                  item(key="stock-month-$year-$month") { Text("$month $year",Modifier.fillMaxWidth().padding(top=8.dp,bottom=2.dp),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary) }
-                  items(monthMovements,key={it.id}) { movement ->
+          item(key="stock-year-$year") { Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) { Text(year,Modifier.padding(horizontal=15.dp,vertical=10.dp),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer) } }
+          yearMovements.groupBy { SimpleDateFormat("MMMM",Locale.ENGLISH).format(Date(it.createdAt)) }.forEach { (month, monthMovements) ->
+          item(key="stock-month-$year-$month") { Text("$month $year",Modifier.fillMaxWidth().padding(top=8.dp,bottom=2.dp),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary) }
+          items(monthMovements,key={it.id}) { movement ->
           '''
           if 'key="stock-year-$year"' not in s:
               if old_group not in s: raise SystemExit("Stock movement grouping anchor mismatch")
               s=s.replace(old_group,new_group,1)
               tail='''              click={selectedMovement=movement})
-                  }
-                }
+          }
+          }
+        }
           '''
               if tail not in s: raise SystemExit("Stock movement grouping closing anchor mismatch")
               s=s.replace(tail,'''              click={selectedMovement=movement})
@@ -662,11 +663,11 @@ jobs:
           p=root/"app/src/main/java/com/example/MainActivity.kt"
           s=p.read_text(encoding="utf-8")
           old='''            onDeleteItem = { item -> viewModel.deleteInventoryItem(item) },
-                      onAddToCart = { item -> viewModel.addToCart(item.id, 1.0) },'''
+            onAddToCart = { item -> viewModel.addToCart(item.id, 1.0) },'''
           new='''            onDeleteItem = { item -> viewModel.deleteInventoryItem(item) },
                       onCorrectMovement = { id, quantity, done -> viewModel.businessAction({ correctMovement(id, quantity) }, done) },
                       onRemoveMovement = { id, done -> viewModel.businessAction({ removeMovement(id) }, done) },
-                      onAddToCart = { item -> viewModel.addToCart(item.id, 1.0) },'''
+            onAddToCart = { item -> viewModel.addToCart(item.id, 1.0) },'''
           if "onCorrectMovement = { id, quantity, done" not in s:
               if old not in s: raise SystemExit("MainActivity stock callback anchor mismatch")
               s=s.replace(old,new,1)
