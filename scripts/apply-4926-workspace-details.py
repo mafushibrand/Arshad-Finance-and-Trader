@@ -43,7 +43,7 @@ p.write_text(s,encoding="utf-8")
 p=root/"app/src/main/java/com/example/ui/screens/TradeWorkspaceScreen.kt"
 s=p.read_text(encoding="utf-8")
 old='''    } else AlertDialog(onDismissRequest={selected=null},title={Text(record.title)},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-      Text(record.party+"\\\n"+record.status+"\\\n"+state.money(record.amount))
+      Text(record.party+"\\n"+record.status+"\\n"+state.money(record.amount))
       tradeLines(record.payload).forEach {line->val item=state.inventoryItems.find {it.id==line.itemId};Text((item?.name ?: "#"+line.itemId)+" • "+line.quantity+" "+(item?.unit ?: "")+" • "+state.money(line.quantity*line.price))}
       val data=JSONObject(record.payload)
       if(data.has("reason"))Text(data.optString("reason"))
