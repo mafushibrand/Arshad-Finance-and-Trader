@@ -11,7 +11,9 @@ block='''  private suspend fun adjustMovement(movementId: String, newQuantity: D
     val old=dao.allMovements().firstOrNull { it.id==movementId } ?: error("Movement not found / اسٹاک انٹری نہیں ملی")
     require(old.reason !in listOf("EDIT_CORRECTION","REMOVE_CORRECTION")) { "A correction entry cannot be changed again / تصحیح والی انٹری دوبارہ تبدیل نہیں ہو سکتی" }
     val item=db.financeDao().getInventoryItemById(old.itemId) ?: error("Product not found / پروڈکٹ نہیں ملی")
-    val next=item.currentStock+newQuantity-old.quantity
+    val priorCorrections=dao.allMovements().filter { it.documentId==old.id && it.reason in listOf("EDIT_CORRECTION","REMOVE_CORRECTION") }.sumOf { it.quantity }
+    val effectiveQuantity=old.quantity+priorCorrections
+    val next=item.currentStock+newQuantity-effectiveQuantity
     require(next>=-0.000001) { "Stock cannot become negative / اسٹاک منفی نہیں ہو سکتا" }
     val previous=dao.context() ?: StockContext()
     dao.context(previous.copy(reason=reason,documentId=old.id,createdBy=actor))
@@ -140,4 +142,27 @@ if "onCorrectMovement = { id, quantity, done" not in s:
     if old not in s: raise SystemExit("MainActivity stock callback anchor mismatch")
     s=s.replace(old,new,1)
 p.write_text(s,encoding="utf-8")
-print("Applied stock history edit/reversal, share details, and year/month grouping.")
+
+test=root/"app/src/test/java/com/example/BusinessCoreTest.kt"
+t=test.read_text(encoding="utf-8")
+if "correctingAndRemovingMovementKeepsStockAndAuditHistory" not in t:
+    pos=t.rfind("\n}")
+    if pos<0: raise SystemExit("BusinessCoreTest class end not found")
+    case='''\n  @Test fun correctingAndRemovingMovementKeepsStockAndAuditHistory() = runBlocking {
+    val db=db();try {
+      val dao=db.financeDao();val id=dao.insertInventoryItem(InventoryItem(name="Audit stock",currentStock=10.0))
+      val core=BusinessCore(db);val original=db.businessDao().allMovements().first {it.itemId==id && it.reason=="OPENING"}
+      core.correctMovement(original.id,8.0);assertEquals(8.0,dao.getInventoryItemById(id)!!.currentStock,0.000001)
+      core.correctMovement(original.id,9.0);assertEquals(9.0,dao.getInventoryItemById(id)!!.currentStock,0.000001)
+      core.removeMovement(original.id);assertEquals(0.0,dao.getInventoryItemById(id)!!.currentStock,0.000001)
+      val corrections=db.businessDao().allMovements().filter {it.documentId==original.id}
+      assertEquals(listOf("EDIT_CORRECTION","EDIT_CORRECTION","REMOVE_CORRECTION"),corrections.map {it.reason})
+      assertEquals(-10.0,corrections.sumOf {it.quantity},0.000001)
+      assertEquals(0.0,db.businessDao().derivedStock(id),0.000001)
+    } finally {db.close()}
+  }
+'''
+    t=t[:pos]+case+t[pos:]
+    test.write_text(t,encoding="utf-8")
+
+print("Applied stock history edit/reversal, share details, year/month grouping, and regression test.")
