@@ -6,7 +6,7 @@ p=root/"app/src/main/java/com/example/ui/screens/AdvancedWorkspaceScreen.kt"
 s=p.read_text(encoding="utf-8")
 old='''    else AlertDialog(onDismissRequest={selected=null},title={Text(record.title)},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("${record.party} • ${workflowStatus(state,record.status)}");Text(state.money(record.amount));val d=JSONObject(record.payload)
       if(record.kind=="PRODUCTION_ORDER"){Text("${state.word("Planned quantity","منصوبہ مقدار")}: ${d.optDouble("plannedQuantity")}");Text("${state.word("Batch","بیچ")}: ${d.optString("batch")}")}
-      if(record.kind=="APPOINTMENT"&&d.has("start"))Text("${businessTime(d.getLong("start"))} → ${businessTime(d.getLong("end"))}\\n${d.optString("staff")}")
+      if(record.kind=="APPOINTMENT"&&d.has("start"))Text("${businessTime(d.getLong("start"))} → ${businessTime(d.getLong("end"))}\n${d.optString("staff")}")
       if(record.kind=="RENTAL_CONTRACT"){Text("${state.word("Quantity / deposit","مقدار / ڈپازٹ")}: ${d.optDouble("quantity")} / ${state.money(d.optDouble("deposit"))}");Text("${state.word("Due","واپسی وقت")}: ${businessTime(d.getLong("due"))}")}
       if(owner){when {record.kind=="PRODUCTION_ORDER"&&record.status=="PLANNED"->PremiumButton(state.word("Issue raw materials","خام مال جاری کریں"),{viewModel.advancedAction({issueProduction(record.id)}){done(it)}});record.kind=="PRODUCTION_ORDER"&&record.status=="WIP"->PremiumButton(state.word("Finish production","پیداوار مکمل کریں"),{action="finish"});record.kind=="RENTAL_CONTRACT"&&record.status=="ACTIVE"->PremiumButton(state.word("Return and settle","واپسی اور تصفیہ"),{action="return"});record.kind=="APPOINTMENT"&&record.status in listOf("OPEN","BOOKED")-> {PremiumButton(state.word("Reschedule","وقت تبدیل کریں"),{action="reschedule"});PremiumButton(state.word("Create service invoice","سروس کا بل بنائیں"),{selected=null;billing=record})}}
         if(record.kind=="PRODUCTION_ORDER"&&record.status in listOf("PLANNED","WIP")||record.kind=="APPOINTMENT"&&record.status in listOf("OPEN","BOOKED"))TextButton(onClick={action="cancel"}){Text(state.word("Cancel workflow","منسوخ کریں"))}}
@@ -43,7 +43,7 @@ p.write_text(s,encoding="utf-8")
 p=root/"app/src/main/java/com/example/ui/screens/TradeWorkspaceScreen.kt"
 s=p.read_text(encoding="utf-8")
 old='''    } else AlertDialog(onDismissRequest={selected=null},title={Text(record.title)},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-      Text(record.party+"\\\\n"+record.status+"\\\\n"+state.money(record.amount))
+      Text(record.party+"\\\n"+record.status+"\\\n"+state.money(record.amount))
       tradeLines(record.payload).forEach {line->val item=state.inventoryItems.find {it.id==line.itemId};Text((item?.name ?: "#"+line.itemId)+" • "+line.quantity+" "+(item?.unit ?: "")+" • "+state.money(line.quantity*line.price))}
       val data=JSONObject(record.payload)
       if(data.has("reason"))Text(data.optString("reason"))
