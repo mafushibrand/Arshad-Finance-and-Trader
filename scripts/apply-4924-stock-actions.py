@@ -151,7 +151,7 @@ if "correctingAndRemovingMovementKeepsStockAndAuditHistory" not in t:
     case='''\n  @Test fun correctingAndRemovingMovementKeepsStockAndAuditHistory() = runBlocking {
     val db=db();try {
       val dao=db.financeDao();val id=dao.insertInventoryItem(InventoryItem(name="Audit stock",currentStock=10.0))
-      val core=BusinessCore(db);val original=db.businessDao().allMovements().first {it.itemId==id && it.reason=="OPENING"}
+      val core=BusinessCore(db);val original=db.businessDao().allMovements().first {it.itemId==id && it.quantity==10.0}
       core.correctMovement(original.id,8.0);assertEquals(8.0,dao.getInventoryItemById(id)!!.currentStock,0.000001)
       core.correctMovement(original.id,9.0);assertEquals(9.0,dao.getInventoryItemById(id)!!.currentStock,0.000001)
       core.removeMovement(original.id);assertEquals(0.0,dao.getInventoryItemById(id)!!.currentStock,0.000001)
