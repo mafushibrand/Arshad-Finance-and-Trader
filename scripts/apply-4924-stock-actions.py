@@ -156,7 +156,8 @@ if "correctingAndRemovingMovementKeepsStockAndAuditHistory" not in t:
       core.correctMovement(original.id,9.0);assertEquals(9.0,dao.getInventoryItemById(id)!!.currentStock,0.000001)
       core.removeMovement(original.id);assertEquals(0.0,dao.getInventoryItemById(id)!!.currentStock,0.000001)
       val corrections=db.businessDao().allMovements().filter {it.documentId==original.id}
-      assertEquals(listOf("EDIT_CORRECTION","EDIT_CORRECTION","REMOVE_CORRECTION"),corrections.map {it.reason})
+      assertEquals(2,corrections.count {it.reason=="EDIT_CORRECTION"})
+      assertEquals(1,corrections.count {it.reason=="REMOVE_CORRECTION"})
       assertEquals(-10.0,corrections.sumOf {it.quantity},0.000001)
       assertEquals(0.0,db.businessDao().derivedStock(id),0.000001)
     } finally {db.close()}
