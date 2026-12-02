@@ -31,8 +31,9 @@ else:
     var slipService by remember { mutableStateOf<ServiceItem?>(null) }
     val categories = listOf("ALL") + uiState.services.map { it.businessCategory }.distinct().sorted()
     val selectedCategory = categories.indexOf(uiState.selectedServiceCategory).coerceAtLeast(0)
+    val activeCategory = categories[selectedCategory]
     val filtered = uiState.services.filter { service ->
-      (uiState.selectedServiceCategory == "ALL" || service.businessCategory == uiState.selectedServiceCategory) &&
+      (activeCategory == "ALL" || service.businessCategory == activeCategory) &&
         (advancedSearch.isBlank() || service.name.contains(advancedSearch,true) || service.urduName.contains(advancedSearch,true) || service.description.contains(advancedSearch,true) || service.serviceType.contains(advancedSearch,true))
     }
     PremiumPage(uiState.word("Services studio & tools","سروسز مینجمنٹ اسٹوڈیو"),uiState.word("Manage categories, discounts, featured services and service slips","کیٹیگری، رعایت، نمایاں سروسز اور رسیدوں کا انتظام"),Icons.Default.Handyman,
