@@ -521,7 +521,13 @@ jobs:
           print("Kept BillingScreen positional API backward-compatible.")
           PY
 
-      - name: Set update-compatible release version 4.9.22
+      - name: Group stock history and make movement entries openable
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4923-stock-history-home-search.py" "$PROJECT_DIR"
+
+      - name: Set update-compatible release version 4.9.23
         shell: bash
         run: |
           set -euo pipefail
@@ -532,7 +538,7 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if 'versionCode = 64' not in s or 'versionName = "4.9.4"' not in s:
               raise SystemExit("Expected 4.9.4 version markers missing; refusing unsafe version bump")
-          s=s.replace('versionCode = 64','versionCode = 82',1).replace('versionName = "4.9.4"','versionName = "4.9.22"',1)
+          s=s.replace('versionCode = 64','versionCode = 83',1).replace('versionName = "4.9.4"','versionName = "4.9.23"',1)
           p.write_text(s,encoding="utf-8")
           print("Configured update-compatible 4.9.22 (versionCode 82)")
           PY
