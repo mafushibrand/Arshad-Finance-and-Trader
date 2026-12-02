@@ -4,6 +4,8 @@ root=Path(sys.argv[1])
 
 p=root/"app/src/main/java/com/example/ui/screens/AdvancedWorkspaceScreen.kt"
 s=p.read_text(encoding="utf-8")
+if "import androidx.compose.ui.text.font.FontWeight" not in s:
+    s=s.replace("import androidx.compose.ui.Modifier","import androidx.compose.ui.Modifier\nimport androidx.compose.ui.text.font.FontWeight",1)
 old='''    else AlertDialog(onDismissRequest={selected=null},title={Text(record.title)},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("${record.party} • ${workflowStatus(state,record.status)}");Text(state.money(record.amount));val d=JSONObject(record.payload)
       if(record.kind=="PRODUCTION_ORDER"){Text("${state.word("Planned quantity","منصوبہ مقدار")}: ${d.optDouble("plannedQuantity")}");Text("${state.word("Batch","بیچ")}: ${d.optString("batch")}")}
       if(record.kind=="APPOINTMENT"&&d.has("start"))Text("${businessTime(d.getLong("start"))} → ${businessTime(d.getLong("end"))}\\n${d.optString("staff")}")
@@ -42,6 +44,8 @@ p.write_text(s,encoding="utf-8")
 
 p=root/"app/src/main/java/com/example/ui/screens/TradeWorkspaceScreen.kt"
 s=p.read_text(encoding="utf-8")
+if "import androidx.compose.ui.text.font.FontWeight" not in s:
+    s=s.replace("import androidx.compose.ui.Modifier","import androidx.compose.ui.Modifier\nimport androidx.compose.ui.text.font.FontWeight",1)
 old='''    } else AlertDialog(onDismissRequest={selected=null},title={Text(record.title)},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
       Text(record.party+"\\n"+record.status+"\\n"+state.money(record.amount))
       tradeLines(record.payload).forEach {line->val item=state.inventoryItems.find {it.id==line.itemId};Text((item?.name ?: "#"+line.itemId)+" • "+line.quantity+" "+(item?.unit ?: "")+" • "+state.money(line.quantity*line.price))}
