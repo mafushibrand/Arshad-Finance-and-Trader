@@ -79,7 +79,7 @@ if "fun sharePaymentReminder(" not in s:
 p.write_text(s,encoding="utf-8")
 
 p=root/"app/src/main/java/com/example/ui/dialogs/PremiumCustomerDetailDialog.kt";s=p.read_text(encoding="utf-8")
-start=s.find('    if(customer.currentBalance > .000001 && customer.phone.isNotBlank()) OutlinedButton(onClick = {');end=s.find('\\n    if(isSupplier) {',start)
+start=s.find('    if(customer.currentBalance > .000001 && customer.phone.isNotBlank()) OutlinedButton(onClick = {');end=s.find('\n    if(isSupplier) {',start)
 if start<0 or end<0:raise SystemExit("Khata reminder block not found")
 rep='''    if(customer.currentBalance > .000001 && customer.phone.isNotBlank()) OutlinedButton(onClick = {
       ThermalReceiptImage.sharePaymentReminder(context,businessProfile,customer.name,kotlin.math.abs(customer.currentBalance),currencySymbol,urdu,isSupplier)
@@ -87,7 +87,7 @@ rep='''    if(customer.currentBalance > .000001 && customer.phone.isNotBlank()) 
 s=s[:start]+rep+s[end:];p.write_text(s,encoding="utf-8")
 
 p=root/"app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt";s=p.read_text(encoding="utf-8")
-start=s.find('          if(due>0 && masterData.optString("phone").isNotBlank()) Button(onClick={');end=s.find('\\n          OutlinedButton(onClick={',start)
+start=s.find('          if(due>0 && masterData.optString("phone").isNotBlank()) Button(onClick={');end=s.find('\n          OutlinedButton(onClick={',start)
 if start<0 or end<0:raise SystemExit("Roznamcha reminder block not found")
 rep='''          if(due>0 && masterData.optString("phone").isNotBlank()) Button(onClick={
             ThermalReceiptImage.sharePaymentReminder(receiptContext,state.businessProfile,selectedRoznamchaParty,kotlin.math.abs(due),state.currencySymbol,state.appLanguage==com.example.data.model.AppLanguage.URDU,false)
