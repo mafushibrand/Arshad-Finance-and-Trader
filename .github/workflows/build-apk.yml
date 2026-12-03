@@ -771,7 +771,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace :app:assembleDebug
+          gradle --no-daemon --stacktrace --console=plain :app:assembleDebug 2>&1 | tee -a build-apk.log
 
       - name: Configure Robolectric mirror and test runner for supplier ledger regression
         shell: bash
@@ -855,6 +855,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ArshadFinance-4.9.35-qa-log
-          path: ${{ env.PROJECT_DIR }}/gradle-test.log
+          path: |
+            ${{ env.PROJECT_DIR }}/gradle-test.log
+            ${{ env.PROJECT_DIR }}/build-apk.log
           if-no-files-found: ignore
           retention-days: 14
