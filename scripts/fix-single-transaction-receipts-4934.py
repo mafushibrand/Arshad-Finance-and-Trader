@@ -62,7 +62,7 @@ rep='''  fun shareLedgerReceipt(entry: com.example.business.BusinessRecord, bala
     val date=java.text.SimpleDateFormat("dd MMM yyyy • hh:mm a",java.util.Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(java.util.Date(entry.createdAt))
     ThermalReceiptImage.shareSingleTransactionReceipt(context=context,title=label("Khata Transaction Receipt","کھاتہ لین دین کی رسید"),businessName=businessProfile.businessName,receiptRef="KH-"+entry.id.takeLast(8).uppercase(),partyLabel=label(if(isSupplier) "Supplier" else "Customer",if(isSupplier) "سپلائر" else "گاہک"),partyName=customer.name,transactionLabel=label("Transaction","لین دین"),transactionValue=if(debit) label("Debit / payable","ادھار / واجب الادا") else label("Credit / payment received","جمع / رقم وصول"),amountLabel=label("Amount","رقم"),amount=money(entry.amount),dateLabel=label("Date","تاریخ"),date=date,detailsLabel=label("Details","تفصیل"),details=entry.title,balanceLabel=label("Running balance","مسلسل بقایا"),balance=money(balance),stamp=if(debit) "DUE" else "RECEIVED")
   }'''
-s=s.slice(0,a)+rep+s.slice(b)
+s=s[:a]+rep+s[b:]
 oldBill='''          val receipt = buildString {
             appendLine(businessProfile.businessName)
             appendLine(label("KHATA BILL RECEIPT", "کھاتہ بل رسید"))
