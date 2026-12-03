@@ -589,7 +589,7 @@ jobs:
           p=root/"app/src/main/java/com/example/ui/dialogs/PremiumInvoiceDialog.kt"
           s=p.read_text(encoding="utf-8")
           anchor='  val urdu=appLanguage==AppLanguage.URDU;fun t(en:String,ur:String)=if(urdu)ur else en'
-          context='  val context=androidx.compose.ui.platform.LocalContext.current\\n'+anchor
+          context='  val context=androidx.compose.ui.platform.LocalContext.current\n'+anchor
           if anchor in s: s=s.replace(anchor,context,1)
           elif context not in s: raise SystemExit("Invoice dialog context anchor missing")
           old='Invoice(invoiceNumber="${businessProfile.invoicePrefix}-${UUID.randomUUID().toString().take(8).uppercase()}",customerName="")'
