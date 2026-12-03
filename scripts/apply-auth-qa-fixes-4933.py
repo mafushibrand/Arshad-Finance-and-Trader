@@ -179,3 +179,82 @@ patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
 "Remove false secure cloud sync badge")
 
 print("PATCH local authentication regression tests")
+
+
+# Remove stale fixed credentials and false recovery claims from the legacy login implementation.
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''  var password by remember { mutableStateOf("123456") }''',
+'''  var password by remember { mutableStateOf("") }''',
+"Remove legacy fixed password")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''  var otpInput by remember { mutableStateOf("") }
+  var errorMessage by remember { mutableStateOf<String?>(null) }''',
+'''  var otpInput by remember { mutableStateOf("") }
+  var generatedOtp by remember { mutableStateOf("") }
+  var errorMessage by remember { mutableStateOf<String?>(null) }''',
+"Add generated OTP state to legacy login")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''              "آپ کے رجسٹرڈ موبائل نمبر $mobileNumber پر پاسورڈ بحالی کا کوڈ ایس ایم ایس اور واٹس ایپ کے ذریعے بھیج دیا گیا ہے۔"
+            else
+              "A password recovery code has been sent via SMS/WhatsApp to $mobileNumber."''',
+'''              "اس آف لائن ورژن میں SMS/WhatsApp پاسورڈ ریکوری دستیاب نہیں۔ بیک اپ اور بحالی کے لیے Settings استعمال کریں۔"
+            else
+              "SMS/WhatsApp password recovery is not configured in this offline version. Use Settings > Backup & Data."''',
+"Remove legacy fake recovery delivery")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''              text = "Temporary Recovery PIN: 7861",''',
+'''              text = if (isUrdu) "SMS/WhatsApp ریکوری دستیاب نہیں" else "Recovery service is not configured",''',
+"Remove legacy hardcoded recovery PIN")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''            showForgotPasswordDialog = false
+            password = "PIN-7861-RESET"
+            Toast.makeText(context, if (isUrdu) "پاسورڈ ری سیٹ ہو گیا" else "Password reset successful!", Toast.LENGTH_SHORT).show()''',
+'''            showForgotPasswordDialog = false
+            Toast.makeText(context, if (isUrdu) "پاسورڈ ریکوری دستیاب نہیں؛ بیک اپ استعمال کریں۔" else "Password recovery is unavailable; use Backup & Data.", Toast.LENGTH_SHORT).show()''',
+"Remove legacy fake password reset")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''              "موبائل نمبر $mobileNumber کی تصدیق کیلئے کوڈ (OTP) بھیجا گیا ہے:"
+            else
+              "Verification OTP has been sent to $mobileNumber:"''',
+'''              "یہ ڈیمو کوڈ اسی ڈیوائس پر بنایا گیا ہے؛ SMS/WhatsApp سے نہیں بھیجا گیا:"
+            else
+              "This demo code was generated on this device; it was not sent by SMS/WhatsApp:"''',
+"Correct legacy OTP delivery claim")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''            text = "Auto-generated OTP: 7861",''',
+'''            text = "Local demo code (not sent): $generatedOtp",''',
+"Remove legacy fixed OTP")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''            placeholder = { Text("7861") },''',
+'''            placeholder = { Text("4-digit demo code") },''',
+"Remove legacy OTP placeholder")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''            if (otpInput.trim() == "7861" || otpInput.trim().length >= 4) {
+              showOtpSimulationDialog = false
+              onLoginSuccess(mobileNumber, shopName, ownerName, cityRegion)
+              Toast.makeText(context, if (isUrdu) "اکاؤنٹ کامیابی سے بن گیا!" else "Account created & verified!", Toast.LENGTH_LONG).show()''',
+'''            if (com.example.business.AuthOtpPolicy.isValid(otpInput, generatedOtp)) {
+              showOtpSimulationDialog = false
+              onLoginSuccess(mobileNumber, shopName, ownerName, cityRegion)
+              Toast.makeText(context, if (isUrdu) "کاروباری پروفائل اسی ڈیوائس پر بن گیا!" else "Business profile created on this device.", Toast.LENGTH_LONG).show()''',
+"Require exact OTP in legacy route")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''              Toast.makeText(context, if (isUrdu) "غلط کوڈ، 7861 درج کریں" else "Invalid OTP, please enter 7861", Toast.LENGTH_SHORT).show()''',
+'''              Toast.makeText(context, if (isUrdu) "ڈیمو کوڈ درست درج کریں۔" else "Enter the exact 4-digit demo code.", Toast.LENGTH_SHORT).show()''',
+"Remove legacy fixed OTP error")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''                // Show simulated OTP for new registration
+                showOtpSimulationDialog = true''',
+'''                // Generate a local demo code; no SMS/WhatsApp gateway is connected.
+                generatedOtp = (1000..9999).random().toString()
+                otpInput = ""
+                showOtpSimulationDialog = true''',
+"Generate random local demo OTP in legacy route")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''                    else "Login confirmation sent to $mobileNumber!",''',
+'''                    else "Local workspace opened; no email confirmation service is connected.",''',
+"Remove legacy fake email confirmation")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''Text(if (isUrdu) "لاگ ان کریں" else "Use PIN to Login")''',
+'''Text(if (isUrdu) "لاگ اِن پر واپس جائیں" else "Back to login")''',
+"Correct legacy recovery button")
