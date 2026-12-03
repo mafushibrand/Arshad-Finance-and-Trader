@@ -290,7 +290,6 @@ patch("app/src/main/java/com/example/ui/screens/PremiumCheckout.kt",
 
 home_test='''package com.example
 
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
