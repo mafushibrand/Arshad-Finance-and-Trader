@@ -286,3 +286,46 @@ patch("app/src/main/java/com/example/ui/screens/PremiumCheckout.kt",
 '''Text(state.word("Sales tax (${state.businessProfile.fbrTaxRatePercent}%)", "سیلز ٹیکس (${state.businessProfile.fbrTaxRatePercent}%)"), Modifier.weight(1f))''',
 '''Text(state.word("Sales tax (${"%.2f".format(configuredTaxRate)}%)", "سیلز ٹیکس (${"%.2f".format(configuredTaxRate)}%)"), Modifier.weight(1f))''',
 "Premium checkout displays applied tax rate")
+
+
+home_test='''package com.example
+
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.example.data.model.AppLanguage
+import com.example.ui.FinanceUiState
+import com.example.ui.screens.HomeScreen
+import com.example.ui.theme.MyApplicationTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35])
+class HomeSearchRegressionTest {
+  @get:Rule val compose=createComposeRule()
+  @Test fun dashboardSearchCanBeEnteredAndCleared() {
+    var changed="unchanged"
+    compose.setContent {
+      MyApplicationTheme {
+        HomeScreen(FinanceUiState(appLanguage=AppLanguage.ENGLISH),{},{},{},{},
+          onFilterSelected={},onSearchQueryChanged={changed=it},onTransactionClick={},onAddNewClick={})
+      }
+    }
+    val field=compose.onNodeWithTag("home_search_transactions")
+    field.assertExists().performTextInput("Ali Traders")
+    assertEquals("Ali Traders",changed)
+    compose.onNodeWithContentDescription("Clear search").performClick()
+    assertEquals("",changed)
+  }
+}
+'''
+(root/"app/src/test/java/com/example/HomeSearchRegressionTest.kt").write_text(home_test,encoding="utf-8")
+print("PATCH Home search interaction regression test")
