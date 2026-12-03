@@ -232,3 +232,75 @@ class DateRangeFilterTest {
 '''
 (root/"app/src/test/java/com/example/DateRangeFilterTest.kt").write_text(test,encoding="utf-8")
 print("PATCH date-range tests")
+
+
+# Add the same Pakistan-local date range to Roznamcha cash book and party history.
+patch("app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt",
+'''@Composable
+fun BusinessOperationsScreen(''',
+'''@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BusinessOperationsScreen(''',
+"Opt in to date pickers on Roznamcha")
+patch("app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt",
+'''  var roznamchaPeriod by remember { mutableStateOf("TODAY") }
+  var roznamchaSubTab by rememberSaveable { mutableStateOf("PARTIES") }''',
+'''  var roznamchaPeriod by remember { mutableStateOf("TODAY") }
+  var rangeStartMillis by remember { mutableStateOf<Long?>(null) }
+  var rangeEndMillis by remember { mutableStateOf<Long?>(null) }
+  var showStartPicker by remember { mutableStateOf(false) }
+  var showEndPicker by remember { mutableStateOf(false) }
+  fun inDateRange(value:Long)=DateRangeFilter.contains(value,rangeStartMillis,rangeEndMillis)
+  val rangeDateFormat=remember { SimpleDateFormat("dd MMM yyyy",Locale.getDefault()) }
+  if(showStartPicker) {
+    val picker=rememberDatePickerState(initialSelectedDateMillis=rangeStartMillis)
+    DatePickerDialog(onDismissRequest={showStartPicker=false},confirmButton={TextButton(onClick={rangeStartMillis=picker.selectedDateMillis;if(rangeEndMillis!=null && rangeStartMillis!=null && rangeEndMillis!!<rangeStartMillis!!) rangeEndMillis=null;showStartPicker=false}){Text(text("Apply","لاگو کریں"))}},dismissButton={TextButton(onClick={showStartPicker=false}){Text(text("Cancel","منسوخ"))}}){DatePicker(state=picker)}
+  }
+  if(showEndPicker) {
+    val picker=rememberDatePickerState(initialSelectedDateMillis=rangeEndMillis)
+    DatePickerDialog(onDismissRequest={showEndPicker=false},confirmButton={TextButton(onClick={rangeEndMillis=picker.selectedDateMillis;if(rangeStartMillis!=null && rangeEndMillis!=null && rangeEndMillis!!<rangeStartMillis!!) rangeStartMillis=rangeEndMillis;showEndPicker=false}){Text(text("Apply","لاگو کریں"))}},dismissButton={TextButton(onClick={showEndPicker=false}){Text(text("Cancel","منسوخ"))}}){DatePicker(state=picker)}
+  }
+  var roznamchaSubTab by rememberSaveable { mutableStateOf("PARTIES") }''',
+"Roznamcha date range state and pickers")
+patch("app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt",
+'''      val history=ledgerAll.filter { it.recipientInfo.equals(selectedRoznamchaParty,true) || (master!=null && it.paymentMethod=="ROZNAMCHA_PARTY:${master.id}") }''',
+'''      val history=ledgerAll.filter { (it.recipientInfo.equals(selectedRoznamchaParty,true) || (master!=null && it.paymentMethod=="ROZNAMCHA_PARTY:${master.id}")) && inDateRange(it.dateMillis) }''',
+"Filter Roznamcha party history by date")
+patch("app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt",
+'''        val all = state.transactions.filter { it.category == "Roznamcha" }.sortedByDescending { it.dateMillis }''',
+'''        val all = state.transactions.filter { it.category == "Roznamcha" && inDateRange(it.dateMillis) }.sortedByDescending { it.dateMillis }''',
+"Filter Roznamcha cash book by date")
+patch("app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt",
+'''            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+              FilterChip(roznamchaPeriod=="TODAY",{roznamchaPeriod="TODAY"},label={Text(text("Today","آج"))})
+              FilterChip(roznamchaPeriod=="MONTH",{roznamchaPeriod="MONTH"},label={Text(text("This month","اس ماہ"))})
+              FilterChip(roznamchaPeriod=="ALL",{roznamchaPeriod="ALL"},label={Text(text("All time","تمام"))})
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {''',
+'''            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+              FilterChip(roznamchaPeriod=="TODAY",{roznamchaPeriod="TODAY"},label={Text(text("Today","آج"))})
+              FilterChip(roznamchaPeriod=="MONTH",{roznamchaPeriod="MONTH"},label={Text(text("This month","اس ماہ"))})
+              FilterChip(roznamchaPeriod=="ALL",{roznamchaPeriod="ALL"},label={Text(text("All time","تمام"))})
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+              OutlinedButton(onClick={showStartPicker=true},modifier=Modifier.weight(1f)){Text(rangeStartMillis?.let{rangeDateFormat.format(Date(it))} ?: text("Start date","شروع تاریخ"),maxLines=1)}
+              OutlinedButton(onClick={showEndPicker=true},modifier=Modifier.weight(1f)){Text(rangeEndMillis?.let{rangeDateFormat.format(Date(it))} ?: text("End date","آخری تاریخ"),maxLines=1)}
+              if(rangeStartMillis!=null || rangeEndMillis!=null) IconButton(onClick={rangeStartMillis=null;rangeEndMillis=null}){Icon(Icons.Default.Close,text("Clear date filter","تاریخ فلٹر صاف کریں"))}
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {''',
+"Show date range controls on Roznamcha cash book")
+patch("app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt",
+'''      item {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+          if(due>0 && masterData.optString("phone").isNotBlank()) Button(onClick={''',
+'''      item {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+          OutlinedButton(onClick={showStartPicker=true},modifier=Modifier.weight(1f)){Text(rangeStartMillis?.let{rangeDateFormat.format(Date(it))} ?: text("Start date","شروع تاریخ"),maxLines=1)}
+          OutlinedButton(onClick={showEndPicker=true},modifier=Modifier.weight(1f)){Text(rangeEndMillis?.let{rangeDateFormat.format(Date(it))} ?: text("End date","آخری تاریخ"),maxLines=1)}
+          if(rangeStartMillis!=null || rangeEndMillis!=null) IconButton(onClick={rangeStartMillis=null;rangeEndMillis=null}){Icon(Icons.Default.Close,text("Clear date filter","تاریخ فلٹر صاف کریں"))}
+        }
+      }
+      item {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+          if(due>0 && masterData.optString("phone").isNotBlank()) Button(onClick={''',
+"Show date range controls on Roznamcha party ledger")
