@@ -43,24 +43,25 @@ patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",
               else
                 "Business data is stored on this device. Use an encrypted backup to move it to another device."''',
 "Remove unimplemented cloud auto sync claim")
-password_block='''          OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text(if (isUrdu) "پاسورڈ / خفیہ پن" else "Password / PIN") },
-            placeholder = { Text("••••••••") },
-            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            shape = RoundedCornerShape(12.dp),
-            textStyle = InputFieldStyles.textStyle,
-            colors = InputFieldStyles.colors(),
-            modifier = Modifier.fillMaxWidth().testTag("auth_password_input")
-          )
-
-          Spacer(modifier = Modifier.height(14.dp))
-
-'''
+password_block = "\n".join([
+'          OutlinedTextField(',
+'            value = password,',
+'            onValueChange = { password = it },',
+'            label = { Text(if (isUrdu) "پاسورڈ / خفیہ پن" else "Password / PIN") },',
+'            placeholder = { Text("••••••••") },',
+'            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },',
+'            visualTransformation = PasswordVisualTransformation(),',
+'            singleLine = true,',
+'            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),',
+'            shape = RoundedCornerShape(12.dp),',
+'            textStyle = InputFieldStyles.textStyle,',
+'            colors = InputFieldStyles.colors(),',
+'            modifier = Modifier.fillMaxWidth().testTag("auth_password_input")',
+'          )',
+'',
+'          Spacer(modifier = Modifier.height(14.dp))',
+'',
+])
 patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",password_block,"          Spacer(modifier = Modifier.height(14.dp))\n\n","Remove unused password input that was not validated")
 patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",
 '''              isCloudRestoring = true
