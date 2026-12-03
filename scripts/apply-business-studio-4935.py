@@ -239,7 +239,7 @@ p=root/"app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
 p.parent.mkdir(parents=True,exist_ok=True);p.write_text(screen,encoding="utf-8")
 # Route tabs into the new screens.
 p=root/"app/src/main/java/com/example/ui/FinanceViewModel.kt";s=p.read_text(encoding="utf-8")
-s=s.replace("  TRANSLATOR;","  TRANSLATOR,\\n  DOCUMENT_STUDIO,\\n  BUSINESS_CARD_STUDIO;",1)
+s=s.replace("  TRANSLATOR;","  TRANSLATOR,\n  DOCUMENT_STUDIO,\n  BUSINESS_CARD_STUDIO;",1)
 p.write_text(s,encoding="utf-8")
 p=root/"app/src/main/java/com/example/ui/components/BottomNavBar.kt";s=p.read_text(encoding="utf-8")
 anchor='''          MenuDestination("Home sliders & demo", "ہوم سلائیڈرز اور ڈیمو", Icons.Default.ViewCarousel, FinanceTab.HOME_SLIDERS, "nav_home_sliders", urdu) { sheet = ""; onTabSelected(FinanceTab.HOME_SLIDERS) }'''
