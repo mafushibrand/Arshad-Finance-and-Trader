@@ -19,6 +19,11 @@ new='''  fun computeTax(invList: List<Invoice>): Double =
     invList.sumOf { inv -> inv.taxAmount.takeIf { it.isFinite() && it > 0.0 } ?: 0.0 }'''
 if old not in s and new not in s: raise SystemExit("FBR computeTax anchor missing")
 s=s.replace(old,new,1)
+credit_old = '''  val estimatedInputTax = totalTaxCollected * 0.35
+  val netTaxPayable = (totalTaxCollected - estimatedInputTax).coerceAtLeast(0.0)'''
+credit_new = '''  val netTaxPayable = totalTaxCollected'''
+if credit_old in s: s = s.replace(credit_old, credit_new, 1)
+elif credit_new not in s: raise SystemExit("FBR input credit calculation anchor missing")
 start=s.index("  val productTaxList = remember(invoices) {")
 end=s.index("  val displayDailyTax",start)
 s=s[:start]+'''  val productTaxList = remember(invoices) {
