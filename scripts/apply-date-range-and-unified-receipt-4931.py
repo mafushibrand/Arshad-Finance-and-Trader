@@ -46,7 +46,7 @@ wrapper='''
 s=s[:start]+block+wrapper+s[end:]
 # Ensure total rows win over generic amount labels for invoice statements.
 s=s.replace('''    val totalIndex=rows.indexOfFirst { (k,_) -> k.contains("amount",true)||k.contains("total",true)||k.contains("received",true)||k.contains("وصول")||k.contains("رقم") }''',
-'''    val preferredTotalIndex=rows.indexOfFirst { (k,_) -> k.contains("total",true)||k.contains("کل بل")||k.contains("کل رقم") }
+'''    val preferredTotalIndex=rows.indexOfFirst { (k,_) -> k.trim().startsWith("total",true)||k.contains("grand total",true)||k.contains("کل بل")||k.contains("کل رقم") }
     val totalIndex=preferredTotalIndex.takeIf { it>=0 } ?: rows.indexOfFirst { (k,_) -> k.contains("amount",true)||k.contains("received",true)||k.contains("وصول")||k.contains("رقم") }''',1)
 p.write_text(s,encoding="utf-8")
 print("PATCH shared receipt renderer across all transaction types")
