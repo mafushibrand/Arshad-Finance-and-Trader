@@ -229,6 +229,14 @@ s=s[:start]+new+s[end:]
 p.write_text(s,encoding="utf-8")
 print("PATCH Service receipt image shares")
 
+patch("app/src/main/java/com/example/ui/screens/HomeScreen.kt",
+'''      .fillMaxSize()
+      .background(MaterialTheme.colorScheme.background)''',
+'''      .fillMaxSize()
+      .testTag("home_dashboard_list")
+      .background(MaterialTheme.colorScheme.background)''',
+"Home dashboard list scroll test hook")
+
 # Regression coverage for saved-tax calculations and stamped monochrome Khata receipt generation.
 test='''package com.example
 
@@ -236,12 +244,16 @@ import com.example.business.FbrTaxReportMath
 import com.example.data.model.Invoice
 import com.example.data.model.InvoiceItemEntry
 import com.example.util.ThermalReceiptImage
-import androidx.test.core.app.ApplicationProvider
-import android.content.Context
 import android.graphics.BitmapFactory
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35])
 class FbrTaxReportRegressionTest {
   @Test fun zeroSavedTaxDoesNotInventEighteenPercent() {
     assertEquals(0.0, FbrTaxReportMath.totalRecordedTax(listOf(Invoice(invoiceNumber="T-1",customerName="Test",subtotal=1000.0,taxAmount=0.0))), 0.000001)
@@ -258,7 +270,7 @@ class FbrTaxReportRegressionTest {
     assertEquals(36.0,FbrTaxReportMath.taxForItem(invoice,b),0.000001)
   }
   @Test fun khataReceiptStampProducesValidMonochromePng() {
-    val context=ApplicationProvider.getApplicationContext<Context>()
+    val context=RuntimeEnvironment.getApplication()
     val file=ThermalReceiptImage.khataStatementImageFile(context,"Khata Transaction Receipt",
       "My Shop\\nReceipt Ref: KH-001\\nAmount: Rs 250\\nStamp: PAID")
     val bitmap=BitmapFactory.decodeFile(file.absolutePath)
@@ -293,6 +305,8 @@ home_test='''package com.example
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.example.data.model.AppLanguage
@@ -318,6 +332,7 @@ class HomeSearchRegressionTest {
           onFilterSelected={},onSearchQueryChanged={changed=it},onTransactionClick={},onAddNewClick={})
       }
     }
+    compose.onNodeWithTag("home_dashboard_list").performScrollToNode(hasTestTag("home_search_transactions"))
     val field=compose.onNodeWithTag("home_search_transactions")
     field.assertExists().performTextInput("Ali Traders")
     assertEquals("Ali Traders",changed)
