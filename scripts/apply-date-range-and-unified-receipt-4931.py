@@ -129,7 +129,7 @@ patch("app/src/main/java/com/example/ui/screens/PremiumBillingScreen.kt",
     } }
     item { SearchBox(search,uiState.word("Search customer, phone or invoice","گاہک، فون یا بل تلاش کریں")) { search=it } }''',
 "Date filter controls on bills and khata")
-p.write_text(s,encoding="utf-8")
+
 
 # Add the same date range to individual customer/supplier ledgers and their bill lists.
 p=root/"app/src/main/java/com/example/ui/dialogs/PremiumCustomerDetailDialog.kt"
