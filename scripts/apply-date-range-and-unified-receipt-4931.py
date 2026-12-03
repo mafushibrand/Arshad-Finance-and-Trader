@@ -54,11 +54,30 @@ print("PATCH shared receipt renderer across all transaction types")
 # Reusable inclusive date-range logic (end date is inclusive through the full local day).
 helper='''package com.example.business
 
+import java.util.Calendar
+import java.util.TimeZone
+
 object DateRangeFilter {
-  private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
+  private fun localStartOfPickerDay(pickerUtcMillis: Long): Calendar {
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = pickerUtcMillis }
+    return Calendar.getInstance().apply {
+      clear()
+      set(Calendar.YEAR,utc.get(Calendar.YEAR))
+      set(Calendar.MONTH,utc.get(Calendar.MONTH))
+      set(Calendar.DAY_OF_MONTH,utc.get(Calendar.DAY_OF_MONTH))
+      set(Calendar.HOUR_OF_DAY,0)
+      set(Calendar.MINUTE,0)
+      set(Calendar.SECOND,0)
+      set(Calendar.MILLISECOND,0)
+    }
+  }
   fun contains(timestamp: Long, startInclusive: Long?, endDateInclusive: Long?): Boolean {
-    if (startInclusive != null && timestamp < startInclusive) return false
-    if (endDateInclusive != null && timestamp >= endDateInclusive + DAY_MILLIS) return false
+    val start = startInclusive?.let { localStartOfPickerDay(it).timeInMillis }
+    val endExclusive = endDateInclusive?.let {
+      localStartOfPickerDay(it).apply { add(Calendar.DAY_OF_MONTH,1) }.timeInMillis
+    }
+    if (start != null && timestamp < start) return false
+    if (endExclusive != null && timestamp >= endExclusive) return false
     return true
   }
 }
@@ -99,7 +118,7 @@ patch("app/src/main/java/com/example/ui/screens/PremiumBillingScreen.kt",
   }
   if (showEndPicker) {
     val picker = rememberDatePickerState(initialSelectedDateMillis=rangeEndMillis)
-    DatePickerDialog(onDismissRequest={showEndPicker=false},confirmButton={TextButton(onClick={rangeEndMillis=picker.selectedDateMillis;showEndPicker=false}){Text(uiState.word("Apply","لاگو کریں"))}},dismissButton={TextButton(onClick={showEndPicker=false}){Text(uiState.word("Cancel","منسوخ"))}}){DatePicker(state=picker)}
+    DatePickerDialog(onDismissRequest={showEndPicker=false},confirmButton={TextButton(onClick={rangeEndMillis=picker.selectedDateMillis;if(rangeStartMillis!=null && rangeEndMillis!=null && rangeEndMillis!!<rangeStartMillis!!) rangeStartMillis=rangeEndMillis;showEndPicker=false}){Text(uiState.word("Apply","لاگو کریں"))}},dismissButton={TextButton(onClick={showEndPicker=false}){Text(uiState.word("Cancel","منسوخ"))}}){DatePicker(state=picker)}
   }
   if (advanced) {''',
 "Khata date range state and date pickers")
@@ -179,22 +198,35 @@ patch("app/src/main/java/com/example/ui/dialogs/PremiumCustomerDetailDialog.kt",
 test='''package com.example
 
 import com.example.business.DateRangeFilter
+import java.util.Calendar
+import java.util.TimeZone
 import org.junit.Assert.*
 import org.junit.Test
 
 class DateRangeFilterTest {
-  @Test fun startAndEndDatesAreInclusive() {
-    val day=1_800_000_000_000L
-    assertTrue(DateRangeFilter.contains(day,day,day))
-    assertTrue(DateRangeFilter.contains(day+86_399_999L,day,day))
-    assertFalse(DateRangeFilter.contains(day-1L,day,day))
-    assertFalse(DateRangeFilter.contains(day+86_400_000L,day,day))
+  @Test fun startAndEndDatesAreInclusiveInPakistanLocalTime() {
+    val old=TimeZone.getDefault()
+    try {
+      TimeZone.setDefault(TimeZone.getTimeZone("Asia/Karachi"))
+      val pickerDay=Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { clear(); set(2027,0,1,0,0,0) }.timeInMillis
+      val localStart=Calendar.getInstance().apply { clear(); set(2027,0,1,0,0,0) }.timeInMillis
+      assertTrue(DateRangeFilter.contains(localStart,pickerDay,pickerDay))
+      assertTrue(DateRangeFilter.contains(localStart+86_399_999L,pickerDay,pickerDay))
+      assertFalse(DateRangeFilter.contains(localStart-1L,pickerDay,pickerDay))
+      assertFalse(DateRangeFilter.contains(localStart+86_400_000L,pickerDay,pickerDay))
+    } finally { TimeZone.setDefault(old) }
   }
   @Test fun eitherBoundaryCanBeOpen() {
-    assertTrue(DateRangeFilter.contains(100L,null,100L))
-    assertTrue(DateRangeFilter.contains(100L,100L,null))
-    assertFalse(DateRangeFilter.contains(99L,100L,null))
-    assertFalse(DateRangeFilter.contains(101L,null,100L))
+    val old=TimeZone.getDefault()
+    try {
+      TimeZone.setDefault(TimeZone.getTimeZone("Asia/Karachi"))
+      val pickerDay=Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { clear(); set(2027,0,1,0,0,0) }.timeInMillis
+      val localStart=Calendar.getInstance().apply { clear(); set(2027,0,1,0,0,0) }.timeInMillis
+      assertTrue(DateRangeFilter.contains(localStart,null,pickerDay))
+      assertTrue(DateRangeFilter.contains(localStart,pickerDay,null))
+      assertFalse(DateRangeFilter.contains(localStart-1L,pickerDay,null))
+      assertFalse(DateRangeFilter.contains(localStart+86_400_000L,null,pickerDay))
+    } finally { TimeZone.setDefault(old) }
   }
 }
 '''
