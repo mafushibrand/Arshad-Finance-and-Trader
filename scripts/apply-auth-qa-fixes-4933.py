@@ -147,4 +147,35 @@ class AuthOtpPolicyTest {
 }
 '''
 (root/"app/src/test/java/com/example/AuthOtpPolicyTest.kt").write_text(test,encoding="utf-8")
+
+# Correct Settings and legacy landing copy: cloud sync is not implemented.
+patch("app/src/main/java/com/example/ui/screens/SettingsScreen.kt",
+'''text = "Cloud Sync & Recovery",''',
+'''text = "Device Account & Local Data",''',
+"Rename cloud account card")
+patch("app/src/main/java/com/example/ui/screens/SettingsScreen.kt",
+'''text = "ACTIVE",''',
+'''text = "LOCAL",''',
+"Remove false active cloud status")
+patch("app/src/main/java/com/example/ui/screens/SettingsScreen.kt",
+'''text = "موبائل تبدیل یا گم ہونے پر 100% کلاؤڈ ڈیٹا بحال کریں",''',
+'''text = "ڈیٹا اسی ڈیوائس پر محفوظ ہے؛ دوسری ڈیوائس کے لیے بیک اپ بنائیں",''',
+"Remove false Urdu cloud restore claim")
+patch("app/src/main/java/com/example/ui/screens/SettingsScreen.kt",
+'''text = "LOGIN / SYNC",''',
+'''text = "DEVICE PROFILE",''',
+"Rename account action")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''              "آل ان ون پی او ایس، بلنگ، کھاتہ اور لوکل/کلاؤڈ سنک"
+            else
+              "All-in-One POS, Dynamic Billing, Khata & Cloud Sync"''',
+'''              "آل اِن ون پی او ایس، بلنگ، کھاتہ اور آف لائن ورک اسپیس"
+            else
+              "All-in-One POS, Dynamic Billing, Khata & Offline Workspace"''',
+"Remove legacy cloud sync marketing claim")
+patch("app/src/main/java/com/example/ui/screens/LoginScreen.kt",
+'''text = if (isUrdu) "100% محفوظ کلاؤڈ بیک اپ و آف لائن کام کی سہولت" else "100% Secure Offline & Cloud Auto-Sync",''',
+'''text = if (isUrdu) "آف لائن ورک اسپیس • لوکل بیک اپ" else "Offline workspace • local backup",''',
+"Remove false secure cloud sync badge")
+
 print("PATCH local authentication regression tests")
