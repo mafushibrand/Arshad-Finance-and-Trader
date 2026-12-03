@@ -37,7 +37,7 @@ new='''  /** Original WhatsApp/thermal receipt layout retained for Product invoi
     return legacyThermalBitmap(text(invoice,profile,currency,appLanguage))
   }'''
 patch("app/src/main/java/com/example/util/ThermalReceiptImage.kt",old,new,"restore original product thermal receipt renderer")
-patch("app/src/main/java/com/example/util/ThermalReceiptImage.kt",'val imageFile = File(folder, "Thermal_\${invoice.id}_\${safe}.jpg")','val imageFile = File(folder, "Thermal_\${invoice.id}_\${safe}_\${UUID.randomUUID()}.jpg")',"unique Product WhatsApp image URI")
+patch("app/src/main/java/com/example/util/ThermalReceiptImage.kt",'val imageFile = File(folder, "Thermal_${invoice.id}_${safe}.jpg")','val imageFile = File(folder, "Thermal_${invoice.id}_${safe}_${UUID.randomUUID()}.jpg")',"unique Product WhatsApp image URI")
 patch("app/src/main/java/com/example/util/ThermalReceiptImage.kt",'val image=File(folder,"Khata_"+System.currentTimeMillis()+".png")','val image=File(folder,"Khata_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")',"unique statement image URI")
 
 constMethod='''  /** Share one transaction from fixed fields; statement rows cannot enter this API. */
