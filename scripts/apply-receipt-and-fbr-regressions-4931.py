@@ -271,3 +271,18 @@ class FbrTaxReportRegressionTest {
 '''
 (root/"app/src/test/java/com/example/FbrTaxReportRegressionTest.kt").write_text(test,encoding="utf-8")
 print("PATCH FBR and receipt regression tests")
+
+
+# Remove the same unsupported 35% input-credit estimate from the Home dashboard.
+patch("app/src/main/java/com/example/ui/screens/HomeScreen.kt",
+'''  val netTaxPayable = (monthTax * 0.65).coerceAtLeast(0.0)''',
+'''  val netTaxPayable = monthTax''',
+"Home tax total uses recorded invoices only")
+patch("app/src/main/java/com/example/ui/screens/HomeScreen.kt",
+'''text = if (isUrdu) "حکومت کو قابل ادا سیلز ٹیکس (Net Tax to Pay):" else "Net Tax Payable to FBR:",''',
+'''text = if (isUrdu) "محفوظ شدہ سیلز ٹیکس (ان پٹ کریڈٹ سے پہلے):" else "Recorded Sales Tax (before input credits):",''',
+"Home tax label")
+patch("app/src/main/java/com/example/ui/screens/PremiumCheckout.kt",
+'''Text(state.word("Sales tax (${state.businessProfile.fbrTaxRatePercent}%)", "سیلز ٹیکس (${state.businessProfile.fbrTaxRatePercent}%)"), Modifier.weight(1f))''',
+'''Text(state.word("Sales tax (${"%.2f".format(configuredTaxRate)}%)", "سیلز ٹیکس (${"%.2f".format(configuredTaxRate)}%)"), Modifier.weight(1f))''',
+"Premium checkout displays applied tax rate")
