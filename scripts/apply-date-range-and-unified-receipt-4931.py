@@ -65,6 +65,21 @@ object DateRangeFilter {
 '''
 (root/"app/src/main/java/com/example/business/DateRangeFilter.kt").write_text(helper,encoding="utf-8")
 
+patch("app/src/main/java/com/example/ui/screens/PremiumBillingScreen.kt",
+'''@Composable
+fun BillingScreen(''',
+'''@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BillingScreen(''',
+"Opt in to Material date pickers on BillingScreen")
+patch("app/src/main/java/com/example/ui/dialogs/PremiumCustomerDetailDialog.kt",
+'''@Composable
+fun CustomerDetailDialog(''',
+'''@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CustomerDetailDialog(''',
+"Opt in to Material date pickers on customer detail")
+
 # Add date-range state and pickers to main Khata/Billing screen.
 p=root/"app/src/main/java/com/example/ui/screens/PremiumBillingScreen.kt"
 s=p.read_text(encoding="utf-8")
