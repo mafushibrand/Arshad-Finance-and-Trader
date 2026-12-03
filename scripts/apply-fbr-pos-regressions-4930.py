@@ -30,7 +30,7 @@ s=s[:start]+'''  val productTaxList = remember(invoices) {
       for (item in items) {
         val lineTax = if (base > 0.0 && item.total > 0.0) savedTax * item.total / base else 0.0
         val rate = if (item.total > 0.0) lineTax / item.total * 100.0 else 0.0
-        val key = item.itemId.takeIf { it > 0L }?.toString() ?: item.itemName
+        val key = item.itemId?.takeIf { it > 0L }?.toString() ?: item.itemName
         val old = map[key]
         if (old == null) map[key] = ProductTaxEntry(item.itemName,item.category,item.quantity,item.unit,item.total,rate,lineTax)
         else {
