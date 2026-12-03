@@ -169,7 +169,7 @@ patch("app/src/main/java/com/example/ui/dialogs/PremiumCustomerDetailDialog.kt",
   }
   if(showEndPicker) {
     val picker=rememberDatePickerState(initialSelectedDateMillis=rangeEndMillis)
-    DatePickerDialog(onDismissRequest={showEndPicker=false},confirmButton={TextButton(onClick={rangeEndMillis=picker.selectedDateMillis;showEndPicker=false}){Text(label("Apply","لاگو کریں"))}},dismissButton={TextButton(onClick={showEndPicker=false}){Text(label("Cancel","منسوخ"))}}){DatePicker(state=picker)}
+    DatePickerDialog(onDismissRequest={showEndPicker=false},confirmButton={TextButton(onClick={rangeEndMillis=picker.selectedDateMillis;if(rangeStartMillis!=null && rangeEndMillis!=null && rangeEndMillis!!<rangeStartMillis!!) rangeStartMillis=rangeEndMillis;showEndPicker=false}){Text(label("Apply","لاگو کریں"))}},dismissButton={TextButton(onClick={showEndPicker=false}){Text(label("Cancel","منسوخ"))}}){DatePicker(state=picker)}
   }
   val ledgerEntries=businessRecords.filter { it.party==customer.id.toString() && it.kind in listOf("CUSTOMER_DEBIT","CUSTOMER_CREDIT") && it.status!="VOID" }.sortedBy { it.createdAt }
   var runningBalance=0.0
