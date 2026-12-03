@@ -36,9 +36,9 @@ patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",
                 AuthMode.FORGOT_PASSWORD -> if (isUrdu) "پاسورڈ مدد" else "Password help"''',
 "Use truthful auth mode titles")
 patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",
-'''                "سیکیورٹی لوکیشن: \${currentAccount.lastLoginRegion} • موبائل گم ہونے پر تمام ریکارڈ کلاؤڈ سے فوری بحال ہو جائے گا۔"
+'''                "سیکیورٹی لوکیشن: ${currentAccount.lastLoginRegion} • موبائل گم ہونے پر تمام ریکارڈ کلاؤڈ سے فوری بحال ہو جائے گا۔"
               else
-                "Active Region: \${currentAccount.lastLoginRegion} • Cloud Auto-Sync enabled for device loss recovery."''',
+                "Active Region: ${currentAccount.lastLoginRegion} • Cloud Auto-Sync enabled for device loss recovery."''',
 '''                "آپ کا کاروباری ڈیٹا اسی ڈیوائس پر محفوظ ہے۔ دوسری ڈیوائس پر منتقل کرنے کے لیے انکرپٹڈ بیک اپ استعمال کریں۔"
               else
                 "Business data is stored on this device. Use an encrypted backup to move it to another device."''',
@@ -75,7 +75,7 @@ patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",
 '''text = if (isUrdu) "اس ڈیوائس پر جاری رکھیں" else "Continue on this device",''',
 "Replace false cloud restore action label")
 patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",
-'''              generatedOtp = "\${(1000..9999).random()}"
+'''              generatedOtp = "${(1000..9999).random()}"
               mode = AuthMode.VERIFY_OTP
               Toast.makeText(context, "Verification code sent to $mobileNumber: $generatedOtp", Toast.LENGTH_LONG).show()''',
 '''              generatedOtp = (1000..9999).random().toString()
