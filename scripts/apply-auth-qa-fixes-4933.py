@@ -22,7 +22,7 @@ object AuthOtpPolicy {
 patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",
 '''  var password by remember { mutableStateOf("") }
 ''',
-'''',
+"",
 "Remove unused fake password field")
 patch("app/src/main/java/com/example/ui/dialogs/AuthDialog.kt",
 '''  var generatedOtp by remember { mutableStateOf("7861") }
