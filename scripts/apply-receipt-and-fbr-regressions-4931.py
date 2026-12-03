@@ -244,14 +244,14 @@ import org.junit.Test
 
 class FbrTaxReportRegressionTest {
   @Test fun zeroSavedTaxDoesNotInventEighteenPercent() {
-    assertEquals(0.0, FbrTaxReportMath.totalRecordedTax(listOf(Invoice(subtotal=1000.0,taxAmount=0.0))), 0.000001)
+    assertEquals(0.0, FbrTaxReportMath.totalRecordedTax(listOf(Invoice(invoiceNumber="T-1",customerName="Test",subtotal=1000.0,taxAmount=0.0))), 0.000001)
   }
   @Test fun reportTotalsUseOnlyPersistedInvoiceTax() {
-    val invoices=listOf(Invoice(subtotal=500.0,taxAmount=0.0),Invoice(subtotal=200.0,taxAmount=12.0))
+    val invoices=listOf(Invoice(invoiceNumber="T-2",customerName="Test",subtotal=500.0,taxAmount=0.0),Invoice(invoiceNumber="T-3",customerName="Test",subtotal=200.0,taxAmount=12.0))
     assertEquals(12.0,FbrTaxReportMath.totalRecordedTax(invoices),0.000001)
   }
   @Test fun savedTaxIsAllocatedProportionallyToActualItems() {
-    val invoice=Invoice(subtotal=300.0,taxAmount=54.0)
+    val invoice=Invoice(invoiceNumber="T-4",customerName="Test",subtotal=300.0,taxAmount=54.0)
     val a=InvoiceItemEntry(itemName="A",total=100.0)
     val b=InvoiceItemEntry(itemName="B",total=200.0)
     assertEquals(18.0,FbrTaxReportMath.taxForItem(invoice,a),0.000001)
