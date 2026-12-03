@@ -15,17 +15,17 @@ object PaymentReminderCopy {
   val name=partyName.ifBlank { if(isUrdu) "محترم صارف" else "Valued Customer" }
   return if(isUrdu) {
    val due=if(isSupplier) "ہمارے ریکارڈ کے مطابق آپ کے کھاتے میں ہماری طرف سے مبلغ $formatted واجب الادا ہے۔" else "ہمارے ریکارڈ کے مطابق آپ کے کھاتے میں مبلغ $formatted واجب الادا ہے۔"
-   "محترم جناب $name صاحب، السلام علیکم۔\\\\n\\\\n$due\\\\nبراہِ کرم اپنی سہولت کے مطابق ادائیگی فرما دیں۔ اگر آپ ادائیگی کر چکے ہیں تو اس پیغام کو نظر انداز فرمائیں۔\\\\n\\\\nتعاون کا شکریہ۔\\\\n$businessName\\\\nرابطہ: $businessPhone\\\\nتاریخ: $date"
+   "محترم جناب $name صاحب، السلام علیکم۔\\n\\n$due\\nبراہِ کرم اپنی سہولت کے مطابق ادائیگی فرما دیں۔ اگر آپ ادائیگی کر چکے ہیں تو اس پیغام کو نظر انداز فرمائیں۔\\n\\nتعاون کا شکریہ۔\\n$businessName\\nرابطہ: $businessPhone\\nتاریخ: $date"
   } else {
    val due=if(isSupplier) "According to our records, an amount of $formatted is payable by our business to you." else "According to our records, an amount of $formatted is outstanding on your account."
-   "Respected $name,\\\\n\\\\n$due Please arrange the payment at your convenience. If you have already settled this amount, kindly disregard this reminder.\\\\n\\\\nThank you for your cooperation.\\\\n$businessName\\\\nContact: $businessPhone\\\\nDate: $date"
+   "Respected $name,\\n\\n$due Please arrange the payment at your convenience. If you have already settled this amount, kindly disregard this reminder.\\n\\nThank you for your cooperation.\\n$businessName\\nContact: $businessPhone\\nDate: $date"
   }
  }
 }
 """
 p=root/"app/src/main/java/com/example/business/PaymentReminderCopy.kt";p.parent.mkdir(parents=True,exist_ok=True);p.write_text(copy,encoding="utf-8")
 p=root/"app/src/main/java/com/example/util/ThermalReceiptImage.kt";s=p.read_text(encoding="utf-8")
-if "import com.example.business.PaymentReminderCopy" not in s:s=s.replace("import com.example.data.model.Invoice","import com.example.data.model.Invoice\\nimport com.example.business.PaymentReminderCopy",1)
+if "import com.example.business.PaymentReminderCopy" not in s:s=s.replace("import com.example.data.model.Invoice","import com.example.data.model.Invoice\nimport com.example.business.PaymentReminderCopy",1)
 marker="  fun shareKhataStatement(context: Context, title: String, statement: String) {"
 method="""  /** Branded reminder card for WhatsApp; includes a caption and a shareable image. */
   fun sharePaymentReminder(context:Context,profile:BusinessProfile,partyName:String,amount:Double,currency:String,isUrdu:Boolean,isSupplier:Boolean=false) {
@@ -66,7 +66,7 @@ method="""  /** Branded reminder card for WhatsApp; includes a caption and a sha
     if(profile.phone.isNotBlank()) block((if(isUrdu) "رابطہ: " else "Contact: ")+profile.phone,label,100f,footer+96f,width-200)
     val folder=File(context.cacheDir,"payment-reminders").apply { mkdirs() };val image=File(folder,"Reminder_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
     try { image.outputStream().use { out -> check(bmp.compress(Bitmap.CompressFormat.PNG,100,out)) { "Reminder image creation failed" } } } finally { bmp.recycle() }
-    val uri=FileProvider.getUriForFile(context,"\\\${context.packageName}.fileprovider",image)
+    val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",image)
     val send=Intent(Intent.ACTION_SEND).apply { type="image/png";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,caption);clipData=android.content.ClipData.newUri(context.contentResolver,"Payment reminder card",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
     context.startActivity(Intent.createChooser(send,if(isUrdu) "ادائیگی کی یاد دہانی شیئر کریں" else "Share payment reminder").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     Toast.makeText(context,if(isUrdu) "خوبصورت یاددہانی کارڈ تیار ہے" else "Branded reminder card is ready",Toast.LENGTH_SHORT).show()
