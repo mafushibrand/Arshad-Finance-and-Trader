@@ -660,7 +660,7 @@ jobs:
           print("PASS: Home search remains single-line and ellipsized.")
           PY
 
-      - name: Set update-compatible release version 4.9.29
+      - name: Set update-compatible release version 4.9.30
         shell: bash
         run: |
           set -euo pipefail
@@ -671,10 +671,16 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if 'versionCode = 64' not in s or 'versionName = "4.9.4"' not in s:
               raise SystemExit("Expected 4.9.4 version markers missing; refusing unsafe version bump")
-          s=s.replace('versionCode = 64','versionCode = 89',1).replace('versionName = "4.9.4"','versionName = "4.9.29"',1)
+          s=s.replace('versionCode = 64','versionCode = 90',1).replace('versionName = "4.9.4"','versionName = "4.9.29"',1)
           p.write_text(s,encoding="utf-8")
           print("Configured update-compatible 4.9.29 (versionCode 86)")
           PY
+
+      - name: Fix FBR sales-tax persistence and report regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-fbr-pos-regressions-4930.py" "$PROJECT_DIR"
 
       - name: Archive final patched Android source
         shell: bash
