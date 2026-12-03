@@ -620,29 +620,43 @@ jobs:
           print("Applied invoice sequence, neutral shared receipt renderer, theme-aware Home palette and compact search.")
           PY
 
-      - name: Apply Roznamcha receipt repair and enforce Home search layout
+      - name: Repair the actual Roznamcha receipt and verify Home search
         shell: bash
         run: |
           set -euo pipefail
-          python3 "$GITHUB_WORKSPACE/scripts/fix-roznamcha-receipt-quality.py" "$PROJECT_DIR"
-          python3 - "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessHomeScreen.kt" <<'PY'
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessOperationsScreen.kt" "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessHomeScreen.kt" <<'PY'
           from pathlib import Path
           import sys
-          p=Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
-          start=s.find("OutlinedTextField(value = query, onValueChange = { query = it }")
+          receipt_path, home_path = map(Path, sys.argv[1:])
+          receipt = receipt_path.read_text(encoding="utf-8")
+          required = [
+              'appendLine(text("CASH RECEIPT"',
+              'appendLine(text("Receipt No: "',
+              'appendLine(text("Transaction date: "',
+              'appendLine(text("Amount: "'
+          ]
+          missing = [x for x in required if x not in receipt]
+          if missing:
+              raise SystemExit("Roznamcha receipt content missing: " + ", ".join(missing))
+          # Remove the duplicate/irrelevant generated footer; transaction date stays the authoritative date.
+          lines = receipt.splitlines()
+          cleaned = [line for line in lines
+                     if not line.strip().startswith('appendLine(text("Generated: "')
+                     and not line.strip().startswith('appendLine("Developed by Muhammad Arshad')]
+          receipt = "\n".join(cleaned) + "\n"
+          receipt_path.write_text(receipt, encoding="utf-8")
+          if 'appendLine(text("Generated: "' in receipt or 'appendLine("Developed by Muhammad Arshad' in receipt:
+              raise SystemExit("Roznamcha receipt footer cleanup failed")
+          home = home_path.read_text(encoding="utf-8")
+          start = home.find("OutlinedTextField(value = query, onValueChange = { query = it }")
           if start < 0:
               raise SystemExit("Actual storefront Home search field not found")
-          if "singleLine = true" not in s[start:start+1800]:
-              raise SystemExit("Storefront Home search must remain single-line")
-          if "maxLines = 1" not in s[start:start+1800]:
-              s=s[:start]+s[start:].replace("singleLine = true,", "singleLine = true, maxLines = 1,", 1)
-          if "TextOverflow.Ellipsis" not in s[start:start+1800]:
-              old='placeholder = { Text(t("Search products, brands or services...", "مصنوعات، برانڈ یا سروس تلاش کریں...")) }'
-              new='placeholder = { Text(t("Search products, brands or services...", "مصنوعات، برانڈ یا سروس تلاش کریں..."), maxLines = 1, overflow = TextOverflow.Ellipsis) }'
-              if old in s: s=s.replace(old,new,1)
-          if "maxLines = 1" not in s[start:start+1800]:
-              raise SystemExit("Home search maxLines enforcement failed")
-          p.write_text(s, encoding="utf-8")
+          field = home[start:start+1800]
+          if "singleLine = true" not in field or "maxLines = 1" not in field:
+              raise SystemExit("Home search is not configured as a single line")
+          if "TextOverflow.Ellipsis" not in field:
+              raise SystemExit("Home search placeholder must use single-line ellipsis")
+          print("PASS: Roznamcha receipt fields retained and duplicate footer removed.")
           print("PASS: storefront Home search is single-line with ellipsized placeholder.")
           PY
 
