@@ -850,12 +850,12 @@ jobs:
           p=Path("app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt")
           s=p.read_text(encoding="utf-8")
           if "import androidx.compose.ui.text.font.FontWeight" not in s:
-              s=s.replace("import androidx.compose.ui.Modifier\\n","import androidx.compose.ui.Modifier\\nimport androidx.compose.ui.text.font.FontWeight\\n",1)
+              s=s.replace("import androidx.compose.ui.Modifier\n","import androidx.compose.ui.Modifier\nimport androidx.compose.ui.text.font.FontWeight\n",1)
           p.write_text(s,encoding="utf-8")
           for name in ["app/src/main/java/com/example/ui/screens/PremiumInventoryScreen.kt","app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"]:
               q=Path(name);t=q.read_text(encoding="utf-8")
               if "import androidx.compose.foundation.verticalScroll" not in t:
-                  t=t.replace("import androidx.compose.foundation.rememberScrollState\\n","import androidx.compose.foundation.rememberScrollState\\nimport androidx.compose.foundation.verticalScroll\\n",1)
+                  t=t.replace("import androidx.compose.foundation.rememberScrollState\n","import androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll\n",1)
               q.write_text(t,encoding="utf-8")
           for name in ["app/src/main/java/com/example/ui/dialogs/BusinessBuilderDialog.kt","app/src/main/java/com/example/ui/dialogs/PremiumShopProfileDialog.kt"]:
               q=Path(name);t=q.read_text(encoding="utf-8").replace("Color(hex)","Color(hex.toInt())");q.write_text(t,encoding="utf-8")
