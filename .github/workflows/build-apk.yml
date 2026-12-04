@@ -671,9 +671,9 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if 'versionCode = 64' not in s or 'versionName = "4.9.4"' not in s:
               raise SystemExit("Expected 4.9.4 version markers missing; refusing unsafe version bump")
-          s=s.replace('versionCode = 64','versionCode = 97',1).replace('versionName = "4.9.4"','versionName = "4.9.37"',1)
+          s=s.replace('versionCode = 64','versionCode = 98',1).replace('versionName = "4.9.4"','versionName = "4.9.38"',1)
           p.write_text(s,encoding="utf-8")
-          print("Configured update-compatible 4.9.37 (versionCode 97)")
+          print("Configured update-compatible 4.9.38 (versionCode 98)")
           PY
 
       - name: Fix FBR sales-tax persistence and report regressions
@@ -768,6 +768,26 @@ jobs:
                   raise SystemExit("PremiumPage action icon anchor not found")
               p.write_text(s,encoding="utf-8")
               print("Stock movement sharing uses PNG receipts; export action uses a download icon.")
+          PY
+
+      - name: Route Accounts & Wallets settings to account management
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
+          old='onOpenSettings = { viewModel.openShopProfileDialog() }'
+          new='onOpenSettings = { viewModel.openShopAccountsDialog() }'
+          if old in s:
+              s=s.replace(old,new,1)
+              p.write_text(s,encoding="utf-8")
+              print("Accounts & Wallets settings now opens Shop Payment Accounts, not Business Profile.")
+          elif new in s:
+              print("Accounts & Wallets settings route already fixed.")
+          else:
+              raise SystemExit("Accounts & Wallets settings callback not found; refusing unsafe patch.")
           PY
 
       - name: Archive final patched Android source
