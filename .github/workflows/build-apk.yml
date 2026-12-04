@@ -853,9 +853,9 @@ jobs:
           p.write_text(s,encoding="utf-8")
           print("Configured 4.9.40 / versionCode 100")
           PY
-          grep -q 'ReportExportFormatTest' "$PROJECT_DIR/app/src/test/java/com/example/ReportExportFormatTest.kt"
-          grep -q 'Transfer between accounts' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/PremiumAddTransactionDialog.kt"
-          grep -q 'Prompt-based AI design assistant' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'ReportExportFormatTest' "app/src/test/java/com/example/ReportExportFormatTest.kt"
+          grep -q 'Transfer between accounts' "app/src/main/java/com/example/ui/dialogs/PremiumAddTransactionDialog.kt"
+          grep -q 'Prompt-based AI design assistant' "app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           echo "PASS: reports, stock preview/navigation, POS tools, account workflows, branding and saved studio designs patched."
           
       - name: Archive final patched Android source
