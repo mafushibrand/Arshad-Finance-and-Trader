@@ -730,7 +730,7 @@ jobs:
               else:
                   raise SystemExit("Stock movement share block not found")
           else:
-              end=s.find('\\n        },modifier=Modifier.fillMaxWidth())',start)
+              end=s.find('\n        },modifier=Modifier.fillMaxWidth())',start)
               if end < 0:
                   raise SystemExit("Stock movement share block end not found")
               replacement='''          val product=products.firstOrNull { it.id==movement.itemId }
@@ -760,8 +760,14 @@ jobs:
             )
           }.onFailure { android.widget.Toast.makeText(context,it.localizedMessage ?: "Unable to share receipt",android.widget.Toast.LENGTH_LONG).show() }'''
               s=s[:start]+replacement+s[end:]
+              old_icon='if (action.isNotEmpty()) FilledTonalIconButton(onClick = onAction) { Icon(Icons.Default.Add, action) }'
+              new_icon='if (action.isNotEmpty()) FilledTonalIconButton(onClick = onAction) { Icon(if (action.contains("export", true) || action.contains("download", true)) Icons.Default.FileDownload else Icons.Default.Add, action) }'
+              if old_icon in s:
+                  s=s.replace(old_icon,new_icon,1)
+              elif new_icon not in s:
+                  raise SystemExit("PremiumPage action icon anchor not found")
               p.write_text(s,encoding="utf-8")
-              print("Stock movement sharing now generates a branded PNG receipt.")
+              print("Stock movement sharing uses PNG receipts; export action uses a download icon.")
           PY
 
       - name: Archive final patched Android source
