@@ -723,10 +723,17 @@ jobs:
           import sys
           p=Path(sys.argv[1])
           s=p.read_text(encoding="utf-8")
-          old='''          val body="${productName}\\nQuantity: ${movement.quantity}\\nReason: ${movement.reason}\\nDate: ${SimpleDateFormat("dd MMM yyyy HH:mm",Locale("en","PK")).format(Date(movement.createdAt))}\\nReference: ${movement.documentId}"
-          runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,body),uiState.word("Share movement details","اسٹاک انٹری شیئر کریں"))) }
-            .onFailure { android.widget.Toast.makeText(context,it.localizedMessage ?: "Unable to share",android.widget.Toast.LENGTH_LONG).show() }'''
-          new='''          val product=products.firstOrNull { it.id==movement.itemId }
+          start=s.find('          val body="${productName}')
+          if start < 0:
+              if "shareSingleTransactionReceipt(" in s:
+                  print("Stock movement image receipt already applied")
+              else:
+                  raise SystemExit("Stock movement share block not found")
+          else:
+              end=s.find('\\n        },modifier=Modifier.fillMaxWidth())',start)
+              if end < 0:
+                  raise SystemExit("Stock movement share block end not found")
+              replacement='''          val product=products.firstOrNull { it.id==movement.itemId }
           val date=SimpleDateFormat("dd MMM yyyy • hh:mm a",Locale("en","PK")).format(Date(movement.createdAt))
           val reference=movement.documentId.ifBlank { "STK-"+movement.id.takeLast(8).uppercase(Locale.ROOT) }
           runCatching {
@@ -752,13 +759,7 @@ jobs:
               stamp=if(movement.quantity>=0) "STOCK IN" else "STOCK OUT"
             )
           }.onFailure { android.widget.Toast.makeText(context,it.localizedMessage ?: "Unable to share receipt",android.widget.Toast.LENGTH_LONG).show() }'''
-          if old not in s:
-              if "shareSingleTransactionReceipt(" in s:
-                  print("Stock movement image receipt already applied")
-              else:
-                  raise SystemExit("Expected stock movement text-share block not found")
-          else:
-              s=s.replace(old,new,1)
+              s=s[:start]+replacement+s[end:]
               p.write_text(s,encoding="utf-8")
               print("Stock movement sharing now generates a branded PNG receipt.")
           PY
