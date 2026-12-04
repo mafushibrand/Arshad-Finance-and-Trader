@@ -795,7 +795,7 @@ jobs:
         run: |
           set -euo pipefail
           base64 -d "$GITHUB_WORKSPACE/scripts/apply-4939-quality-upgrade-v2.py.gz.b64" | gzip -dc > "$GITHUB_WORKSPACE/scripts/apply-4939-quality-upgrade-v2.py"
-          python3 "$GITHUB_WORKSPACE/scripts/apply-4939-quality-upgrade.py" "$PROJECT_DIR"
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4939-quality-upgrade-v2.py" "$PROJECT_DIR"
 
       - name: Archive final patched Android source
         shell: bash
