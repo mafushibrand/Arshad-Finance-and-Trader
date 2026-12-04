@@ -836,7 +836,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base64 -d "$GITHUB_WORKSPACE/scripts/4940-business-suite.patch.gz.b64" | gzip -dc > "$GITHUB_WORKSPACE/scripts/4940-business-suite.patch"
+          python3 - "$GITHUB_WORKSPACE/scripts/4940-business-suite.patch.gz.b64" "$GITHUB_WORKSPACE/scripts/4940-business-suite.patch" <<'PY'
+          import base64, gzip, pathlib, sys
+          encoded = pathlib.Path(sys.argv[1]).read_bytes().strip()
+          payload = gzip.decompress(base64.b64decode(encoded, validate=True))
+          pathlib.Path(sys.argv[2]).write_bytes(payload)
+          print(f"Decoded and verified business-suite patch ({len(payload)} bytes).")
+          PY
           cd "$PROJECT_DIR"
           patch --batch --forward -p1 < "$GITHUB_WORKSPACE/scripts/4940-business-suite.patch"
           python3 - "app/build.gradle.kts" <<'PY'
