@@ -84,7 +84,7 @@ s=s.replace("val accent=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.rgb(9,92
 s=s.replace('''    val white=paint(48f,AColor.WHITE,true);val dark=paint(58f,AColor.rgb(12,65,75),true);val mid=paint(32f,AColor.rgb(60,78,83));val small=paint(28f,AColor.rgb(90,105,110))''','''    val white=paint(48f,AColor.WHITE,true);val dark=paint(58f,theme.accent,true);val mid=paint(32f,AColor.rgb(60,78,83));val small=paint(28f,AColor.rgb(90,105,110))''',1)
 # Export business documents as real PDF pages (print-ready), while business cards remain shareable PNG artwork.
 if "private fun sharePdf(" not in s:
-  s=s.replace("import android.graphics.BitmapFactory","import android.graphics.BitmapFactory\\nimport android.graphics.pdf.PdfDocument",1)
+  s=s.replace("import android.graphics.BitmapFactory","import android.graphics.BitmapFactory\nimport android.graphics.pdf.PdfDocument",1)
   anchor="""  fun shareDocument(context:Context,shop:String,shopPhone:String,shopAddress:String,kind:String,number:String,customer:String,customerPhone:String,customerAddress:String,lines:List<StudioLine>,advance:Double,note:String,currency:String,urdu:Boolean,themeId:String) {"""
   helper="""  private fun sharePdf(context:Context,bmp:Bitmap,name:String,caption:String) {
     val pdf=PdfDocument()
