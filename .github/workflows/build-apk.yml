@@ -671,9 +671,9 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if 'versionCode = 64' not in s or 'versionName = "4.9.4"' not in s:
               raise SystemExit("Expected 4.9.4 version markers missing; refusing unsafe version bump")
-          s=s.replace('versionCode = 64','versionCode = 96',1).replace('versionName = "4.9.4"','versionName = "4.9.36"',1)
+          s=s.replace('versionCode = 64','versionCode = 97',1).replace('versionName = "4.9.4"','versionName = "4.9.37"',1)
           p.write_text(s,encoding="utf-8")
-          print("Configured update-compatible 4.9.36 (versionCode 96)")
+          print("Configured update-compatible 4.9.37 (versionCode 97)")
           PY
 
       - name: Fix FBR sales-tax persistence and report regressions
@@ -713,6 +713,55 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/apply-payment-reminder-cards-4935.py" "$PROJECT_DIR"
           python3 "$GITHUB_WORKSPACE/scripts/apply-business-studio-4935.py" "$PROJECT_DIR"
           python3 "$GITHUB_WORKSPACE/scripts/apply-business-studio-design-upgrade-4936.py" "$PROJECT_DIR"
+
+      - name: Fix stock movement sharing as a branded receipt image
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumInventoryScreen.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])
+          s=p.read_text(encoding="utf-8")
+          old='''          val body="${productName}\\nQuantity: ${movement.quantity}\\nReason: ${movement.reason}\\nDate: ${SimpleDateFormat("dd MMM yyyy HH:mm",Locale("en","PK")).format(Date(movement.createdAt))}\\nReference: ${movement.documentId}"
+          runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,body),uiState.word("Share movement details","اسٹاک انٹری شیئر کریں"))) }
+            .onFailure { android.widget.Toast.makeText(context,it.localizedMessage ?: "Unable to share",android.widget.Toast.LENGTH_LONG).show() }'''
+          new='''          val product=products.firstOrNull { it.id==movement.itemId }
+          val date=SimpleDateFormat("dd MMM yyyy • hh:mm a",Locale("en","PK")).format(Date(movement.createdAt))
+          val reference=movement.documentId.ifBlank { "STK-"+movement.id.takeLast(8).uppercase(Locale.ROOT) }
+          runCatching {
+            com.example.util.ThermalReceiptImage.shareSingleTransactionReceipt(
+              context=context,
+              title=uiState.word("Stock Movement Receipt","اسٹاک موومنٹ رسید"),
+              businessName=uiState.businessProfile.businessName,
+              receiptRef=reference,
+              partyLabel=uiState.word("Product","پروڈکٹ"),
+              partyName=productName,
+              transactionLabel=uiState.word("Movement","اسٹاک کی تبدیلی"),
+              transactionValue=uiState.word(if(movement.quantity>=0) "Stock received • ${movement.reason}" else "Stock issued • ${movement.reason}",if(movement.quantity>=0) "اسٹاک موصول • ${movement.reason}" else "اسٹاک جاری • ${movement.reason}"),
+              amountLabel=uiState.word("Quantity","مقدار"),
+              amount=String.format(Locale.US,"%s %,.2f",product?.unit ?: "",kotlin.math.abs(movement.quantity)),
+              dateLabel=uiState.word("Date & time","تاریخ اور وقت"),
+              date=date,
+              accountLabel=uiState.word("Recorded by","درج کرنے والا"),
+              account=movement.createdBy,
+              detailsLabel=uiState.word("Reference","حوالہ"),
+              details=reference,
+              balanceLabel=uiState.word("Current stock","موجودہ اسٹاک"),
+              balance=product?.let { "${it.currentStock} ${it.unit}" } ?: "",
+              stamp=if(movement.quantity>=0) "STOCK IN" else "STOCK OUT"
+            )
+          }.onFailure { android.widget.Toast.makeText(context,it.localizedMessage ?: "Unable to share receipt",android.widget.Toast.LENGTH_LONG).show() }'''
+          if old not in s:
+              if "shareSingleTransactionReceipt(" in s:
+                  print("Stock movement image receipt already applied")
+              else:
+                  raise SystemExit("Expected stock movement text-share block not found")
+          else:
+              s=s.replace(old,new,1)
+              p.write_text(s,encoding="utf-8")
+              print("Stock movement sharing now generates a branded PNG receipt.")
+          PY
 
       - name: Archive final patched Android source
         shell: bash
