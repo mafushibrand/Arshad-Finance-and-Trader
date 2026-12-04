@@ -880,6 +880,27 @@ jobs:
           grep -q 'Prompt-based AI design assistant' "app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           echo "PASS: reports, stock preview/navigation, POS tools, account workflows, branding and saved studio designs patched."
           
+      - name: Repair Compose imports introduced by business suite patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          root=Path(sys.argv[1])
+          additions={
+            "app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt":("import androidx.compose.ui.Modifier\n","import androidx.compose.ui.text.font.FontWeight\n"),
+            "app/src/main/java/com/example/ui/screens/PremiumInventoryScreen.kt":("import androidx.compose.foundation.rememberScrollState\n","import androidx.compose.foundation.verticalScroll\n"),
+            "app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt":("import androidx.compose.foundation.rememberScrollState\n","import androidx.compose.foundation.verticalScroll\n"),
+          }
+          for rel,(anchor,imp) in additions.items():
+            p=root/rel;s=p.read_text(encoding="utf-8")
+            if imp.strip() not in s:
+              if anchor not in s: raise SystemExit("Import anchor missing in "+rel)
+              s=s.replace(anchor,anchor+imp,1);p.write_text(s,encoding="utf-8")
+            print("Verified imports:",rel)
+          PY
+
       - name: Archive final patched Android source
         shell: bash
         run: |
