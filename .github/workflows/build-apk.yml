@@ -845,6 +845,17 @@ jobs:
           PY
           cd "$PROJECT_DIR"
           patch --batch --forward -p1 < "$GITHUB_WORKSPACE/scripts/4940-business-suite.patch"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt")
+          s=p.read_text(encoding="utf-8")
+          if "import androidx.compose.ui.text.font.FontWeight" not in s:
+              s=s.replace("import androidx.compose.ui.Modifier\\n","import androidx.compose.ui.Modifier\\nimport androidx.compose.ui.text.font.FontWeight\\n",1)
+          p.write_text(s,encoding="utf-8")
+          for name in ["app/src/main/java/com/example/ui/dialogs/BusinessBuilderDialog.kt","app/src/main/java/com/example/ui/dialogs/PremiumShopProfileDialog.kt"]:
+              q=Path(name);t=q.read_text(encoding="utf-8").replace("Color(hex)","Color(hex.toInt())");q.write_text(t,encoding="utf-8")
+          print("Applied Compose import and ARGB colour conversion safeguards.")
+          PY
           python3 - "app/build.gradle.kts" <<'PY'
           from pathlib import Path
           import sys
