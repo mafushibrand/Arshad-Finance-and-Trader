@@ -22,7 +22,7 @@ old='''    item { Surface(shape = RoundedCornerShape(22.dp), color = Color.White
 '''
 new='''    item {
       val now=System.currentTimeMillis()
-      val chartStart=if(days==0) sales.minOfOrNull { it.dateMillis } ?: (now-7L*86400000L) else maxOf(start,now-days.toLong()*86400000L)
+      val chartStart=if(days==0) minOf(sales.minOfOrNull { it.dateMillis } ?: (now-7L*86400000L),now-7L*86400000L) else maxOf(start,now-days.toLong()*86400000L)
       val chartEnd=(now+1L).coerceAtLeast(chartStart+86400000L)
       val bucketSpan=((chartEnd-chartStart)/7L).coerceAtLeast(86400000L)
       val chartBuckets=(0..6).map { index ->
