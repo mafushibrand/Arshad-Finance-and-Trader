@@ -3,7 +3,7 @@ import sys
 root=Path(sys.argv[1])
 p=root/'app/src/main/java/com/example/ui/dialogs/PremiumShopProfileDialog.kt'
 s=p.read_text(encoding='utf-8')
-for imp,anchor in [('import androidx.compose.foundation.layout.padding\\n','import androidx.compose.foundation.layout.fillMaxWidth\\n'),('import androidx.compose.foundation.layout.height\\n','import androidx.compose.foundation.layout.fillMaxWidth\\n')]:
+for imp,anchor in [('import androidx.compose.foundation.layout.padding\n','import androidx.compose.foundation.layout.fillMaxWidth\n'),('import androidx.compose.foundation.layout.height\n','import androidx.compose.foundation.layout.fillMaxWidth\n')]:
     if imp.strip() not in s:
         if anchor not in s: raise SystemExit('Shop profile layout import anchor missing')
         s=s.replace(anchor,anchor+imp,1)
@@ -11,7 +11,7 @@ p.write_text(s,encoding='utf-8')
 p=root/'app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt'
 s=p.read_text(encoding='utf-8')
 if 'import com.example.ui.dialogs.InvoiceDetailDialog' not in s:
-    s=s.replace('import com.example.ui.dialogs.ThermalSlipDialog\\n','import com.example.ui.dialogs.ThermalSlipDialog\\nimport com.example.ui.dialogs.InvoiceDetailDialog\\n',1)
+    s=s.replace('import com.example.ui.dialogs.ThermalSlipDialog\n','import com.example.ui.dialogs.ThermalSlipDialog\nimport com.example.ui.dialogs.InvoiceDetailDialog\n',1)
 old='PosToolsDashboard(uiState, onBack={advanced=false}, onAddProduct=onAddNewProduct, onClassic={showClassic=true}, onOpenStock=onOpenStock, onOpenReports=onOpenReports, onOpenAccounts=onOpenAccounts, onOpenSettings=onOpenSettings)'
 new=old[:-1]+', onResumeCart=onResumeCart)'
 if old in s:s=s.replace(old,new,1)
