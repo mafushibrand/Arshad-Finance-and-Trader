@@ -62,8 +62,8 @@ if "studioSampleImagePicker" not in s:
 # Existing auto-scroll from the preceding workflow patch is required.
 # BringIntoViewRequester and bringIntoView are experimental Foundation APIs.
 # Opt in at the screen boundary so Kotlin compilation does not fail.
-opt_in = "@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nfun BusinessDocumentStudioScreen"
-plain = "@Composable\\nfun BusinessDocumentStudioScreen"
+opt_in = "@OptIn(ExperimentalFoundationApi::class)\n@Composable\nfun BusinessDocumentStudioScreen"
+plain = "@Composable\nfun BusinessDocumentStudioScreen"
 if opt_in not in s:
   if plain not in s:
     raise SystemExit("Business Studio composable declaration missing for Foundation opt-in")
