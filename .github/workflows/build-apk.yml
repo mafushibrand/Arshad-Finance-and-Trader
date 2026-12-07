@@ -1102,11 +1102,11 @@ jobs:
           if 'versionCode = 111' in s and 'versionName = "4.9.51"' in s:
               pass
           elif 'versionCode = 105' in s and 'versionName = "4.9.45"' in s:
-              s=s.replace('versionCode = 105','versionCode = 109',1).replace('versionName = "4.9.45"','versionName = "4.9.51"',1)
+              s=s.replace('versionCode = 105','versionCode = 110',1).replace('versionName = "4.9.45"','versionName = "4.9.51"',1)
           else:
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
-          print("Configured 4.9.51 / versionCode 109")
+          print("Configured 4.9.51 / versionCode 110")
           PY
           grep -q 'versionName = "4.9.51"' "$PROJECT_DIR/app/build.gradle.kts"
 
