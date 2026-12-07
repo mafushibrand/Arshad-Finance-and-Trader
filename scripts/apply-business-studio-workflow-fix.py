@@ -206,7 +206,7 @@ engine = """object StudioPromptEngine {
       "midnight" -> "executive and property"
       else -> "general business"
     }
-    return StudioDesignPlan(theme,kind,layout,"$style • \${StudioThemes.get(theme).label} • $businessType • $kind")
+    return StudioDesignPlan(theme,kind,layout,"$style • ${StudioThemes.get(theme).label} • $businessType • $kind")
   }
 }"""
 ui = ui[:start] + engine + ui[end+2:]
