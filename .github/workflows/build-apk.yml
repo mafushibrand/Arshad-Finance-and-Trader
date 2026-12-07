@@ -1038,12 +1038,12 @@ jobs:
           from pathlib import Path
           import sys
           p=Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
-          if 'versionCode = 106' in s and 'versionName = "4.9.46"' in s:
-              s=s.replace('versionCode = 106','versionCode = 107',1).replace('versionName = "4.9.46"','versionName = "4.9.47"',1)
+          if 'versionCode = 105' in s and 'versionName = "4.9.45"' in s:
+              s=s.replace('versionCode = 105','versionCode = 107',1).replace('versionName = "4.9.45"','versionName = "4.9.47"',1)
           elif not ('versionCode = 107' in s and 'versionName = "4.9.47"' in s):
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
-          print("Configured combined 4.9.47 / versionCode 107")
+          print("Configured combined 4.9.47 / versionCode 107 (106 already shipped)")
           PY
           grep -q 'versionName = "4.9.47"' "$PROJECT_DIR/app/build.gradle.kts"
 
