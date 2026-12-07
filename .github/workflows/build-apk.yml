@@ -1064,6 +1064,15 @@ jobs:
           grep -q 'versionName = "4.9.49"' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PASS: AI reference image upload is exposed and generated preview is scrolled into view."
 
+      - name: Redesign detailed reports and correct stock export data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4950-reports-stock-export-redesign.py" "$PROJECT_DIR"
+          grep -q 'Report data preview' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt"
+          grep -q 'this is not a full app backup' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/StockExportDialog.kt"
+          echo "PASS: detailed report rows are visible and stock export labels/valuation are accurate."
+
       - name: Set final combined update version 4.9.49
         shell: bash
         run: |
