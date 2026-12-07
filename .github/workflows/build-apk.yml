@@ -1053,7 +1053,7 @@ jobs:
           elif not ('versionCode = 108' in s and 'versionName = "4.9.48"' in s):
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
-          print("Configured combined 4.9.48 / versionCode 107 (106 already shipped)")
+          print("Configured combined 4.9.48 / versionCode 108 (106-107 already shipped)")
           PY
           grep -q 'versionName = "4.9.48"' "$PROJECT_DIR/app/build.gradle.kts"
 
