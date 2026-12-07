@@ -5,50 +5,72 @@ root=Path(sys.argv[1])
 p=root/"app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
 s=p.read_text(encoding="utf-8")
 
-# The preceding workflow patch already installs BringIntoViewRequester. Do not
-# duplicate its state/effect/wrapper; only add it when working from an older base.
-if "val aiPreviewRequester = remember { BringIntoViewRequester() }" not in s:
-    if "import androidx.compose.foundation.relocation.BringIntoViewRequester" not in s:
-        s=s.replace("import androidx.compose.foundation.layout.*\n","import androidx.compose.foundation.layout.*\nimport androidx.compose.foundation.relocation.BringIntoViewRequester\nimport androidx.compose.foundation.relocation.bringIntoViewRequester\n",1)
-    if "import androidx.compose.runtime.withFrameNanos" not in s:
-        s=s.replace("import androidx.compose.runtime.*\n","import androidx.compose.runtime.*\nimport androidx.compose.runtime.withFrameNanos\n",1)
-    anchor='  var aiPreviewVisible by rememberSaveable { mutableStateOf(false) }'
-    if anchor not in s: raise SystemExit("AI preview state anchor missing")
-    s=s.replace(anchor,anchor+'\n  val aiPreviewRequester = remember { BringIntoViewRequester() }\n  LaunchedEffect(aiPreviewVisible, aiDesignDescription) { if(aiPreviewVisible && aiDesignDescription.isNotBlank()) { withFrameNanos { }; aiPreviewRequester.bringIntoView() } }',1)
-    old='        if(aiPreviewVisible) StudioGeneratedPreview(\n'
-    if old in s:
-        s=s.replace(old,'        if(aiPreviewVisible) Box(Modifier.fillMaxWidth().bringIntoViewRequester(aiPreviewRequester)) {\n          StudioGeneratedPreview(\n',1)
-        close='          referenceExampleUri=referenceExampleUri\n        )\n'
-        if close not in s: raise SystemExit("AI preview close anchor missing")
-        s=s.replace(close,'          referenceExampleUri=referenceExampleUri\n          )\n        }\n',1)
+# Explicit, independent sample-image picker. This avoids relying on earlier
+# patch variants that may render an AI preview but omit the upload control.
+if "studioSampleImagePicker" not in s:
+    for imp in [
+      "import android.net.Uri",
+      "import java.io.File",
+      "import androidx.activity.compose.rememberLauncherForActivityResult",
+      "import androidx.activity.result.contract.ActivityResultContracts",
+      "import coil.compose.AsyncImage"
+    ]:
+      if imp not in s:
+        s=s.replace("package com.example.ui.screens\n","package com.example.ui.screens\n\n"+imp+"\n",1)
+    helper='''private fun persistStudioSampleImage(context:Context,uri:Uri):String {
+  val extension=when(context.contentResolver.getType(uri)) {
+    "image/png" -> "png"
+    "image/webp" -> "webp"
+    else -> "jpg"
+  }
+  val folder=File(context.filesDir,"studio-sample-images").apply { mkdirs() }
+  val target=File(folder,"sample-${System.currentTimeMillis()}.$extension")
+  val input=context.contentResolver.openInputStream(uri) ?: error("Unable to read selected sample image")
+  input.use { source -> target.outputStream().use { sink -> source.copyTo(sink) } }
+  return Uri.fromFile(target).toString()
+}
 
-# Make the sample upload purpose unmistakable, independent of any translated
-# button label introduced by earlier UI patches.
-hint='        Text(w("Choose a sample image (PNG/JPG/WebP) to guide your layout","اپنے ڈیزائن کی رہنمائی کے لیے نمونہ تصویر منتخب کریں (PNG/JPG/WebP)"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)\n'
-if "Choose a sample image (PNG/JPG/WebP)" not in s:
-    anchor='        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {\n          OutlinedButton(onClick={referenceExamplePicker.launch("image/*")}'
-    if anchor in s:
-        s=s.replace(anchor,hint+anchor,1)
-    elif 'referenceExamplePicker.launch("image/*")' in s:
-        # A prior patch may have changed the surrounding row; put the hint
-        # immediately before the existing picker button.
-        needle='OutlinedButton(onClick={referenceExamplePicker.launch("image/*")}'
-        if needle not in s: raise SystemExit("Reference image picker is not wired")
-        s=s.replace(needle,hint+'          '+needle,1)
-    else:
-        raise SystemExit("Reference image picker is not wired")
+'''
+    if "private fun persistStudioSampleImage(" not in s:
+      marker="@Composable\nfun BusinessDocumentStudioScreen"
+      if marker not in s: raise SystemExit("Business Studio screen declaration missing")
+      s=s.replace(marker,helper+marker,1)
+    state='''  var studioSampleImageUri by rememberSaveable { mutableStateOf("") }
+  val studioSampleImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
+    studioSampleImageUri = if(picked==null) "" else runCatching { persistStudioSampleImage(context,picked) }.getOrElse {
+      Toast.makeText(context,it.localizedMessage ?: "Could not save sample image",Toast.LENGTH_LONG).show()
+      ""
+    }
+  }
+'''
+    context_anchor="  val context= LocalContext.current\n"
+    if context_anchor not in s: raise SystemExit("Business Studio context anchor missing")
+    s=s.replace(context_anchor,context_anchor+state,1)
+    prompt_anchor='''        OutlinedTextField(value=designPrompt,onValueChange={designPrompt=it},modifier=Modifier.fillMaxWidth(),label={Text(w("Describe the design you want","اپنا مطلوبہ ڈیزائن بیان کریں"))},placeholder={Text(w("e.g. luxury gold quotation for a construction company","مثلاً تعمیراتی کمپنی کے لیے گولڈن کوٹیشن"))},minLines=2)'''
+    upload='''        OutlinedButton(onClick={studioSampleImagePicker.launch("image/*")},modifier=Modifier.fillMaxWidth()) {
+          Icon(Icons.Default.Image,null); Spacer(Modifier.width(6.dp))
+          Text(w("Upload example image (PNG/JPG/WebP)","نمونہ تصویر اپ لوڈ کریں (PNG/JPG/WebP)"))
+        }
+        if(studioSampleImageUri.isNotBlank()) {
+          AsyncImage(model=studioSampleImageUri,contentDescription=w("Uploaded design example","اپ لوڈ کردہ ڈیزائن نمونہ"),modifier=Modifier.fillMaxWidth().height(150.dp),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+          TextButton(onClick={studioSampleImageUri=""}) { Text(w("Remove example","نمونہ ہٹائیں")) }
+        }
+'''
+    if prompt_anchor not in s: raise SystemExit("AI prompt field anchor missing for upload UI")
+    s=s.replace(prompt_anchor,prompt_anchor+"\n"+upload.rstrip(),1)
 
-if 'aiPreviewRequester.bringIntoView()' not in s:
-    raise SystemExit("AI preview auto-scroll is not wired")
-if 'referenceExamplePicker.launch("image/*")' not in s:
-    raise SystemExit("Reference image picker is not wired")
+# Existing auto-scroll from the preceding workflow patch is required.
+if "aiPreviewRequester.bringIntoView()" not in s:
+  raise SystemExit("AI preview auto-scroll is not wired")
+if "studioSampleImagePicker.launch(\"image/*\")" not in s:
+  raise SystemExit("Sample image picker insertion failed")
 p.write_text(s,encoding="utf-8")
 
 g=root/"app/build.gradle.kts"
 v=g.read_text(encoding="utf-8")
 if 'versionCode = 108' in v and 'versionName = "4.9.48"' in v:
-    v=v.replace('versionCode = 108','versionCode = 109',1).replace('versionName = "4.9.48"','versionName = "4.9.49"',1)
+  v=v.replace('versionCode = 108','versionCode = 109',1).replace('versionName = "4.9.48"','versionName = "4.9.49"',1)
 elif not ('versionCode = 109' in v and 'versionName = "4.9.49"' in v):
-    raise SystemExit("Unexpected version markers; refusing unsafe version change")
+  raise SystemExit("Unexpected version markers; refusing unsafe version change")
 g.write_text(v,encoding="utf-8")
-print("Applied visible sample-image guidance and verified wired picker/auto-scroll; version 4.9.49 / code 109.")
+print("Added independent persistent sample-image picker and visible preview; version 4.9.49 / code 109.")
