@@ -212,3 +212,51 @@ engine = """object StudioPromptEngine {
 ui = ui[:start] + engine + ui[end+2:]
 screen.write_text(ui, encoding="utf-8")
 print("PASS: expanded offline prompt interpretation.")
+
+
+// Render the selected layout direction as a visibly different preview structure.
+ui = screen.read_text(encoding="utf-8")
+old_header = """        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+          Text(business,color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+          Text(title,color=androidx.compose.ui.graphics.Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold)
+          Text(number,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.85f),style=MaterialTheme.typography.bodySmall)
+        }"""
+new_header = """        Column(Modifier.fillMaxWidth().padding(if(layout=="minimal")20.dp else 16.dp),verticalArrangement=Arrangement.spacedBy(if(layout=="luxury")12.dp else 6.dp)) {
+          when(layout) {
+            "split" -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+              Column(Modifier.weight(1f)) {
+                Text(business,color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+                Text(number,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.8f),style=MaterialTheme.typography.bodySmall)
+              }
+              Text(title,color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleLarge)
+            }
+            "classic" -> {
+              Text(business,color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Medium,style=MaterialTheme.typography.titleMedium)
+              Divider(color=androidx.compose.ui.graphics.Color.White.copy(alpha=.6f))
+              Text(title,color=androidx.compose.ui.graphics.Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+              Text(number,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.85f),style=MaterialTheme.typography.bodySmall)
+            }
+            "luxury" -> {
+              Text("✦  "+business+"  ✦",color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+              Spacer(Modifier.height(8.dp))
+              Text(title,color=androidx.compose.ui.graphics.Color.White,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.ExtraBold)
+              Text(number,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),style=MaterialTheme.typography.labelMedium)
+            }
+            "minimal" -> {
+              Text(title,color=androidx.compose.ui.graphics.Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+              Text(business,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.95f),fontWeight=FontWeight.Medium)
+              Text(number,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.8f),style=MaterialTheme.typography.labelSmall)
+            }
+            else -> {
+              Text(business,color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+              Text(title,color=androidx.compose.ui.graphics.Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold)
+              Text(number,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.85f),style=MaterialTheme.typography.bodySmall)
+            }
+          }
+        }"""
+if old_header in ui:
+    ui = ui.replace(old_header,new_header,1)
+elif 'when(layout) {' not in ui[ui.find('private fun StudioGeneratedPreview'):]:
+    raise SystemExit("Generated preview header anchor missing")
+screen.write_text(ui, encoding="utf-8")
+print("PASS: split, classic, luxury and minimal prompts now render distinct header compositions.")
