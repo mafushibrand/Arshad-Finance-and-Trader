@@ -67,3 +67,69 @@ if 'w("Duplicate","نقل")' not in s:
 
 p.write_text(s, encoding="utf-8")
 print("PASS: one-tap prompt preview, quotation-to-invoice conversion, and saved-design duplication added.")
+
+
+# Make the generated result visible immediately. Business Studio is a long,
+# vertically scrolling screen; without bringIntoView the preview could be
+# created below the current viewport and appear to the user as "no result".
+screen = root / "app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+ui = screen.read_text(encoding="utf-8")
+imports = [
+    "import androidx.compose.foundation.relocation.BringIntoViewRequester",
+    "import androidx.compose.foundation.relocation.bringIntoViewRequester",
+]
+for imp in imports:
+    if imp not in ui:
+        anchor_import = "import androidx.compose.foundation.layout.*"
+        if anchor_import not in ui:
+            raise SystemExit("Compose import anchor missing for AI preview visibility fix")
+        ui = ui.replace(anchor_import, anchor_import + "\n" + imp, 1)
+
+requester_anchor = '  var aiPreviewVisible by rememberSaveable { mutableStateOf(false) }'
+if "val aiPreviewRequester = remember { BringIntoViewRequester() }" not in ui:
+    if requester_anchor not in ui:
+        raise SystemExit("AI preview state anchor missing")
+    ui = ui.replace(requester_anchor, requester_anchor + '\n  val aiPreviewRequester = remember { BringIntoViewRequester() }', 1)
+
+effect_anchor = '  fun applyDesignPrompt(prompt:String) {'
+effect = '''  LaunchedEffect(aiPreviewVisible,aiDesignDescription) {
+    if(aiPreviewVisible) aiPreviewRequester.bringIntoView()
+  }
+'''
+if effect.strip() not in ui:
+    if effect_anchor not in ui:
+        raise SystemExit("AI prompt helper anchor missing for auto-scroll")
+    ui = ui.replace(effect_anchor, effect + effect_anchor, 1)
+
+# The generated document number must match the document kind selected by the prompt.
+number_anchor = '    designId=plan.themeId;kind=plan.kind;aiLayout=plan.layout;aiDesignDescription=plan.summary;aiPreviewVisible=true'
+number_fix = '''    designId=plan.themeId;kind=plan.kind
+    number=StudioDocumentNumber.create(profile.invoicePrefix,plan.kind,SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date()))
+    aiLayout=plan.layout;aiDesignDescription=plan.summary;aiPreviewVisible=true'''
+if number_anchor in ui:
+    ui = ui.replace(number_anchor, number_fix, 1)
+elif number_fix not in ui:
+    raise SystemExit("AI prompt plan assignment anchor missing")
+
+preview_anchor = '    if(aiPreviewVisible) {\n      StudioGeneratedPreview('
+preview_replacement = '    if(aiPreviewVisible) {\n      Column(Modifier.bringIntoViewRequester(aiPreviewRequester)) {\n      StudioGeneratedPreview('
+if preview_anchor in ui:
+    ui = ui.replace(preview_anchor, preview_replacement, 1)
+    # Close the bring-into-view wrapper after the preview call, before the saved-design title.
+    close_anchor = '''        logoUri=profile.logoImageUri,primaryBrandColor=profile.brandPrimaryColorHex,accentBrandColor=profile.brandAccentColorHex
+      )
+    }
+    OutlinedTextField(value=draftTitle'''
+    close_replacement = '''        logoUri=profile.logoImageUri,primaryBrandColor=profile.brandPrimaryColorHex,accentBrandColor=profile.brandAccentColorHex
+      )
+      }
+    }
+    OutlinedTextField(value=draftTitle'''
+    if close_anchor not in ui:
+        raise SystemExit("AI preview close anchor missing; refusing malformed Compose wrapper")
+    ui = ui.replace(close_anchor, close_replacement, 1)
+elif 'Column(Modifier.bringIntoViewRequester(aiPreviewRequester))' not in ui:
+    raise SystemExit("AI preview render anchor missing")
+
+screen.write_text(ui, encoding="utf-8")
+print("PASS: AI preview automatically scrolls into view and prompt updates the matching document number.")
