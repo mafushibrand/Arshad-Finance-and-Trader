@@ -58,4 +58,32 @@ new='''Text(w("Sale value: ","فروخت کی مالیت: ")+"$currencySymbol ${
 if old in s:s=s.replace(old,new,1)
 elif 'Sale value: ' not in s:raise SystemExit("Stock preview value label anchor missing")
 p.write_text(s,encoding="utf-8")
+p=root/"app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+s=p.read_text(encoding="utf-8")
+s=s.replace('  var billPaymentStatus by rememberSaveable { mutableStateOf("UNPAID") }\n','',1)
+s=s.replace('billPaymentStatus=obj.optString("billPaymentStatus","UNPAID");','',1)
+old='''  val paid=(advance.toDoubleOrNull()?:0.0).coerceAtLeast(0.0)
+  val due=StudioMath.due(total,paid)
+'''
+new='''  val paid=(advance.toDoubleOrNull()?:0.0).coerceAtLeast(0.0)
+  val billPaymentStatus=when { total>0.0 && paid>=total -> "PAID"; paid>0.0 -> "PARTIAL"; else -> "UNPAID" }
+  val due=StudioMath.due(total,paid)
+'''
+if old in s:s=s.replace(old,new,1)
+elif 'val billPaymentStatus=when' not in s:raise SystemExit("Bill payment calculation anchor missing")
+old='''        Text(w("Payment status","ادائیگی کی حالت"),fontWeight=FontWeight.SemiBold)
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.fillMaxWidth()) {
+          listOf("UNPAID","PARTIAL","PAID").forEach { status ->
+            FilterChip(selected=billPaymentStatus==status,onClick={billPaymentStatus=status},label={Text(when(status){"PAID"->w("Paid","ادا شدہ");"PARTIAL"->w("Part paid","جزوی ادا");else->w("Unpaid","غیر ادا شدہ")})})
+          }
+        }
+'''
+new='''        Text(w("Payment status (calculated from amount received)","ادائیگی کی حالت (وصول شدہ رقم کے مطابق)"),fontWeight=FontWeight.SemiBold)
+        Text(when(billPaymentStatus){"PAID"->w("Paid in full","مکمل ادا شدہ");"PARTIAL"->w("Partially paid","جزوی ادا شدہ");else->w("Unpaid","غیر ادا شدہ")},color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+'''
+if old in s:s=s.replace(old,new,1)
+elif 'calculated from amount received' not in s:raise SystemExit("Bill payment status UI anchor missing")
+p.write_text(s,encoding="utf-8")
+print("PASS: Bill payment state is derived from the actual amount received; contradictory Paid/full-due selections are prevented.")
+
 print("PASS: report chart follows selected date period; stock export preview explicitly labels per-product sale value.")
