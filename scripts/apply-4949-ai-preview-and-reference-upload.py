@@ -60,6 +60,15 @@ if "studioSampleImagePicker" not in s:
     s=s.replace(prompt_anchor,prompt_anchor+"\n"+upload.rstrip(),1)
 
 # Existing auto-scroll from the preceding workflow patch is required.
+# BringIntoViewRequester and bringIntoView are experimental Foundation APIs.
+# Opt in at the screen boundary so Kotlin compilation does not fail.
+opt_in = "@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nfun BusinessDocumentStudioScreen"
+plain = "@Composable\\nfun BusinessDocumentStudioScreen"
+if opt_in.replace("\\\\n", "\\n") not in s:
+  if plain.replace("\\\\n", "\\n") not in s:
+    raise SystemExit("Business Studio composable declaration missing for Foundation opt-in")
+  s=s.replace(plain.replace("\\\\n", "\\n"), opt_in.replace("\\\\n", "\\n"), 1)
+
 if "aiPreviewRequester.bringIntoView()" not in s:
   raise SystemExit("AI preview auto-scroll is not wired")
 if "studioSampleImagePicker.launch(\"image/*\")" not in s:
