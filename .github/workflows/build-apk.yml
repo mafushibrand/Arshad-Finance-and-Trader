@@ -907,6 +907,16 @@ jobs:
           grep -q 'businessCardQrContainsVCardContactFields' "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioThemesTest.kt"
           grep -q 'Brand preview' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/PremiumShopProfileDialog.kt"
 
+      - name: Add true XLSX stock-list export
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d "$GITHUB_WORKSPACE/scripts/apply-4944-real-xlsx-export.py.gz.b64" | gzip -dc > "$GITHUB_WORKSPACE/scripts/apply-4944-real-xlsx-export.py"
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4944-real-xlsx-export.py" "$PROJECT_DIR"
+          grep -q 'fun exportStockToXlsx' "$PROJECT_DIR/app/src/main/java/com/example/util/StockExportImportUtils.kt"
+          grep -q 'Excel Workbook (.xlsx)' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/StockExportDialog.kt"
+          grep -q 'excelColumnsUseBaseTwentySixNames' "$PROJECT_DIR/app/src/test/java/com/example/StockXlsxFormatTest.kt"
+
       - name: Repair Compose imports introduced by business suite patch
         shell: bash
         run: |
