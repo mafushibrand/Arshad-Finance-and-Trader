@@ -916,6 +916,17 @@ jobs:
           grep -q 'fun exportStockToXlsx' "$PROJECT_DIR/app/src/main/java/com/example/util/StockExportImportUtils.kt"
           grep -q 'Excel Workbook (.xlsx)' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/StockExportDialog.kt"
           grep -q 'excelColumnsUseBaseTwentySixNames' "$PROJECT_DIR/app/src/test/java/com/example/StockXlsxFormatTest.kt"
+
+      - name: Fix branding preview imports and activate POS detail actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4945-pos-branding-fixes.py" "$PROJECT_DIR"
+          grep -q 'import androidx.compose.foundation.layout.padding' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/PremiumShopProfileDialog.kt"
+          grep -q 'click={selectedInvoice=invoice}' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
+          grep -q 'InvoiceDetailDialog(invoice=invoice' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
+          grep -q 'onResumeCart?.invoke(draft.id)' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
+
           grep -q 'click={selectedInvoice=invoice}' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
           grep -q 'InvoiceDetailDialog(invoice=invoice' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
           grep -q 'onResumeCart?.invoke(draft.id)' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
