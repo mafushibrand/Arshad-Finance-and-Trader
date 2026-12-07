@@ -1049,7 +1049,10 @@ jobs:
           grep -q 'Convert quotation to invoice' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'w("Duplicate","نقل")' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'aiPreviewVisible=true' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
-          echo "PASS: Business Studio workflow controls are present."
+          grep -q 'BringIntoViewRequester' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'aiPreviewRequester.bringIntoView()' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'StudioDocumentNumber.create(profile.invoicePrefix,plan.kind' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          echo "PASS: Business Studio prompt output is auto-scrolled into view and uses the selected document number."
 
       - name: Set final combined update version 4.9.48
         shell: bash
