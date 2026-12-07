@@ -12,7 +12,7 @@ new='''    val activeCardTheme=StudioThemes.get(cardDesignId)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {'''
 if old in s: s=s.replace(old,new,1)
 elif new not in s: raise SystemExit("Business card preview state anchor missing")
-old='''            Column { Text(name.ifBlank{w("Business name","کاروبار کا نام")},color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,maxLines=1);Text(owner.ifBlank{w("Owner name","مالک کا نام")},color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1);Text(phone,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1) }'''
+old='''          Column { Text(name.ifBlank{w("Business name","کاروبار کا نام")},color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,maxLines=1);Text(owner.ifBlank{w("Owner name","مالک کا نام")},color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1);Text(phone,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1) }'''
 new='''            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
               if(photo!=null) AsyncImage(model=photo,contentDescription=w("Card photo","کارڈ کی تصویر"),modifier=Modifier.size(38.dp),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
               if(logo!=null) AsyncImage(model=logo,contentDescription=w("Business logo","کاروباری لوگو"),modifier=Modifier.size(38.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
