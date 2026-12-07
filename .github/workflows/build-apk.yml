@@ -671,7 +671,7 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if 'versionCode = 64' not in s or 'versionName = "4.9.4"' not in s:
               raise SystemExit("Expected 4.9.4 version markers missing; refusing unsafe version bump")
-          s=s.replace('versionCode = 64','versionCode = 103',1).replace('versionName = "4.9.4"','versionName = "4.9.43"',1)
+          s=s.replace('versionCode = 64','versionCode = 99',1).replace('versionName = "4.9.4"','versionName = "4.9.39"',1)
           p.write_text(s,encoding="utf-8")
           print("Configured update-compatible 4.9.39 (versionCode 99)")
           PY
@@ -872,7 +872,7 @@ jobs:
           else:
               raise SystemExit("Expected 4.9.39 version markers missing; refusing unsafe bump")
           p.write_text(s,encoding="utf-8")
-          print("Configured 4.9.43 / versionCode 102")
+          print("Configured 4.9.43 / versionCode 103")
           PY
           grep -q 'ReportExportFormatTest' "app/src/test/java/com/example/ReportExportFormatTest.kt"
           grep -q 'renamingAccountKeepsItsHistory' "app/src/test/java/com/example/AccountManagementWorkflowTest.kt"
