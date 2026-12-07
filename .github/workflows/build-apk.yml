@@ -993,7 +993,7 @@ jobs:
           import sys
           p=Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
           if 'versionCode = 104' in s and 'versionName = "4.9.44"' in s:
-              s=s.replace('versionCode = 104','versionCode = 105',1).replace('versionName = "4.9.44"','versionName = "4.9.45"',1)
+              s=s.replace('versionCode = 104','versionCode = 109',1).replace('versionName = "4.9.44"','versionName = "4.9.49"',1)
           elif not ('versionCode = 105' in s and 'versionName = "4.9.45"' in s):
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
@@ -1061,7 +1061,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/apply-4949-ai-preview-and-reference-upload.py" "$PROJECT_DIR"
           grep -q 'Upload example image (PNG/JPG/WebP)' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'aiPreviewRequester.bringIntoView()' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
-          grep -q 'versionName = "4.9.49"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.9.50"' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PASS: AI reference image upload is exposed and generated preview is scrolled into view."
 
       - name: Redesign detailed reports and correct stock export data
@@ -1073,7 +1073,16 @@ jobs:
           grep -q 'this is not a full app backup' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/StockExportDialog.kt"
           echo "PASS: detailed report rows are visible and stock export labels/valuation are accurate."
 
-      - name: Set final combined update version 4.9.49
+      - name: Add Business Studio PDF reference upload and first-page preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4952-business-studio-pdf-reference.py" "$PROJECT_DIR"
+          grep -q 'Upload PDF design reference' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'PdfRenderer' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          echo "PASS: PDF reference picker, local persistence, page count and rendered first-page preview are wired."
+
+      - name: Set final combined update version 4.9.50
         shell: bash
         run: |
           set -euo pipefail
@@ -1081,29 +1090,29 @@ jobs:
           from pathlib import Path
           import sys
           p=Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
-          if 'versionCode = 109' in s and 'versionName = "4.9.49"' in s:
+          if 'versionCode = 110' in s and 'versionName = "4.9.50"' in s:
               pass
           elif 'versionCode = 105' in s and 'versionName = "4.9.45"' in s:
-              s=s.replace('versionCode = 105','versionCode = 109',1).replace('versionName = "4.9.45"','versionName = "4.9.49"',1)
+              s=s.replace('versionCode = 105','versionCode = 109',1).replace('versionName = "4.9.45"','versionName = "4.9.50"',1)
           else:
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
-          print("Configured 4.9.49 / versionCode 109")
+          print("Configured 4.9.50 / versionCode 109")
           PY
-          grep -q 'versionName = "4.9.49"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.9.50"' "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Archive final patched Android source
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.49-final-source.zip" app/src/main/java app/src/main/res app/src/test app/build.gradle.kts settings.gradle.kts gradle/libs.versions.toml
+          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.50-final-source.zip" app/src/main/java app/src/main/res app/src/test app/build.gradle.kts settings.gradle.kts gradle/libs.versions.toml
 
       - name: Upload final patched Android source
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.49-source
-          path: ArshadFinance-4.9.49-final-source.zip
+          name: ArshadFinance-4.9.50-source
+          path: ArshadFinance-4.9.50-final-source.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -1203,17 +1212,17 @@ jobs:
             --ks-pass pass:android --key-pass pass:android \
             --ks-key-alias androiddebugkey \
             --v1-signing-enabled true --v2-signing-enabled true \
-            --out "$PROJECT_DIR/dist/ArshadFinance-4.9.49.apk" "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$PROJECT_DIR/dist/ArshadFinance-4.9.49.apk" > "$PROJECT_DIR/dist/signature-check.txt"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$PROJECT_DIR/dist/ArshadFinance-4.9.49.apk" > "$PROJECT_DIR/dist/package-info.txt"
-          (cd "$PROJECT_DIR/dist" && sha256sum "ArshadFinance-4.9.49.apk" > "SHA256SUMS.txt")
+            --out "$PROJECT_DIR/dist/ArshadFinance-4.9.50.apk" "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$PROJECT_DIR/dist/ArshadFinance-4.9.50.apk" > "$PROJECT_DIR/dist/signature-check.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$PROJECT_DIR/dist/ArshadFinance-4.9.50.apk" > "$PROJECT_DIR/dist/package-info.txt"
+          (cd "$PROJECT_DIR/dist" && sha256sum "ArshadFinance-4.9.50.apk" > "SHA256SUMS.txt")
           cat "$PROJECT_DIR/dist/signature-check.txt"
           head -n 3 "$PROJECT_DIR/dist/package-info.txt"
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.49-APK
+          name: ArshadFinance-4.9.50-APK
           path: ${{ env.PROJECT_DIR }}/dist/
           if-no-files-found: error
           retention-days: 30
@@ -1222,7 +1231,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.49-test-reports
+          name: ArshadFinance-4.9.50-test-reports
           path: |
             ${{ env.PROJECT_DIR }}/app/build/reports/tests/
             ${{ env.PROJECT_DIR }}/app/build/test-results/
@@ -1233,7 +1242,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.49-qa-log
+          name: ArshadFinance-4.9.50-qa-log
           path: |
             ${{ env.PROJECT_DIR }}/gradle-test.log
             ${{ env.PROJECT_DIR }}/build-apk.log
