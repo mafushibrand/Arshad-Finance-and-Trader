@@ -133,3 +133,22 @@ elif 'Column(Modifier.bringIntoViewRequester(aiPreviewRequester))' not in ui:
 
 screen.write_text(ui, encoding="utf-8")
 print("PASS: AI preview automatically scrolls into view and prompt updates the matching document number.")
+
+
+# BringIntoViewRequester is experimental in the current Compose Foundation version.
+screen = root / "app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+ui = screen.read_text(encoding="utf-8")
+opt_in_import = "import androidx.compose.foundation.ExperimentalFoundationApi"
+if opt_in_import not in ui:
+    anchor_import = "import androidx.compose.foundation.layout.*"
+    if anchor_import not in ui:
+        raise SystemExit("Compose import anchor missing for BringIntoView opt-in")
+    ui = ui.replace(anchor_import, anchor_import + "\n" + opt_in_import, 1)
+function_anchor = "@Composable\nfun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {"
+function_opt_in = "@OptIn(ExperimentalFoundationApi::class)\n" + function_anchor
+if function_anchor in ui:
+    ui = ui.replace(function_anchor, function_opt_in, 1)
+elif function_opt_in not in ui:
+    raise SystemExit("Business Document Studio composable anchor missing for foundation opt-in")
+screen.write_text(ui, encoding="utf-8")
+print("PASS: Opted BusinessDocumentStudioScreen into the Compose Foundation bring-into-view API.")
