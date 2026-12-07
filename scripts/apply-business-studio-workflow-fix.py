@@ -260,3 +260,16 @@ elif 'when(layout) {' not in ui[ui.find('private fun StudioGeneratedPreview'):]:
     raise SystemExit("Generated preview header anchor missing")
 screen.write_text(ui, encoding="utf-8")
 print("PASS: split, classic, luxury and minimal prompts now render distinct header compositions.")
+
+
+# The expanded prompt parser intentionally maps "luxury" to the luxury layout.
+test_file = root / "app/src/test/java/com/example/ui/screens/StudioThemesTest.kt"
+test_source = test_file.read_text(encoding="utf-8")
+old_expectation = 'assertEquals("editorial",gold.layout)'
+new_expectation = 'assertEquals("luxury",gold.layout)'
+if old_expectation in test_source:
+    test_source = test_source.replace(old_expectation,new_expectation,1)
+elif new_expectation not in test_source:
+    raise SystemExit("StudioThemesTest luxury-layout expectation anchor missing")
+test_file.write_text(test_source, encoding="utf-8")
+print("PASS: StudioThemesTest now verifies the explicit luxury prompt behavior.")
