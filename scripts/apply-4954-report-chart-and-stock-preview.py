@@ -112,7 +112,7 @@ if "StudioBillStatus" not in ts:
   assertEquals("PAID",StudioBillStatus.from(1000.0,1200.0))
  }
 '''
- ts=ts.replace("\\n}",add+"\\n}",1)
+ ts=ts.replace("\n}",add+"\n}",1)
 t.write_text(ts,encoding="utf-8")
 print("PASS: Bill payment status uses a tested amount-based rule.")
 
