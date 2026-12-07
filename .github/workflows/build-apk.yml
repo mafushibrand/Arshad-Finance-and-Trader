@@ -1099,10 +1099,10 @@ jobs:
           from pathlib import Path
           import sys
           p=Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
-          if 'versionCode = 111' in s and 'versionName = "4.9.51"' in s:
+          if 'versionCode = 110' in s and 'versionName = "4.9.51"' in s:
               pass
-          elif 'versionCode = 105' in s and 'versionName = "4.9.45"' in s:
-              s=s.replace('versionCode = 105','versionCode = 110',1).replace('versionName = "4.9.45"','versionName = "4.9.51"',1)
+          elif 'versionCode = 109' in s and 'versionName = "4.9.49"' in s:
+              s=s.replace('versionCode = 109','versionCode = 110',1).replace('versionName = "4.9.49"','versionName = "4.9.51"',1)
           else:
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
