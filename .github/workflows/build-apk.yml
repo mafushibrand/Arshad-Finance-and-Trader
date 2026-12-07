@@ -1054,7 +1054,17 @@ jobs:
           grep -q 'StudioDocumentNumber.create(profile.invoicePrefix,plan.kind' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           echo "PASS: Business Studio prompt output is auto-scrolled into view and uses the selected document number."
 
-      - name: Set final combined update version 4.9.48
+      - name: Make AI reference upload and generated preview visible
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4949-ai-preview-and-reference-upload.py" "$PROJECT_DIR"
+          grep -q 'Upload reference image (PNG/JPG/WebP)' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'aiPreviewRequester.bringIntoView()' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'versionName = "4.9.49"' "$PROJECT_DIR/app/build.gradle.kts"
+          echo "PASS: AI reference image upload is exposed and generated preview is scrolled into view."
+
+      - name: Set final combined update version 4.9.49
         shell: bash
         run: |
           set -euo pipefail
@@ -1062,26 +1072,28 @@ jobs:
           from pathlib import Path
           import sys
           p=Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
-          if 'versionCode = 105' in s and 'versionName = "4.9.45"' in s:
-              s=s.replace('versionCode = 105','versionCode = 108',1).replace('versionName = "4.9.45"','versionName = "4.9.48"',1)
-          elif not ('versionCode = 108' in s and 'versionName = "4.9.48"' in s):
+          if 'versionCode = 109' in s and 'versionName = "4.9.49"' in s:
+              pass
+          elif 'versionCode = 105' in s and 'versionName = "4.9.45"' in s:
+              s=s.replace('versionCode = 105','versionCode = 109',1).replace('versionName = "4.9.45"','versionName = "4.9.49"',1)
+          else:
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
-          print("Configured combined 4.9.48 / versionCode 108 (106-107 already shipped)")
+          print("Configured 4.9.49 / versionCode 109")
           PY
-          grep -q 'versionName = "4.9.48"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.9.49"' "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Archive final patched Android source
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.48-final-source.zip" app/src/main/java app/src/main/res app/src/test app/build.gradle.kts settings.gradle.kts gradle/libs.versions.toml
+          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.49-final-source.zip" app/src/main/java app/src/main/res app/src/test app/build.gradle.kts settings.gradle.kts gradle/libs.versions.toml
 
       - name: Upload final patched Android source
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.48-source
+          name: ArshadFinance-4.9.49-source
           path: ArshadFinance-4.9.48-final-source.zip
           if-no-files-found: error
           retention-days: 30
