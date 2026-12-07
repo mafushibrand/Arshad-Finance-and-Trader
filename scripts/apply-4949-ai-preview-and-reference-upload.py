@@ -68,7 +68,9 @@ p.write_text(s,encoding="utf-8")
 
 g=root/"app/build.gradle.kts"
 v=g.read_text(encoding="utf-8")
-if 'versionCode = 108' in v and 'versionName = "4.9.48"' in v:
+if 'versionCode = 105' in v and 'versionName = "4.9.45"' in v:
+  v=v.replace('versionCode = 105','versionCode = 109',1).replace('versionName = "4.9.45"','versionName = "4.9.49"',1)
+elif 'versionCode = 108' in v and 'versionName = "4.9.48"' in v:
   v=v.replace('versionCode = 108','versionCode = 109',1).replace('versionName = "4.9.48"','versionName = "4.9.49"',1)
 elif not ('versionCode = 109' in v and 'versionName = "4.9.49"' in v):
   raise SystemExit("Unexpected version markers; refusing unsafe version change")
