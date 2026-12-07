@@ -916,6 +916,10 @@ jobs:
           grep -q 'fun exportStockToXlsx' "$PROJECT_DIR/app/src/main/java/com/example/util/StockExportImportUtils.kt"
           grep -q 'Excel Workbook (.xlsx)' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/StockExportDialog.kt"
           grep -q 'excelColumnsUseBaseTwentySixNames' "$PROJECT_DIR/app/src/test/java/com/example/StockXlsxFormatTest.kt"
+          grep -q 'click={selectedInvoice=invoice}' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
+          grep -q 'InvoiceDetailDialog(invoice=invoice' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
+          grep -q 'onResumeCart?.invoke(draft.id)' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumPosCounterScreen.kt"
+          echo "PASS: POS details open invoice detail and held bills can resume from Details Views."
 
       - name: Repair Compose imports introduced by business suite patch
         shell: bash
