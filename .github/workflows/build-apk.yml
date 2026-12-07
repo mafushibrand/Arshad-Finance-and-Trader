@@ -866,7 +866,7 @@ jobs:
           import sys
           p=Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
           if 'versionCode = 99' in s and 'versionName = "4.9.39"' in s:
-              s=s.replace('versionCode = 99','versionCode = 100',1).replace('versionName = "4.9.39"','versionName = "4.9.40"',1)
+              s=s.replace('versionCode = 99','versionCode = 101',1).replace('versionName = "4.9.39"','versionName = "4.9.41"',1)
           elif 'versionCode = 100' in s and 'versionName = "4.9.40"' in s:
               pass
           else:
@@ -880,6 +880,14 @@ jobs:
           grep -q 'Prompt-based AI design assistant' "app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           echo "PASS: reports, stock preview/navigation, POS tools, account workflows, branding and saved studio designs patched."
           
+      - name: Improve detailed report date filtering
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4941-detailed-report-filters.py" "$PROJECT_DIR"
+          grep -q 'reportRangeDays==days' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt"
+          grep -q 'reportSales' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt"
+
       - name: Repair Compose imports introduced by business suite patch
         shell: bash
         run: |
@@ -906,7 +914,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.40-final-source.zip" app/src/main/java app/src/main/res app/src/test app/build.gradle.kts settings.gradle.kts gradle/libs.versions.toml
+          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.41-final-source.zip" app/src/main/java app/src/main/res app/src/test app/build.gradle.kts settings.gradle.kts gradle/libs.versions.toml
 
       - name: Upload final patched Android source
         uses: actions/upload-artifact@v4
