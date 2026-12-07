@@ -92,8 +92,16 @@ if "val aiPreviewRequester = remember { BringIntoViewRequester() }" not in ui:
     ui = ui.replace(requester_anchor, requester_anchor + '\n  val aiPreviewRequester = remember { BringIntoViewRequester() }', 1)
 
 effect_anchor = '  fun applyDesignPrompt(prompt:String) {'
-effect = '''  LaunchedEffect(aiPreviewVisible,aiDesignDescription) {
-    if(aiPreviewVisible) aiPreviewRequester.bringIntoView()
+effect = '''  // Wait for Compose to place the newly-created preview before requesting scroll.
+  // The old immediate request could run against the previous layout and leave the
+  // generated card below the viewport, which looked like the Generate button did nothing.
+  LaunchedEffect(aiPreviewVisible,aiDesignDescription) {
+    if(aiPreviewVisible) {
+      withFrameNanos { }
+      aiPreviewRequester.bringIntoView()
+      withFrameNanos { }
+      aiPreviewRequester.bringIntoView()
+    }
   }
 '''
 if effect.strip() not in ui:
