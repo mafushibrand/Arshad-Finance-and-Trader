@@ -152,3 +152,63 @@ elif function_opt_in not in ui:
     raise SystemExit("Business Document Studio composable anchor missing for foundation opt-in")
 screen.write_text(ui, encoding="utf-8")
 print("PASS: Opted BusinessDocumentStudioScreen into the Compose Foundation bring-into-view API.")
+
+
+// Expanded offline prompt interpretation: business category, document type,
+// palette and six composition directions, without network/API dependency.
+screen = root / "app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+ui = screen.read_text(encoding="utf-8")
+start = ui.find("object StudioPromptEngine {")
+end = ui.find("\n}\n\nobject StudioQrPayload", start)
+if start < 0 or end < 0:
+    raise SystemExit("StudioPromptEngine boundaries not found")
+engine = """object StudioPromptEngine {
+  fun create(prompt:String,businessName:String):StudioDesignPlan {
+    val value=(prompt+" "+businessName).lowercase(Locale.ROOT).replace("-", " ")
+    val kind=when {
+      listOf("business card","visiting card","name card","contact card","بزنس کارڈ","وزٹنگ کارڈ").any{value.contains(it)} -> "BUSINESS_CARD"
+      listOf("letterhead","letter head","stationery","لیٹر ہیڈ","لیٹرہیڈ").any{value.contains(it)} -> "LETTERHEAD"
+      listOf("quotation","quote","estimate","proposal","کوٹیشن","تخمینہ").any{value.contains(it)} -> "QUOTATION"
+      listOf("bill","receipt","cash memo","بل","رسید").any{value.contains(it)} -> "BILL"
+      else -> "INVOICE"
+    }
+    val theme=when {
+      listOf("gold","luxury","premium","black","executive","گولڈ","سنہری","لگژری").any{value.contains(it)} -> "midnight"
+      listOf("green","organic","nature","fresh","eco","سبز","قدرتی").any{value.contains(it)} -> "emerald"
+      listOf("blue","corporate","technology","tech","mobile","computer","موبائل","کمپیوٹر","نیلا").any{value.contains(it)} -> "royal"
+      listOf("pink","beauty","salon","fashion","boutique","cosmetic","گلابی","بیوٹی","سیلون").any{value.contains(it)} -> "rose"
+      listOf("red","food","restaurant","cafe","bakery","pizza","سرخ","کھانا","بیکری").any{value.contains(it)} -> "sunset"
+      listOf("clinic","medical","doctor","health","کلینک","میڈیکل").any{value.contains(it)} -> "emerald"
+      listOf("property","real estate","construction","jewellery","jewelry","car","رئیل اسٹیٹ","تعمیرات").any{value.contains(it)} -> "midnight"
+      else -> StudioThemes.suggest(value)
+    }
+    val layout=when {
+      listOf("minimal","simple","clean","plain","سادہ","منیمَل").any{value.contains(it)} -> "minimal"
+      listOf("bold","modern","strong","creative","نمایاں","جدید").any{value.contains(it)} -> "bold"
+      listOf("split","two column","two-column","side by side","تقسیم").any{value.contains(it)} -> "split"
+      listOf("classic","traditional","formal","روایتی").any{value.contains(it)} -> "classic"
+      listOf("luxury","premium","elegant","executive","لگژری","نفیس").any{value.contains(it)} -> "luxury"
+      else -> "editorial"
+    }
+    val style=when(layout) {
+      "minimal" -> "Minimal whitespace-led composition"
+      "bold" -> "Bold high-contrast composition"
+      "split" -> "Split two-column business composition"
+      "classic" -> "Classic formal business composition"
+      "luxury" -> "Luxury premium composition"
+      else -> "Editorial professional composition"
+    }
+    val businessType=when(theme) {
+      "rose" -> "beauty, fashion and boutique"
+      "royal" -> "technology and retail"
+      "sunset" -> "food and hospitality"
+      "emerald" -> "health and professional services"
+      "midnight" -> "executive and property"
+      else -> "general business"
+    }
+    return StudioDesignPlan(theme,kind,layout,"$style • \${StudioThemes.get(theme).label} • $businessType • $kind")
+  }
+}"""
+ui = ui[:start] + engine + ui[end+2:]
+screen.write_text(ui, encoding="utf-8")
+print("PASS: expanded offline prompt interpretation.")
