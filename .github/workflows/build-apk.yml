@@ -1117,7 +1117,8 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/apply-4954-report-chart-and-stock-preview.py" "$PROJECT_DIR"
           grep -q 'Sales trend • selected period' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/PremiumStatsScreen.kt"
           grep -q 'Sale value:' "$PROJECT_DIR/app/src/main/java/com/example/ui/dialogs/StockExportDialog.kt"
-          echo "PASS: report trend chart follows the selected period and stock export labels sale valuation."
+          grep -q 'val billPaymentStatus=when' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          echo "PASS: report trend chart follows the selected period, stock export labels sale valuation, and Bill status follows received amount."
 
       - name: Set final combined update version 4.9.54
         shell: bash
