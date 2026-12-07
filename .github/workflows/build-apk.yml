@@ -993,7 +993,7 @@ jobs:
           import sys
           p=Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
           if 'versionCode = 104' in s and 'versionName = "4.9.44"' in s:
-              s=s.replace('versionCode = 104','versionCode = 110',1).replace('versionName = "4.9.44"','versionName = "4.9.50"',1)
+              s=s.replace('versionCode = 104','versionCode = 105',1).replace('versionName = "4.9.44"','versionName = "4.9.45"',1)
           elif not ('versionCode = 105' in s and 'versionName = "4.9.45"' in s):
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
