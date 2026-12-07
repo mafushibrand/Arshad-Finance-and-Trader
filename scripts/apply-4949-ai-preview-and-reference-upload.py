@@ -64,10 +64,10 @@ if "studioSampleImagePicker" not in s:
 # Opt in at the screen boundary so Kotlin compilation does not fail.
 opt_in = "@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nfun BusinessDocumentStudioScreen"
 plain = "@Composable\\nfun BusinessDocumentStudioScreen"
-if opt_in.replace("\\\\n", "\\n") not in s:
-  if plain.replace("\\\\n", "\\n") not in s:
+if opt_in not in s:
+  if plain not in s:
     raise SystemExit("Business Studio composable declaration missing for Foundation opt-in")
-  s=s.replace(plain.replace("\\\\n", "\\n"), opt_in.replace("\\\\n", "\\n"), 1)
+  s=s.replace(plain, opt_in, 1)
 
 if "aiPreviewRequester.bringIntoView()" not in s:
   raise SystemExit("AI preview auto-scroll is not wired")
