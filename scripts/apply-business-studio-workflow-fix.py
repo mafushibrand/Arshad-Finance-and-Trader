@@ -154,8 +154,8 @@ screen.write_text(ui, encoding="utf-8")
 print("PASS: Opted BusinessDocumentStudioScreen into the Compose Foundation bring-into-view API.")
 
 
-// Expanded offline prompt interpretation: business category, document type,
-// palette and six composition directions, without network/API dependency.
+## Expanded offline prompt interpretation: business category, document type,
+## palette and six composition directions, without network/API dependency.
 screen = root / "app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
 ui = screen.read_text(encoding="utf-8")
 start = ui.find("object StudioPromptEngine {")
@@ -214,7 +214,7 @@ screen.write_text(ui, encoding="utf-8")
 print("PASS: expanded offline prompt interpretation.")
 
 
-// Render the selected layout direction as a visibly different preview structure.
+## Render the selected layout direction as a visibly different preview structure.
 ui = screen.read_text(encoding="utf-8")
 old_header = """        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
           Text(business,color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
