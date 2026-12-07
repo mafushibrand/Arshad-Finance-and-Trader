@@ -281,3 +281,29 @@ elif new_expectation not in test_source:
     raise SystemExit("StudioThemesTest luxury-layout expectation anchor missing")
 test_file.write_text(test_source, encoding="utf-8")
 print("PASS: StudioThemesTest now verifies the explicit luxury prompt behavior.")
+
+# Guard against a prompt that updates state but produces an empty preview description.
+test_source = test_file.read_text(encoding="utf-8")
+preview_test = """ @Test fun everySupportedPromptProducesRenderablePreviewContent() {
+  val prompts=listOf(
+    "luxury gold quotation for construction company",
+    "modern blue invoice for mobile shop",
+    "professional business bill",
+    "minimal Urdu letterhead for clinic",
+    "elegant business card with QR"
+  )
+  prompts.forEach { prompt ->
+    val plan=StudioPromptEngine.create(prompt,"Arshad Finance")
+    assertTrue("Empty preview for: $prompt",plan.summary.isNotBlank())
+    assertTrue("Preview omits document kind for: $prompt",plan.summary.contains(plan.kind))
+    assertTrue("Missing theme for: $prompt",plan.themeId.isNotBlank())
+    assertTrue("Missing layout for: $prompt",plan.layout.isNotBlank())
+  }
+ }
+"""
+if "everySupportedPromptProducesRenderablePreviewContent" not in test_source:
+    close=test_source.rfind("\n}")
+    if close<0: raise SystemExit("StudioThemesTest closing brace missing")
+    test_source=test_source[:close]+"\n"+preview_test+test_source[close:]
+    test_file.write_text(test_source,encoding="utf-8")
+print("PASS: Added regression coverage for non-empty AI preview output across all five document types.")
