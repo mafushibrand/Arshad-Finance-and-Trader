@@ -1040,6 +1040,17 @@ jobs:
           grep -q 'shareLetterhead(context' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'invoiceReceiptKeepsTheEarlierSimpleWhiteThermalStyle' "$PROJECT_DIR/app/src/test/java/com/example/ReceiptImageTest.kt"
 
+      - name: Fix Business Studio prompt preview, quotation conversion and saved design duplication
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-business-studio-workflow-fix.py" "$PROJECT_DIR"
+          grep -q 'Button(onClick={applyDesignPrompt(designPrompt)}' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'Convert quotation to invoice' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'w("Duplicate","نقل")' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'aiPreviewVisible=true' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          echo "PASS: Business Studio workflow controls are present."
+
       - name: Set final combined update version 4.9.48
         shell: bash
         run: |
