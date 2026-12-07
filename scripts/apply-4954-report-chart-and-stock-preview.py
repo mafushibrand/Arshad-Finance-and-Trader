@@ -53,8 +53,8 @@ elif 'Sales trend • selected period' not in s:raise SystemExit("Sales chart an
 p.write_text(s,encoding="utf-8")
 p=root/"app/src/main/java/com/example/ui/dialogs/StockExportDialog.kt"
 s=p.read_text(encoding="utf-8")
-old='''Column(horizontalAlignment = Alignment.End) { Text("${item.currentStock} ${item.unit}",fontWeight=FontWeight.Bold);Text("$currencySymbol ${String.format("%,.0f",item.currentStock*item.salePrice)}",style=MaterialTheme.typography.bodySmall) }'''
-new='''Column(horizontalAlignment = Alignment.End) { Text("${item.currentStock} ${item.unit}",fontWeight=FontWeight.Bold);Text(w("Sale value: ","فروخت کی مالیت: ")+"$currencySymbol ${String.format("%,.0f",item.currentStock*item.salePrice)}",style=MaterialTheme.typography.bodySmall) }'''
+old='''Text("$currencySymbol ${String.format("%,.0f",item.currentStock*item.salePrice)}",style=MaterialTheme.typography.bodySmall)'''
+new='''Text(w("Sale value: ","فروخت کی مالیت: ")+"$currencySymbol ${String.format("%,.0f",item.currentStock*item.salePrice)}",style=MaterialTheme.typography.bodySmall)'''
 if old in s:s=s.replace(old,new,1)
 elif 'Sale value: ' not in s:raise SystemExit("Stock preview value label anchor missing")
 p.write_text(s,encoding="utf-8")
