@@ -1134,7 +1134,7 @@ jobs:
           grep -q 'letterheadFooter,aiLayout' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           echo "PASS: six layout styles are selectable and used in document and letterhead PDF exports."
 
-      - name: Set final combined update version 4.9.58
+      - name: Set final combined update version 4.9.59
         shell: bash
         run: |
           set -euo pipefail
@@ -1142,16 +1142,16 @@ jobs:
           from pathlib import Path
           import sys
           p=Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
-          if 'versionCode = 117' in s and 'versionName = "4.9.58"' in s:
+          if 'versionCode = 118' in s and 'versionName = "4.9.59"' in s:
               pass
           elif 'versionCode = 109' in s and 'versionName = "4.9.49"' in s:
-              s=s.replace('versionCode = 109','versionCode = 117',1).replace('versionName = "4.9.49"','versionName = "4.9.58"',1)
+              s=s.replace('versionCode = 109','versionCode = 118',1).replace('versionName = "4.9.49"','versionName = "4.9.59"',1)
           else:
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
-          print("Configured 4.9.58 / versionCode 117")
+          print("Configured 4.9.59 / versionCode 117")
           PY
-          grep -q 'versionName = "4.9.58"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.9.59"' "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Redesign A4 Letterhead export and validate print layout
         shell: bash
@@ -1161,7 +1161,7 @@ jobs:
           grep -q 'A4 portrait canvas at 150 dpi' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'reusable blank letterhead' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'footerTop=1600f' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
-          grep -q 'versionName = "4.9.58"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.9.59"' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PASS: dedicated A4 letterhead layout, writing area and fixed print footer are present."
 
       - name: Fix physical A4 PDF dimensions and prevent Letterhead footer overlap
@@ -1173,7 +1173,7 @@ jobs:
           grep -q 'PDF_HEIGHT_POINTS = 842' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'setMaxLines(LetterheadPageSpec.BODY_MAX_LINES)' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           test -f "$PROJECT_DIR/app/src/test/java/com/example/LetterheadPageGeometryTest.kt"
-          grep -q 'versionName = "4.9.58"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.9.59"' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PASS: physical A4 page geometry and bounded letterhead body verified."
       
       - name: Fix Invoice, Quotation and Bill PDF page size and pagination
@@ -1190,9 +1190,24 @@ jobs:
           grep -q 'StudioDocumentPdfSpec.PAGE_WIDTH_POINTS' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'shareDocumentPdf(context,bmp' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioDocumentPdfGeometryTest.kt"
-          grep -q 'versionCode = 117' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "4.9.58"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 118' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.9.59"' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PASS: Invoice, Quotation and Bill PDFs use physical A4 pages with automatic multi-page splitting."
+      
+      - name: Trim document PDFs and preserve item rows at page breaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4959-document-pagination-quality.py" "$PROJECT_DIR"
+          grep -q 'fun pageRanges(bitmapWidth: Int, contentHeight: Int, safeBreaks: List<Int>)' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'pageBreaks.add(y.toInt())' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'contentHeight:Int,safeBreaks:List<Int>' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'actualContentHeightPreventsBlankTrailingPages' "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioDocumentPdfGeometryTest.kt"
+          grep -q 'paginationUsesSafeItemBoundariesWhenAvailable' "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioDocumentPdfGeometryTest.kt"
+          grep -q 'versionCode = 118' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "4.9.59"' "$PROJECT_DIR/app/build.gradle.kts"
+          echo "PASS: document PDFs trim unused bitmap tail and paginate at item-row boundaries."
+
 
 
       - name: Archive final patched Android source
@@ -1200,13 +1215,13 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.58-final-source.zip" app/src/main/java app/src/main/res app/src/test app/build.gradle.kts settings.gradle.kts gradle/libs.versions.toml
+          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.59-final-source.zip" app/src/main/java app/src/main/res app/src/test app/build.gradle.kts settings.gradle.kts gradle/libs.versions.toml
 
       - name: Upload final patched Android source
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.58-source
-          path: ArshadFinance-4.9.58-final-source.zip
+          name: ArshadFinance-4.9.59-source
+          path: ArshadFinance-4.9.59-final-source.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -1306,17 +1321,17 @@ jobs:
             --ks-pass pass:android --key-pass pass:android \
             --ks-key-alias androiddebugkey \
             --v1-signing-enabled true --v2-signing-enabled true \
-            --out "$PROJECT_DIR/dist/ArshadFinance-4.9.58.apk" "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$PROJECT_DIR/dist/ArshadFinance-4.9.58.apk" > "$PROJECT_DIR/dist/signature-check.txt"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$PROJECT_DIR/dist/ArshadFinance-4.9.58.apk" > "$PROJECT_DIR/dist/package-info.txt"
-          (cd "$PROJECT_DIR/dist" && sha256sum "ArshadFinance-4.9.58.apk" > "SHA256SUMS.txt")
+            --out "$PROJECT_DIR/dist/ArshadFinance-4.9.59.apk" "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$PROJECT_DIR/dist/ArshadFinance-4.9.59.apk" > "$PROJECT_DIR/dist/signature-check.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$PROJECT_DIR/dist/ArshadFinance-4.9.59.apk" > "$PROJECT_DIR/dist/package-info.txt"
+          (cd "$PROJECT_DIR/dist" && sha256sum "ArshadFinance-4.9.59.apk" > "SHA256SUMS.txt")
           cat "$PROJECT_DIR/dist/signature-check.txt"
           head -n 3 "$PROJECT_DIR/dist/package-info.txt"
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.58-APK
+          name: ArshadFinance-4.9.59-APK
           path: ${{ env.PROJECT_DIR }}/dist/
           if-no-files-found: error
           retention-days: 30
@@ -1325,7 +1340,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.58-test-reports
+          name: ArshadFinance-4.9.59-test-reports
           path: |
             ${{ env.PROJECT_DIR }}/app/build/reports/tests/
             ${{ env.PROJECT_DIR }}/app/build/test-results/
@@ -1336,7 +1351,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ArshadFinance-4.9.58-qa-log
+          name: ArshadFinance-4.9.59-qa-log
           path: |
             ${{ env.PROJECT_DIR }}/gradle-test.log
             ${{ env.PROJECT_DIR }}/build-apk.log
