@@ -58,7 +58,7 @@ fun ShopProfileDialog(currentProfile: BusinessProfile,onSaveProfile: (BusinessPr
       OutlinedButton(onClick={pendingBrandImage="logo";brandImagePicker.launch(arrayOf("image/*"))}){Text(t("Upload / change logo","لوگو اپ لوڈ / تبدیل کریں"))}
       if(profile.logoImageUri.isNotBlank()) TextButton(onClick={profile=profile.copy(logoImageUri="")}){Text(t("Remove","ہٹائیں"))}
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
       if(profile.bannerImageUri.isNotBlank()) AsyncImage(model=profile.bannerImageUri,contentDescription=t("Business banner","کاروباری بینر"),contentScale=ContentScale.Crop,modifier=Modifier.size(width=112.dp,height=58.dp).clip(RoundedCornerShape(12.dp)))
       OutlinedButton(onClick={pendingBrandImage="banner";brandImagePicker.launch(arrayOf("image/*"))}){Text(t("Upload / change banner","بینر اپ لوڈ / تبدیل کریں"))}
       if(profile.bannerImageUri.isNotBlank()) TextButton(onClick={profile=profile.copy(bannerImageUri="")}){Text(t("Remove","ہٹائیں"))}
