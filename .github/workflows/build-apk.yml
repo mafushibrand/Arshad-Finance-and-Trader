@@ -11,7 +11,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -1291,6 +1291,21 @@ jobs:
           test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/BusinessCardCopySpecTest.kt"
           echo "PASS: Business card has no generic thank-you closing and keeps contact details."
       
+      - name: Use repository source as canonical build input when available
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "$GITHUB_WORKSPACE/app/build.gradle.kts" ]]; then
+            echo "Using version-controlled Android source; legacy ZIP is bootstrap-only."
+            rsync -a --delete "$GITHUB_WORKSPACE/app/" "$PROJECT_DIR/app/"
+            mkdir -p "$PROJECT_DIR/gradle"
+            if [[ -d "$GITHUB_WORKSPACE/gradle" ]]; then rsync -a "$GITHUB_WORKSPACE/gradle/" "$PROJECT_DIR/gradle/"; fi
+            cp "$GITHUB_WORKSPACE/settings.gradle.kts" "$PROJECT_DIR/settings.gradle.kts"
+            if [[ -f "$GITHUB_WORKSPACE/build.gradle.kts" ]]; then cp "$GITHUB_WORKSPACE/build.gradle.kts" "$PROJECT_DIR/build.gradle.kts"; fi
+            if [[ -f "$GITHUB_WORKSPACE/gradle.properties" ]]; then cp "$GITHUB_WORKSPACE/gradle.properties" "$PROJECT_DIR/gradle.properties"; fi
+          else
+            echo "Canonical source not seeded yet; using legacy archive for one-time bootstrap."
+          fi
       - name: Archive final patched Android source
         shell: bash
         run: |
@@ -1306,6 +1321,34 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Seed canonical Android source into repository (one-time migration)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$GITHUB_WORKSPACE/app/build.gradle.kts" ]]; then
+            rsync -a --delete "$PROJECT_DIR/app/" "$GITHUB_WORKSPACE/app/"
+            mkdir -p "$GITHUB_WORKSPACE/gradle"
+            if [[ -d "$PROJECT_DIR/gradle" ]]; then rsync -a "$PROJECT_DIR/gradle/" "$GITHUB_WORKSPACE/gradle/"; fi
+            cp "$PROJECT_DIR/settings.gradle.kts" "$GITHUB_WORKSPACE/settings.gradle.kts"
+            if [[ -f "$PROJECT_DIR/build.gradle.kts" ]]; then cp "$PROJECT_DIR/build.gradle.kts" "$GITHUB_WORKSPACE/build.gradle.kts"; fi
+            if [[ -f "$PROJECT_DIR/gradle.properties" ]]; then cp "$PROJECT_DIR/gradle.properties" "$GITHUB_WORKSPACE/gradle.properties"; fi
+            cd "$GITHUB_WORKSPACE"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A -- app gradle settings.gradle.kts
+            if [[ -f build.gradle.kts ]]; then git add build.gradle.kts; fi
+            if [[ -f gradle.properties ]]; then git add gradle.properties; fi
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: persist canonical Android source for direct maintenance [skip ci]"
+              git push origin HEAD:main
+              echo "Canonical Android source committed to main."
+            else
+              echo "Canonical Android source already current."
+            fi
+          else
+            echo "Canonical Android source already exists; no migration commit needed."
+          fi
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
