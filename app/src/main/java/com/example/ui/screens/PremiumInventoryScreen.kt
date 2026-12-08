@@ -191,6 +191,7 @@ fun InventoryScreen(
   var sortMenuOpen by remember { mutableStateOf(false) }
   var insightsExpanded by rememberSaveable { mutableStateOf(false) }
   var showMovementProductPicker by remember { mutableStateOf(false) }
+  var movementProductSearch by rememberSaveable { mutableStateOf("") }
   val context = LocalContext.current
   val isUrdu = uiState.appLanguage == AppLanguage.URDU
   val products = uiState.inventoryItems.filter { !it.barcode.startsWith("SRV-") }
@@ -325,8 +326,13 @@ runCatching {
           if(products.isEmpty()) {
             EmptyList(uiState.word("No products available","کوئی پروڈکٹ موجود نہیں"),uiState.word("Add a product before recording a stock movement.","اسٹاک موومنٹ درج کرنے سے پہلے پروڈکٹ شامل کریں۔"),Icons.Default.Inventory2)
           } else {
-            LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-              items(products,key={it.id}) { product ->
+            SearchBox(movementProductSearch,uiState.word("Search product or barcode","پروڈکٹ یا بارکوڈ تلاش کریں")) { movementProductSearch=it }
+            val movementProducts=products.filter { movementProductSearch.isBlank() || it.name.contains(movementProductSearch,true) || it.barcode.contains(movementProductSearch,true) || it.category.contains(movementProductSearch,true) }
+            if(movementProducts.isEmpty()) {
+              EmptyList(uiState.word("No matching products","کوئی متعلقہ پروڈکٹ نہیں"),uiState.word("Try another product name, barcode or category.","دوسرا نام، بارکوڈ یا قسم تلاش کریں۔"),Icons.Default.Search)
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+              items(movementProducts,key={it.id}) { product ->
                 Card(modifier=Modifier.fillMaxWidth().clickable { showMovementProductPicker=false;onQuickAdjustClick(product) },shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
                   Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
                     Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primaryContainer) { Icon(Icons.Default.Inventory2,null,Modifier.padding(10.dp),tint=MaterialTheme.colorScheme.primary) }
