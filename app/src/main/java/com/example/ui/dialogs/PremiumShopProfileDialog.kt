@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
@@ -51,7 +53,7 @@ fun ShopProfileDialog(currentProfile: BusinessProfile,onSaveProfile: (BusinessPr
     Text(t("Brand colours","برانڈ کے رنگ"),style=MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){palette.forEach{hex->Surface(shape=CircleShape,color=Color(hex.toInt()),modifier=Modifier.size(32.dp).clip(CircleShape).clickable{profile=profile.copy(brandPrimaryColorHex=hex)}){if(profile.brandPrimaryColorHex==hex)androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(),contentAlignment=androidx.compose.ui.Alignment.Center){Text("✓",color=Color.White)}}}}
     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){palette.forEach{hex->Surface(shape=CircleShape,color=Color(hex.toInt()),modifier=Modifier.size(25.dp).clip(CircleShape).clickable{profile=profile.copy(brandAccentColorHex=hex)}){if(profile.brandAccentColorHex==hex)androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(),contentAlignment=androidx.compose.ui.Alignment.Center){Text("✓",color=Color.White)}}}}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
       if(profile.logoImageUri.isNotBlank()) AsyncImage(model=profile.logoImageUri,contentDescription=t("Business logo","کاروبار کا لوگو"),contentScale=ContentScale.Crop,modifier=Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)))
       OutlinedButton(onClick={pendingBrandImage="logo";brandImagePicker.launch(arrayOf("image/*"))}){Text(t("Upload / change logo","لوگو اپ لوڈ / تبدیل کریں"))}
       if(profile.logoImageUri.isNotBlank()) TextButton(onClick={profile=profile.copy(logoImageUri="")}){Text(t("Remove","ہٹائیں"))}
