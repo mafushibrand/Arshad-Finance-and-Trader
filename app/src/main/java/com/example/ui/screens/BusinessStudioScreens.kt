@@ -23,6 +23,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -661,8 +662,11 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
     val cardQrPreview=remember(name,owner,phone,address,email,website) {
       studioPreviewQr(StudioQrPayload.create(name,owner,phone,address,email,website))
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-      Card(Modifier.weight(1f).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(activeCardTheme.start))) {
+    // Keep the existing front/back card artwork intact. On narrow phones the
+    // two previews retain a readable 240dp canvas and can be swiped horizontally
+    // instead of being squeezed into half-width cards.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+      Card(Modifier.width(240.dp).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(activeCardTheme.start))) {
         Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
           Text("FRONT",color=androidx.compose.ui.graphics.Color.White.copy(alpha=.75f),style=MaterialTheme.typography.labelSmall)
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -677,7 +681,7 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
             }
         }
       }
-      Card(Modifier.weight(1f).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFFF7F5F0))) {
+      Card(Modifier.width(240.dp).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFFF7F5F0))) {
         Row(Modifier.fillMaxSize().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
           Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text("BACK",color=androidx.compose.ui.graphics.Color(activeCardTheme.accent),style=MaterialTheme.typography.labelSmall)
