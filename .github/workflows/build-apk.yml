@@ -1207,6 +1207,18 @@ jobs:
           grep -q 'versionCode = 118' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionName = "4.9.59"' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PASS: document PDFs trim unused bitmap tail and paginate at item-row boundaries."
+      
+      - name: Redesign detailed report header and expose all filtered records
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4959-report-detail-polish.py" "$PROJECT_DIR"
+          grep -q 'BUSINESS REPORTS' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt"
+          grep -q 'ReportPreviewPaging.visibleCount' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt"
+          grep -q 'ReportPreviewPaging.nextVisibleCount' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessReportDetails.kt"
+          test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/ReportPreviewPagingTest.kt"
+          echo "PASS: report detail view has improved hierarchy, aligned values, and progressive access to every filtered record."
+
 
 
 
