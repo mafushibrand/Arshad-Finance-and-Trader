@@ -249,7 +249,7 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
           Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(text("Upload & Download Records","ریکارڈ اپ لوڈ اور ڈاؤن لوڈ"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
             Text(text("All uploaded JPG, PNG, other images and PDF files stay listed here. Open, search, download individual files or export everything as ZIP.","تمام اپ لوڈ شدہ JPG، PNG، دوسری تصاویر اور PDF فائلیں یہاں محفوظ اور فہرست میں رہیں گی۔ فائل کھولیں، تلاش کریں، الگ ڈاؤن لوڈ کریں یا تمام ریکارڈ ZIP میں حاصل کریں۔"),style=MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
               Button(onClick={archivePicker.launch(arrayOf("image/*","application/pdf"))}) { Icon(Icons.Default.UploadFile,null);Text(text("Upload records","ریکارڈ اپ لوڈ کریں")) }
               OutlinedButton(onClick={
                 runCatching {
