@@ -1291,6 +1291,16 @@ jobs:
           test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/BusinessCardCopySpecTest.kt"
           echo "PASS: Business card has no generic thank-you closing and keeps contact details."
       
+      - name: Add Business Studio visual and prompt interaction QA
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4968-business-studio-visual-qa.py" "$PROJECT_DIR"
+          test -f "$PROJECT_DIR/app/src/test/java/com/example/BusinessStudioVisualQaTest.kt"
+          grep -q 'businessCardMakerEnglishShowsFrontBackAndQr' "$PROJECT_DIR/app/src/test/java/com/example/BusinessStudioVisualQaTest.kt"
+          grep -q 'promptActionProducesVisibleEnglishQuotationPreview' "$PROJECT_DIR/app/src/test/java/com/example/BusinessStudioVisualQaTest.kt"
+          echo "PASS: Business Studio screenshot and prompt interaction QA tests are installed."
+      
       - name: Archive final patched Android source
         shell: bash
         run: |
