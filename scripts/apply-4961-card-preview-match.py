@@ -4,6 +4,8 @@ import sys
 root=Path(sys.argv[1])
 p=root/"app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
 s=p.read_text(encoding="utf-8")
+if "import androidx.compose.ui.text.style.TextOverflow" not in s:
+    s=s.replace("import androidx.compose.ui.text.font.FontWeight\\n","import androidx.compose.ui.text.font.FontWeight\\nimport androidx.compose.ui.text.style.TextOverflow\\n",1)
 
 spec="""internal object BusinessCardPreviewSpec {
   const val MIN_HEIGHT_DP = 142
