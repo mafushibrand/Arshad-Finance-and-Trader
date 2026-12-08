@@ -310,7 +310,7 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     TextButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null);Spacer(Modifier.width(6.dp));Text(w("Back to More","مزید پر واپس"))}
     Text(w("Business Document Studio","کاروباری دستاویزات"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
     Text(w("Create invoices, quotations, bills and letterheads","انوائس، کوٹیشن، بل اور لیٹر ہیڈ بنائیں"),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
       listOf("INVOICE","QUOTATION","BILL","LETTERHEAD","BUSINESS_CARD").forEach { t->FilterChip(selected=kind==t,onClick={kind=t;number=StudioDocumentNumber.create(profile.invoicePrefix,t,SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date()));aiPreviewVisible=true;aiDesignDescription=w("Selected editable ${t.replace("_"," ")} design","منتخب کردہ قابلِ ترمیم ڈیزائن")},label={Text(w(t.replace("_"," "),when(t){"INVOICE"->"انوائس";"QUOTATION"->"کوٹیشن";"LETTERHEAD"->"لیٹر ہیڈ";"BUSINESS_CARD"->"بزنس کارڈ";else->"بل"}))}) }
     }
     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(16.dp)) {
