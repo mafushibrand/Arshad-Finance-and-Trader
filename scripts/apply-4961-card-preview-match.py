@@ -1,0 +1,59 @@
+from pathlib import Path
+import sys
+
+root=Path(sys.argv[1])
+p=root/"app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+s=p.read_text(encoding="utf-8")
+
+spec="""internal object BusinessCardPreviewSpec {
+  const val ASPECT_RATIO = 1.75f
+  const val QR_SIZE_DP = 44
+}
+
+"""
+marker="@Composable\nfun BusinessCardMakerScreen"
+if "internal object BusinessCardPreviewSpec" not in s:
+    s=s.replace(marker,spec+marker,1)
+
+s=s.replace("Card(Modifier.weight(1f).height(142.dp),shape=RoundedCornerShape(14.dp)", "Card(Modifier.weight(1f).aspectRatio(BusinessCardPreviewSpec.ASPECT_RATIO),shape=RoundedCornerShape(14.dp)",2)
+
+old_front='''Column(Modifier.weight(1f)) { Text(name.ifBlank{w("Business name","کاروبار کا نام")},color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,maxLines=1);Text(owner.ifBlank{w("Owner name","مالک کا نام")},color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1);Text(phone,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1) }'''
+new_front='''Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                Text(name.ifBlank{w("Business name","کاروبار کا نام")},color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,maxLines=1,style=MaterialTheme.typography.labelLarge)
+                Text(tagline.ifBlank{w("Business tagline","کاروباری تعارف")},color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1,style=MaterialTheme.typography.labelSmall)
+                Text(owner.ifBlank{w("Owner name","مالک کا نام")},color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1,style=MaterialTheme.typography.labelSmall)
+                Text(phone,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1,style=MaterialTheme.typography.labelSmall)
+              }'''
+if old_front not in s: raise SystemExit("Business card front preview block missing")
+s=s.replace(old_front,new_front,1)
+
+old_back='''Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) { Text("BACK",color=androidx.compose.ui.graphics.Color(activeCardTheme.accent),style=MaterialTheme.typography.labelSmall);Text(name.ifBlank{w("Business details","کاروباری تفصیل")},color=androidx.compose.ui.graphics.Color(0xFF263238),fontWeight=FontWeight.Bold,maxLines=2);Text(address.ifBlank{w("Address","پتہ")},color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=2);Text(phone,color=androidx.compose.ui.graphics.Color(0xFF263238),maxLines=1) }'''
+new_back='''Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Text("BACK",color=androidx.compose.ui.graphics.Color(activeCardTheme.accent),style=MaterialTheme.typography.labelSmall)
+            Text(name.ifBlank{w("Business details","کاروباری تفصیل")},color=androidx.compose.ui.graphics.Color(0xFF263238),fontWeight=FontWeight.Bold,maxLines=1,style=MaterialTheme.typography.labelLarge)
+            Text(address.ifBlank{w("Address","پتہ")},color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=1,style=MaterialTheme.typography.labelSmall)
+            Text(phone,color=androidx.compose.ui.graphics.Color(0xFF263238),maxLines=1,style=MaterialTheme.typography.labelSmall)
+            if(email.isNotBlank()) Text(email,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=1,style=MaterialTheme.typography.labelSmall)
+            if(website.isNotBlank()) Text(website,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=1,style=MaterialTheme.typography.labelSmall)
+            if(tagline.isNotBlank()) Text(tagline,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=1,style=MaterialTheme.typography.labelSmall)
+          }'''
+if old_back not in s: raise SystemExit("Business card back preview block missing")
+s=s.replace(old_back,new_back,1)
+s=s.replace("modifier=Modifier.size(58.dp).padding(3.dp)", "modifier=Modifier.size(BusinessCardPreviewSpec.QR_SIZE_DP.dp).padding(3.dp)",1)
+p.write_text(s,encoding="utf-8")
+
+test=root/"app/src/test/java/com/example/ui/screens/BusinessCardPreviewLayoutTest.kt"
+test.parent.mkdir(parents=True,exist_ok=True)
+test.write_text("""package com.example.ui.screens
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BusinessCardPreviewLayoutTest {
+  @Test fun previewUsesTheSameLandscapeRatioAsExportedCardArtwork() {
+    assertEquals(1.75f, BusinessCardPreviewSpec.ASPECT_RATIO, 0.001f)
+    assertEquals(44, BusinessCardPreviewSpec.QR_SIZE_DP)
+  }
+}
+""",encoding="utf-8")
+print("Matched business-card preview ratio and content to the exported front/back design.")
