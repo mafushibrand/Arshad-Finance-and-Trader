@@ -1,0 +1,287 @@
+package com.example.util
+
+import android.content.Context
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.*
+import android.net.Uri
+import android.widget.Toast
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import androidx.core.content.FileProvider
+import com.example.data.model.Invoice
+import com.example.business.PaymentReminderCopy
+import com.example.data.model.AppLanguage
+import com.example.data.local.BusinessPreferences
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
+
+/** Wrapped text and measured height keep long item names and Urdu inside the saved receipt. */
+object ThermalReceiptImage {
+  fun text(invoice: Invoice, profile: BusinessProfile, currency: String, appLanguage: AppLanguage = AppLanguage.URDU): String {
+    val isUrdu = appLanguage == AppLanguage.URDU
+    fun money(n:Double)=String.format(Locale.US,"%s %,.2f",currency,n)
+    val date=SimpleDateFormat("yyyy-MM-dd | hh:mm a",if(isUrdu) Locale("ur","PK") else Locale.ENGLISH).apply { timeZone=TimeZone.getTimeZone("Asia/Karachi") }.format(Date(invoice.dateMillis))
+    val body = buildString {
+      appendLine(invoice.businessName.ifBlank {profile.businessName})
+      val address=invoice.businessAddress.ifBlank {profile.address};if(address.isNotBlank())appendLine(address)
+      val phone=invoice.businessPhone.ifBlank {profile.phone};if(phone.isNotBlank())appendLine(phone)
+      appendLine("────────────────────────")
+      appendLine("INVOICE / بل کی تفصیل")
+      appendLine("Bill / بل: ${invoice.invoiceNumber}")
+      appendLine("Date / تاریخ: $date")
+      appendLine("Customer / گاہک: ${invoice.customerName}")
+      if(invoice.customerPhone.isNotBlank())appendLine(invoice.customerPhone)
+      appendLine("────────────────────────")
+      invoice.parseItems().forEachIndexed {i,item->
+        appendLine("${i+1}. ${item.itemName}")
+        appendLine("   ${item.quantity} ${item.unit} × ${money(item.unitPrice)}")
+        appendLine("   ${money(item.total)}")
+      }
+      appendLine("────────────────────────")
+      appendLine("Subtotal / رقم: ${money(invoice.subtotal)}")
+      if(invoice.discountAmount!=0.0)appendLine("Discount / رعایت: ${money(invoice.discountAmount)}")
+      if(invoice.taxAmount!=0.0)appendLine("Tax / ٹیکس: ${money(invoice.taxAmount)}")
+      if(invoice.deliveryOrLabour!=0.0)appendLine("Delivery / Labour: ${money(invoice.deliveryOrLabour)}")
+      appendLine("TOTAL BILL / کل بل: ${money(invoice.grandTotal)}")
+      val returned=(invoice.grandTotal-invoice.netTotal()).coerceAtLeast(0.0)
+      if(returned>0){appendLine("Returned / واپس: ${money(returned)}");appendLine("Net bill / موجودہ بل: ${money(invoice.netTotal())}")}
+      appendLine("Received / وصول: ${money(invoice.amountPaid)}")
+      appendLine("Due / بقایا: ${money(invoice.remainingBalance)}")
+      appendLine("Payment / ادائیگی: ${invoice.paymentMethod}")
+      appendLine(if(invoice.remainingBalance<=0.0)"[ PAID / وصول شدہ ]" else "[ DUE / بقایا ]")
+      if(invoice.note.isNotBlank())appendLine("Note / نوٹ: ${invoice.note}")
+      appendLine("────────────────────────")
+      appendLine("Thank you / شکریہ")
+    }
+    return if (isUrdu) body
+      .replace("INVOICE / بل کی تفصیل", "بل کی تفصیل")
+      .replace("Bill / بل:", "بل نمبر:")
+      .replace("Date / تاریخ:", "تاریخ:")
+      .replace("Customer / گاہک:", "گاہک:")
+      .replace("Subtotal / رقم:", "ذیلی رقم:")
+      .replace("Discount / رعایت:", "رعایت:")
+      .replace("Tax / ٹیکس:", "ٹیکس:")
+      .replace("Delivery / Labour:", "ترسیل / مزدوری:")
+      .replace("TOTAL BILL / کل بل:", "کل بل:")
+      .replace("Returned / واپس:", "واپس شدہ:")
+      .replace("Net bill / موجودہ بل:", "خالص بل:")
+      .replace("Received / وصول:", "وصول شدہ:")
+      .replace("Due / بقایا:", "بقایا:")
+      .replace("Payment / ادائیگی:", "ادائیگی:")
+      .replace("Thank you / شکریہ", "شکریہ")
+      else body
+        .replace("INVOICE / بل کی تفصیل", "INVOICE DETAILS")
+        .replace("Bill / بل:", "Bill No:")
+        .replace("Date / تاریخ:", "Date:")
+        .replace("Customer / گاہک:", "Customer:")
+        .replace("Subtotal / رقم:", "Subtotal:")
+        .replace("Discount / رعایت:", "Discount:")
+        .replace("Tax / ٹیکس:", "Tax:")
+        .replace("Delivery / Labour:", "Delivery / Labour:")
+        .replace("TOTAL BILL / کل بل:", "TOTAL BILL:")
+        .replace("Returned / واپس:", "Returned:")
+        .replace("Net bill / موجودہ بل:", "Net bill:")
+        .replace("Received / وصول:", "Received:")
+        .replace("Due / بقایا:", "Due:")
+        .replace("Payment / ادائیگی:", "Payment:")
+        .replace("Thank you / شکریہ", "Thank you")
+  }
+  /** Original WhatsApp/thermal receipt layout retained for Product invoices and single entries. */
+  private fun legacyThermalBitmap(receiptText:String):Bitmap {
+    val paint=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(25,35,30); textSize=27f; typeface=Typeface.MONOSPACE }
+    val layout=StaticLayout.Builder.obtain(receiptText,0,receiptText.length,paint,632).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(true).setLineSpacing(7f,1f).build()
+    val bmp=Bitmap.createBitmap(720,layout.height+88,Bitmap.Config.ARGB_8888)
+    val canvas=Canvas(bmp);canvas.drawColor(Color.WHITE);canvas.save();canvas.translate(44f,44f);layout.draw(canvas);canvas.restore();return bmp
+  }
+  fun bitmap(invoice:Invoice,profile:BusinessProfile,currency:String,appLanguage: AppLanguage = AppLanguage.URDU,accentColor:Int = Color.rgb(8,107,77),context:Context?=null):Bitmap {
+    val heading=if(appLanguage==AppLanguage.URDU) "رسید / INVOICE" else "INVOICE RECEIPT"
+    return receiptBitmap(heading,text(invoice,profile,currency,appLanguage),profile,context)
+  }
+  private fun selectedAccent(context:Context):Int {
+    val id=context.getSharedPreferences("app_theme",Context.MODE_PRIVATE).getString("selected_theme","default") ?: "default"
+    if(id.startsWith("custom:")) return runCatching { android.graphics.Color.parseColor("#"+id.removePrefix("custom:")) }.getOrDefault(Color.rgb(8,107,77))
+    return when(id) {
+      "pakistan" -> Color.rgb(0,107,69); "eid" -> Color.rgb(8,127,112); "ramadan" -> Color.rgb(69,84,163)
+      "milad" -> Color.rgb(8,124,85); "awareness" -> Color.rgb(184,50,128); "ocean" -> Color.rgb(23,105,170)
+      "royal" -> Color.rgb(101,66,166); "sunrise" -> Color.rgb(180,83,42); else -> Color.rgb(8,107,77)
+    }
+  }
+  fun file(context:Context,invoice:Invoice,profile:BusinessProfile,currency:String):File {
+    val folder=File(context.filesDir,"bill-images").apply {mkdirs()}
+    val safe=invoice.invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"),"_").take(70)
+    val file=File(folder,"Bill_${invoice.id}_${safe}.png")
+    val language = BusinessPreferences(context).read("language", AppLanguage.URDU)
+    val bmp=bitmap(invoice,profile,currency,language,selectedAccent(context),context)
+    try {file.outputStream().use {check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}} finally {bmp.recycle()}
+    return file
+  }
+  fun save(context:Context,destination:Uri,invoice:Invoice,profile:BusinessProfile,currency:String) {
+    val file=file(context,invoice,profile,currency)
+    context.contentResolver.openOutputStream(destination,"wt").use {out->requireNotNull(out);file.inputStream().use {it.copyTo(out)}}
+  }
+  /** Creates a JPEG copy of the exact thermal-layout receipt for WhatsApp. */
+  internal fun whatsappImageFile(
+    context: Context,
+    invoice: Invoice,
+    profile: BusinessProfile,
+    currency: String
+  ): File {
+    val folder = File(context.cacheDir, "thermal-whatsapp").apply { mkdirs() }
+    val safe = invoice.invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"), "_").take(70)
+    val imageFile = File(folder, "Thermal_${invoice.id}_${safe}_${UUID.randomUUID()}.jpg")
+    val language = BusinessPreferences(context).read("language", AppLanguage.URDU)
+    val receipt = bitmap(invoice, profile, currency, language, selectedAccent(context), context)
+    try {
+      imageFile.outputStream().use { output ->
+        check(receipt.compress(Bitmap.CompressFormat.JPEG, 96, output)) {
+          "Could not encode thermal receipt image"
+        }
+      }
+    } finally {
+      receipt.recycle()
+    }
+    return imageFile
+  }
+
+  /**
+   * Shares the thermal receipt as one image/jpeg stream. WhatsApp receives
+   * the content URI with explicit read permission; no text-only payload is
+   * mixed into the image share.
+   */
+  fun share(context: Context, invoice: Invoice, profile: BusinessProfile, currency: String) {
+    val imageFile = whatsappImageFile(context, invoice, profile, currency)
+    val uri = FileProvider.getUriForFile(
+      context,
+      "${context.packageName}.fileprovider",
+      imageFile
+    )
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+      type = "image/jpeg"
+      putExtra(Intent.EXTRA_STREAM, uri)
+      clipData = android.content.ClipData.newUri(
+        context.contentResolver,
+        "Thermal receipt",
+        uri
+      )
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    // Prefer WhatsApp; support WhatsApp Business as a fallback.
+    val targets = listOf("com.whatsapp", "com.whatsapp.w4b")
+    var shared = false
+    for (target in targets) {
+      try {
+        context.startActivity(Intent(sendIntent).setPackage(target))
+        shared = true
+        break
+      } catch (_: ActivityNotFoundException) {
+      } catch (_: SecurityException) {
+      }
+    }
+    if (!shared) context.startActivity(Intent.createChooser(sendIntent, "Share thermal receipt").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    Toast.makeText(context, "Receipt image ready / رسید کی تصویر تیار ہے", Toast.LENGTH_SHORT).show()
+  }
+
+
+  /** One shared, deliberately simple thermal layout for Product, Khata and Roznamcha receipts.
+   * Keep the same white paper, dark monospaced text and measured wrapping used by the
+   * earlier receipt design; reminders intentionally use their own premium renderer.
+   */
+  private fun receiptBitmap(title: String, statement: String, profile:BusinessProfile?=null, context:Context?=null): Bitmap {
+    val content = buildString {
+      appendLine(title.trim())
+      appendLine("────────────────────────────────")
+      append(statement.trim().trimEnd())
+      appendLine()
+      appendLine("────────────────────────────────")
+      appendLine("Thank you / شکریہ")
+    }
+    return legacyThermalBitmap(content)
+  }
+
+  internal fun khataStatementImageFile(context: Context, title: String, statement: String, profile:BusinessProfile?=null): File {
+    val bitmap = receiptBitmap(title, statement, profile, context)
+    val folder=File(context.cacheDir,"khata-whatsapp").apply { mkdirs() }
+    val image=File(folder,"Khata_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
+    try { image.outputStream().use { output -> check(bitmap.compress(Bitmap.CompressFormat.PNG,100,output)) { "Receipt image creation failed" } } }
+    finally { bitmap.recycle() }
+    return image
+  }
+  /** Share one transaction from fixed fields; statement rows cannot enter this API. */
+  fun shareSingleTransactionReceipt(context:Context,title:String,businessName:String,receiptRef:String,partyLabel:String,partyName:String,transactionLabel:String,transactionValue:String,amountLabel:String,amount:String,dateLabel:String,date:String,accountLabel:String="Account",account:String="",detailsLabel:String="Details",details:String="",balanceLabel:String="Balance",balance:String="",stamp:String,profile:BusinessProfile?=null) {
+    val content=TransactionReceiptContent.build(businessName,receiptRef,partyLabel,partyName,transactionLabel,transactionValue,amountLabel,amount,dateLabel,date,accountLabel,account,detailsLabel,details,balanceLabel,balance,stamp)
+    val bitmap=receiptBitmap(title,content,profile ?: BusinessProfile(businessName=businessName),context);val folder=File(context.cacheDir,"khata-whatsapp").apply { mkdirs() }
+    val image=File(folder,"TransactionReceipt_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
+    try { image.outputStream().use { out -> check(bitmap.compress(Bitmap.CompressFormat.PNG,100,out)) { "Receipt image creation failed" } } } finally { bitmap.recycle() }
+    val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",image)
+    val send=Intent(Intent.ACTION_SEND).apply { type="image/png";putExtra(Intent.EXTRA_STREAM,uri);clipData=android.content.ClipData.newUri(context.contentResolver,"Single transaction receipt",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    context.startActivity(Intent.createChooser(send,"Share transaction receipt / لین دین کی رسید شیئر کریں").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    Toast.makeText(context,"Single transaction receipt ready / ایک لین دین کی رسید تیار ہے",Toast.LENGTH_SHORT).show()
+  }
+
+  /** Branded reminder card for WhatsApp; includes a caption and a shareable image. */
+  fun sharePaymentReminder(context:Context,profile:BusinessProfile,partyName:String,amount:Double,currency:String,isUrdu:Boolean,isSupplier:Boolean=false) {
+    val date=SimpleDateFormat("dd MMM yyyy",Locale("en","PK")).apply { timeZone=TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
+    val caption=PaymentReminderCopy.message(partyName,amount,currency,profile.businessName,profile.phone,date,isUrdu,isSupplier)
+    val width=1080;val height=1320;val bmp=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+    val canvas=Canvas(bmp);canvas.drawColor(Color.rgb(246,248,251))
+    val brandPrimary=profile.brandPrimaryColorHex.toInt()
+    val brandAccent=profile.brandAccentColorHex.toInt()
+    val header=Paint(Paint.ANTI_ALIAS_FLAG).apply { shader=LinearGradient(0f,0f,width.toFloat(),380f,intArrayOf(brandPrimary,brandAccent),null,Shader.TileMode.CLAMP) }
+    canvas.drawRect(0f,0f,width.toFloat(),390f,header)
+    val white=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE };canvas.drawRoundRect(RectF(52f,300f,width-52f,height-72f),42f,42f,white)
+    val title=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE;textSize=48f;typeface=Typeface.create("sans-serif",Typeface.BOLD) }
+    val brand=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE;textSize=35f;typeface=Typeface.create("sans-serif",Typeface.BOLD) }
+    val sub=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(220,245,240);textSize=27f }
+    val body=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(43,55,60);textSize=34f;typeface=Typeface.create("sans-serif",Typeface.NORMAL) }
+    val label=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(100,116,124);textSize=25f;typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL) }
+    val amountPaint=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=brandPrimary; textSize=64f; typeface=Typeface.create("sans-serif",Typeface.BOLD) }
+    val direction=if(isUrdu) android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL else android.text.TextDirectionHeuristics.LTR
+    fun block(value:String,paint:TextPaint,x:Float,y:Float,w:Int):Int {
+      val l=StaticLayout.Builder.obtain(value,0,value.length,paint,w).setAlignment(Layout.Alignment.ALIGN_NORMAL).setTextDirection(direction).setIncludePad(true).setLineSpacing(10f,1.12f).build()
+      canvas.save();canvas.translate(x,y);l.draw(canvas);canvas.restore();return l.height
+    }
+    var logo:Bitmap?=null
+    if(profile.logoImageUri.isNotBlank()) logo=runCatching { context.contentResolver.openInputStream(Uri.parse(profile.logoImageUri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    if(logo!=null) { canvas.drawRoundRect(RectF(66f,60f,190f,184f),24f,24f,white);canvas.drawBitmap(logo!!,null,RectF(78f,72f,178f,172f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));logo!!.recycle() }
+    else canvas.drawRoundRect(RectF(66f,60f,190f,184f),24f,24f,white)
+    canvas.drawText(profile.businessName.take(34),220f,112f,brand)
+    if(profile.phone.isNotBlank()) canvas.drawText(profile.phone,220f,162f,sub)
+    block(if(isSupplier) if(isUrdu) "سپلائر ادائیگی کی یاد دہانی" else "SUPPLIER PAYMENT REMINDER" else if(isUrdu) "ادائیگی کی یاد دہانی" else "PAYMENT REMINDER",title,66f,218f,width-132)
+    val name=partyName.ifBlank { if(isUrdu) "محترم صارف" else "Valued Customer" }
+    block((if(isUrdu) "محترم جناب " else "Respected ")+name,body,100f,360f,width-200)
+    block(if(isSupplier) if(isUrdu) "ہمارے کاروبار کی طرف سے آپ کو درج ذیل رقم ادا کرنا باقی ہے" else "Our business has the following amount payable to you" else if(isUrdu) "ہمارے ریکارڈ کے مطابق درج ذیل رقم آپ کے کھاتے میں واجب الادا ہے" else "According to our records, the following amount is outstanding on your account",label,100f,465f,width-200)
+    val amountBox=RectF(92f,570f,width-92f,760f);val amountBg=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(229,245,240) };canvas.drawRoundRect(amountBox,30f,30f,amountBg)
+    block(if(isSupplier) if(isUrdu) "آپ کو قابلِ ادائیگی رقم" else "PAYABLE TO YOU" else if(isUrdu) "واجب الادا رقم" else "OUTSTANDING AMOUNT",label,130f,600f,width-260)
+    block(String.format(Locale.US,"%s %,.2f",currency,amount),amountPaint,130f,650f,width-260)
+    block(if(isSupplier) if(isUrdu) "براہِ کرم اس قابلِ ادائیگی رقم کی تصدیق فرما دیں۔ اگر ادائیگی ہو چکی ہے تو اس پیغام کو نظر انداز فرمائیں۔" else "Kindly confirm this payable amount. If it has already been settled, please disregard this reminder." else if(isUrdu) "براہِ کرم اپنی سہولت کے مطابق ادائیگی فرما دیں۔ اگر ادائیگی ہو چکی ہے تو اس پیغام کو نظر انداز فرمائیں۔" else "Kindly arrange payment at your convenience. If already paid, please disregard this reminder.",body,100f,815f,width-200)
+    val footer=height-190f;block((if(isUrdu) "تاریخ: " else "Date: ")+date,label,100f,footer-42f,width-200);block(profile.businessName,brand,100f,footer,width-200)
+    if(profile.address.isNotBlank()) block(profile.address,label,100f,footer+54f,width-200)
+    if(profile.phone.isNotBlank()) block((if(isUrdu) "رابطہ: " else "Contact: ")+profile.phone,label,100f,footer+96f,width-200)
+    val folder=File(context.cacheDir,"payment-reminders").apply { mkdirs() };val image=File(folder,"Reminder_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
+    try { image.outputStream().use { out -> check(bmp.compress(Bitmap.CompressFormat.PNG,100,out)) { "Reminder image creation failed" } } } finally { bmp.recycle() }
+    val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",image)
+    val send=Intent(Intent.ACTION_SEND).apply { type="image/png";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,caption);clipData=android.content.ClipData.newUri(context.contentResolver,"Payment reminder card",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    context.startActivity(Intent.createChooser(send,if(isUrdu) "ادائیگی کی یاد دہانی شیئر کریں" else "Share payment reminder").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    Toast.makeText(context,if(isUrdu) "خوبصورت یاددہانی کارڈ تیار ہے" else "Branded reminder card is ready",Toast.LENGTH_SHORT).show()
+  }
+
+  fun shareKhataStatement(context: Context, title: String, statement: String, profile:BusinessProfile?=null) {
+    val image=khataStatementImageFile(context,title,statement,profile)
+    val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",image)
+    val send=Intent(Intent.ACTION_SEND).apply {
+      type="image/png"
+      putExtra(Intent.EXTRA_STREAM,uri)
+      clipData=android.content.ClipData.newUri(context.contentResolver,"Khata receipt",uri)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(Intent.createChooser(send,"Share Khata receipt / کھاتے کی رسید شیئر کریں").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    Toast.makeText(context,"Khata receipt image ready / کھاتے کی رسید تیار ہے",Toast.LENGTH_SHORT).show()
+  }
+
+}
