@@ -68,6 +68,11 @@ repls={
 for old,new in repls.items():
     if old in s: s=s.replace(old,new)
 
+# Keep the split panel and bold variant bounded as well.
+s=s.replace("layout(c,shop,white,42f,55f,260,urdu)","layout(c,shop,white,42f,55f,260,urdu,maxLines=2)")
+s=s.replace("layout(c,shopPhone,brand,42f,135f,260,urdu)","layout(c,shopPhone,brand,42f,135f,260,urdu,maxLines=1)")
+s=s.replace("layout(c,shop,white,70f,42f,width-140,urdu)","layout(c,shop,white,70f,42f,StudioDocumentBrandingSpec.HEADER_TEXT_WIDTH,urdu,maxLines=1)")
+
 needle="""    }
     var y=340f
     val pageBreaks=mutableListOf<Int>()"""
