@@ -312,12 +312,35 @@ runCatching {
           }
         }
       }
-      if(showMovementProductPicker) AlertDialog(onDismissRequest={showMovementProductPicker=false},title={Text(uiState.word("Choose product for stock movement","اسٹاک موومنٹ کے لیے پروڈکٹ منتخب کریں"))},text={
-        Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-          if(products.isEmpty()) Text(uiState.word("Add a product first to record stock movement.","اسٹاک موومنٹ کے لیے پہلے پروڈکٹ شامل کریں۔"))
-          products.forEach { product -> TextButton(onClick={showMovementProductPicker=false;onQuickAdjustClick(product)},modifier=Modifier.fillMaxWidth()) { Text("${product.name} • ${product.currentStock} ${product.unit}") } }
+      if(showMovementProductPicker) {
+        BackHandler { showMovementProductPicker=false }
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+          Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick={showMovementProductPicker=false}) { Icon(Icons.Default.ArrowBack,contentDescription=uiState.word("Back","واپس")) }
+            Column(Modifier.weight(1f)) {
+              Text(uiState.word("Add stock movement","اسٹاک موومنٹ شامل کریں"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+              Text(uiState.word("Choose the product to adjust its stock","اسٹاک تبدیل کرنے کے لیے پروڈکٹ منتخب کریں"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
+          if(products.isEmpty()) {
+            EmptyList(uiState.word("No products available","کوئی پروڈکٹ موجود نہیں"),uiState.word("Add a product before recording a stock movement.","اسٹاک موومنٹ درج کرنے سے پہلے پروڈکٹ شامل کریں۔"),Icons.Default.Inventory2)
+          } else {
+            LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+              items(products,key={it.id}) { product ->
+                Card(modifier=Modifier.fillMaxWidth().clickable { showMovementProductPicker=false;onQuickAdjustClick(product) },shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
+                  Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primaryContainer) { Icon(Icons.Default.Inventory2,null,Modifier.padding(10.dp),tint=MaterialTheme.colorScheme.primary) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) { Text(product.name,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis);Text(product.category+" • "+product.barcode,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(horizontalAlignment=Alignment.End) { Text(String.format(Locale.US,"%.2f",product.currentStock),fontWeight=FontWeight.Bold);Text(product.unit,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.primary)
+                  }
+                }
+              }
+            }
+          }
         }
-      },confirmButton={TextButton(onClick={showMovementProductPicker=false}){Text(uiState.word("Close","بند کریں"))}},dismissButton={if(products.isEmpty())TextButton(onClick={showMovementProductPicker=false}){Text(uiState.word("Cancel","منسوخ"))}})
+      }
     }
     return
   }
