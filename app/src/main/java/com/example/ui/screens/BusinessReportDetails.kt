@@ -7,6 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -60,7 +61,7 @@ internal fun BusinessReportDetails(state:FinanceUiState) {
   }
   val reports=linkedMapOf("Stock" to state.word("Stock valuation / alerts","اسٹاک قیمت / الرٹ"),"Aging" to state.word("Receivable aging","وصولیوں کی مدت"),"Suppliers" to state.word("Purchase / supplier summary","خرید / سپلائر خلاصہ"),"Branches" to state.word("Branch sales","برانچ فروخت"),"Production" to state.word("Production / wastage","پیداوار / ضیاع"),"Rentals" to state.word("Rental deposits / outstanding assets","کرایہ ڈپازٹ / جاری سامان"),"Appointments" to state.word("Appointment schedule","اپائنٹمنٹ شیڈول"),"Services" to state.word("Service billing","سروس بل"),"Profit" to state.word("Estimated gross margin","تخمینی مجموعی منافع"),"Items" to state.word("Item sales / movement","سامان فروخت / حرکت"),"Tax" to state.word("Tax summary","ٹیکس خلاصہ"))
   Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
-  Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
     Surface(
       modifier=Modifier.fillMaxWidth(),
       shape=RoundedCornerShape(17.dp),
