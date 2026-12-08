@@ -1280,6 +1280,17 @@ jobs:
           test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioDocumentBrandingTest.kt"
           echo "PASS: document previews and PDFs include a contained business logo and a bounded customer information panel."
       
+      - name: Remove generic thank-you from business card and add regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4967-remove-card-thank-you.py" "$PROJECT_DIR"
+          ! grep -q 'Thank you for your trust' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          ! grep -q 'آپ کے اعتماد کا شکریہ' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'CONTACT & BUSINESS DETAILS' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/BusinessCardCopySpecTest.kt"
+          echo "PASS: Business card has no generic thank-you closing and keeps contact details."
+      
       - name: Archive final patched Android source
         shell: bash
         run: |
