@@ -18,4 +18,22 @@ class BusinessStudioMathTest {
   assertEquals("PAID",StudioBillStatus.from(1000.0,1200.0))
  }
 
+ @Test fun negativeAndInvalidLineValuesCannotReduceValidItems() {
+  val total=StudioMath.total(listOf(
+   StudioLine("Valid","2","100"),
+   StudioLine("Negative quantity","-5","100"),
+   StudioLine("Negative rate","2","-100"),
+   StudioLine("Invalid quantity","not-a-number","900"),
+   StudioLine("Infinite rate","1","Infinity")
+  ))
+  assertEquals(200.0,total,0.001)
+ }
+ @Test fun documentTotalsClampInvalidDiscountAndTaxInputs() {
+  val totals=StudioDocumentMath.calculate(listOf(StudioLine("Item","2","100")),Double.NaN,Double.POSITIVE_INFINITY)
+  assertEquals(200.0,totals.subtotal,0.001)
+  assertEquals(0.0,totals.discount,0.001)
+  assertEquals(0.0,totals.tax,0.001)
+  assertEquals(200.0,totals.grandTotal,0.001)
+ }
+
 }
