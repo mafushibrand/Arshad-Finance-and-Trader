@@ -484,9 +484,12 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
         OutlinedTextField(value=validityDays,onValueChange={validityDays=it},label={Text(w("Quotation validity (days)","کوٹیشن کی مدت (دن)"))},modifier=Modifier.fillMaxWidth())
         OutlinedTextField(value=quotationTerms,onValueChange={quotationTerms=it},label={Text(w("Terms and conditions","شرائط و ضوابط"))},modifier=Modifier.fillMaxWidth(),minLines=2)
         OutlinedButton(onClick={
+          // Conversion creates a new invoice draft; keep the saved quotation intact.
           kind="INVOICE"
           number=StudioDocumentNumber.create(profile.invoicePrefix,"INVOICE",SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date()))
-          aiDesignDescription=w("Quotation converted to invoice • review details before sharing","کوٹیشن انوائس میں تبدیل ہو گئی • شیئر کرنے سے پہلے تفصیل دیکھ لیں")
+          editingDraftIndex=-1
+          draftTitle=""
+          aiDesignDescription=w("Quotation converted to a new invoice • original quotation remains saved","کوٹیشن سے نئی انوائس بن گئی • اصل کوٹیشن محفوظ رہے گی")
           aiPreviewVisible=true
         },modifier=Modifier.fillMaxWidth()) { Text(w("Convert quotation to invoice","کوٹیشن کو انوائس میں تبدیل کریں")) }
       }
