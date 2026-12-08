@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.data.model.AppLanguage
 import com.example.ui.FinanceUiState
