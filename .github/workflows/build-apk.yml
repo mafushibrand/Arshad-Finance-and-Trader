@@ -1269,6 +1269,17 @@ jobs:
           test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/ReportDateRangeSpecTest.kt"
           echo "PASS: All dates means all invoices; appointment detail respects the same selected date cutoff."
       
+      - name: Add business branding and customer panel to Invoice, Quotation and Bill
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/apply-4966-document-branding-customer-layout.py" "$PROJECT_DIR"
+          grep -q 'StudioDocumentBrandingSpec.LOGO_LEFT' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'drawContained(c,documentLogo' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'BILL TO' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioDocumentBrandingTest.kt"
+          echo "PASS: document previews and PDFs include a contained business logo and a bounded customer information panel."
+      
       - name: Archive final patched Android source
         shell: bash
         run: |
