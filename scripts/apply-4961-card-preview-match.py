@@ -6,7 +6,7 @@ p=root/"app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
 s=p.read_text(encoding="utf-8")
 
 spec="""internal object BusinessCardPreviewSpec {
-  const val ASPECT_RATIO = 1.75f
+  const val MIN_HEIGHT_DP = 142
   const val QR_SIZE_DP = 44
 }
 
@@ -15,7 +15,7 @@ marker="@Composable\nfun BusinessCardMakerScreen"
 if "internal object BusinessCardPreviewSpec" not in s:
     s=s.replace(marker,spec+marker,1)
 
-s=s.replace("Card(Modifier.weight(1f).height(142.dp),shape=RoundedCornerShape(14.dp)", "Card(Modifier.weight(1f).aspectRatio(BusinessCardPreviewSpec.ASPECT_RATIO),shape=RoundedCornerShape(14.dp)",2)
+s=s.replace("Card(Modifier.weight(1f).height(142.dp),shape=RoundedCornerShape(14.dp)", "Card(Modifier.weight(1f).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp)",2)
 
 old_front='''Column(Modifier.weight(1f)) { Text(name.ifBlank{w("Business name","کاروبار کا نام")},color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold,maxLines=1);Text(owner.ifBlank{w("Owner name","مالک کا نام")},color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1);Text(phone,color=androidx.compose.ui.graphics.Color.White.copy(alpha=.9f),maxLines=1) }'''
 new_front='''Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -50,8 +50,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BusinessCardPreviewLayoutTest {
-  @Test fun previewUsesTheSameLandscapeRatioAsExportedCardArtwork() {
-    assertEquals(1.75f, BusinessCardPreviewSpec.ASPECT_RATIO, 0.001f)
+  @Test fun previewKeepsMinimumHeightForAllBackSideContactFields() {
+    assertEquals(142, BusinessCardPreviewSpec.MIN_HEIGHT_DP)
     assertEquals(44, BusinessCardPreviewSpec.QR_SIZE_DP)
   }
 }
