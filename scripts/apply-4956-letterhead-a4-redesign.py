@@ -137,6 +137,6 @@ replacement = r'''  private fun shareLetterhead(context:Context,shop:String,shop
     sharePdf(context,bmp,"Business_LETTERHEAD",shop+" • "+number)
   }
 '''
-source = source.substring(0, start) + replacement + source.substring(end)
+source = source[:start] + replacement + source[end:]
 path.write_text(source, encoding="utf-8")
 print("Replaced Letterhead export with a structured A4 stationery renderer.")
