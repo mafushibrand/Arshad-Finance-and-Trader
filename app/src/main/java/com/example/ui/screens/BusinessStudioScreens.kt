@@ -419,16 +419,29 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
         if(editingDraftIndex in savedDesigns.indices) savedDesigns[editingDraftIndex]=obj.toString() else savedDesigns.add(obj.toString());persistDesigns();draftTitle="";editingDraftIndex=-1
         Toast.makeText(context,w("Design saved on this device","ڈیزائن اس ڈیوائس میں محفوظ ہو گیا"),Toast.LENGTH_SHORT).show()
       },modifier=Modifier.weight(1f)){Text(w("Save design","ڈیزائن محفوظ کریں"))}
-      TextButton(onClick={savedDesigns.clear();persistDesigns()}){Text(w("Clear saved","محفوظ ڈیزائن صاف کریں"))}
+      TextButton(onClick={
+        savedDesigns.clear()
+        editingDraftIndex=-1
+        persistDesigns()
+      }){Text(w("Clear saved","محفوظ ڈیزائن صاف کریں"))}
     }
     if(savedDesigns.isNotEmpty()) Card { Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
       Text(w("Saved designs • tap to reopen and edit","محفوظ ڈیزائن • دوبارہ کھولنے اور ترمیم کے لیے منتخب کریں"),fontWeight=FontWeight.Bold)
       savedDesigns.forEachIndexed { index,raw -> val label=runCatching{JSONObject(raw).optString("name","Saved design")}.getOrDefault("Saved design")
-        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton(onClick={loadDesign(raw,index);draftTitle=label},modifier=Modifier.weight(1f)){Text(label)};TextButton(onClick={
-          val copy=JSONObject(raw).put("name",label+" (Copy)").put("number",StudioDocumentNumber.create(profile.invoicePrefix,JSONObject(raw).optString("kind","INVOICE"),SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date())))
-          savedDesigns.add(copy.toString());persistDesigns()
-          Toast.makeText(context,w("Design duplicated","ڈیزائن کی نقل محفوظ ہو گئی"),Toast.LENGTH_SHORT).show()
-        }) { Text(w("Duplicate","نقل")) };IconButton(onClick={savedDesigns.removeAt(index);persistDesigns()}){Icon(Icons.Default.Delete,w("Delete saved design","محفوظ ڈیزائن حذف کریں"))}}
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+          TextButton(onClick={loadDesign(raw,index);draftTitle=label},modifier=Modifier.weight(1f)){Text(label)}
+          TextButton(onClick={
+            val copy=JSONObject(raw).put("name",label+" (Copy)").put("number",StudioDocumentNumber.create(profile.invoicePrefix,JSONObject(raw).optString("kind","INVOICE"),SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date())))
+            savedDesigns.add(copy.toString());persistDesigns()
+            Toast.makeText(context,w("Design duplicated","ڈیزائن کی نقل محفوظ ہو گئی"),Toast.LENGTH_SHORT).show()
+          }) { Text(w("Duplicate","نقل")) }
+          IconButton(onClick={
+            savedDesigns.removeAt(index)
+            if(editingDraftIndex==index) editingDraftIndex=-1
+            else if(editingDraftIndex>index) editingDraftIndex-=1
+            persistDesigns()
+          }){Icon(Icons.Default.Delete,w("Delete saved design","محفوظ ڈیزائن حذف کریں"))}
+        }
       }
     } }
     OutlinedTextField(value=profile.businessName,onValueChange={},readOnly=true,label={Text(w("Shop / Business name","دکان / کاروبار کا نام"))},modifier=Modifier.fillMaxWidth())
