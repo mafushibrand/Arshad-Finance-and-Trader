@@ -8,6 +8,7 @@ s=p.read_text(encoding="utf-8")
 spec="""internal object BusinessCardPreviewSpec {
   const val MIN_HEIGHT_DP = 142
   const val QR_SIZE_DP = 44
+  const val CONTACT_MAX_LINES = 2
 }
 
 """
@@ -31,11 +32,11 @@ old_back='''Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(
 new_back='''Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text("BACK",color=androidx.compose.ui.graphics.Color(activeCardTheme.accent),style=MaterialTheme.typography.labelSmall)
             Text(name.ifBlank{w("Business details","کاروباری تفصیل")},color=androidx.compose.ui.graphics.Color(0xFF263238),fontWeight=FontWeight.Bold,maxLines=1,style=MaterialTheme.typography.labelLarge)
-            Text(address.ifBlank{w("Address","پتہ")},color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=1,style=MaterialTheme.typography.labelSmall)
+            Text(address.ifBlank{w("Address","پتہ")},color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=BusinessCardPreviewSpec.CONTACT_MAX_LINES,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
             Text(phone,color=androidx.compose.ui.graphics.Color(0xFF263238),maxLines=1,style=MaterialTheme.typography.labelSmall)
-            if(email.isNotBlank()) Text(email,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=1,style=MaterialTheme.typography.labelSmall)
-            if(website.isNotBlank()) Text(website,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=1,style=MaterialTheme.typography.labelSmall)
-            if(tagline.isNotBlank()) Text(tagline,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=1,style=MaterialTheme.typography.labelSmall)
+            if(email.isNotBlank()) Text(email,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=BusinessCardPreviewSpec.CONTACT_MAX_LINES,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
+            if(website.isNotBlank()) Text(website,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=BusinessCardPreviewSpec.CONTACT_MAX_LINES,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
+            if(tagline.isNotBlank()) Text(tagline,color=androidx.compose.ui.graphics.Color(0xFF54616A),maxLines=BusinessCardPreviewSpec.CONTACT_MAX_LINES,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
           }'''
 if old_back not in s: raise SystemExit("Business card back preview block missing")
 s=s.replace(old_back,new_back,1)
@@ -52,7 +53,7 @@ import org.junit.Test
 class BusinessCardPreviewLayoutTest {
   @Test fun previewKeepsMinimumHeightForAllBackSideContactFields() {
     assertEquals(142, BusinessCardPreviewSpec.MIN_HEIGHT_DP)
-    assertEquals(44, BusinessCardPreviewSpec.QR_SIZE_DP)
+    assertEquals(44, BusinessCardPreviewSpec.QR_SIZE_DP)\n    assertEquals(2, BusinessCardPreviewSpec.CONTACT_MAX_LINES)
   }
 }
 """,encoding="utf-8")
