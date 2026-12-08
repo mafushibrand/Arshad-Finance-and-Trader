@@ -63,11 +63,11 @@ import org.junit.Test
 
 class ReportDateRangeSpecTest {
   @Test fun allDatesStartsAtEpochInsteadOfInheritingDashboardFilter() {
-    assertEquals(0L, ReportDateRangeSpec.cutoff(2_000_000_000L, 0))
+    assertEquals(0L, ReportDateRangeSpec.cutoff(20_000_000_000L, 0))
   }
 
   @Test fun presetRangeUsesTheRequestedNumberOfDays() {
-    val now = 2_000_000_000L
+    val now = 20_000_000_000L
     assertEquals(now - 7L * ReportDateRangeSpec.DAY_MILLIS, ReportDateRangeSpec.cutoff(now, 7))
     assertEquals(now - 30L * ReportDateRangeSpec.DAY_MILLIS, ReportDateRangeSpec.cutoff(now, 30))
   }
