@@ -115,7 +115,7 @@ replacement = r'''  private fun shareLetterhead(context:Context,shop:String,shop
           .setTextDirection(if(urdu)android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL else android.text.TextDirectionHeuristics.LTR)
           .setIncludePad(true).setLineSpacing(6f,1.08f).build()
       }
-      layout(c,body.trim(),bodyPaint,margin,bodyTop.toInt(),width-(margin*2).toInt(),urdu)
+      layout(c,body.trim(),bodyPaint,margin,bodyTop,width-(margin*2).toInt(),urdu)
     } else {
       // A reusable blank letterhead has a generous writing area and subtle
       // guides, not an empty page with a large artificial title.
