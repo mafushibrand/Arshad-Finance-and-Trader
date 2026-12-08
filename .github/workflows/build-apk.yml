@@ -1149,7 +1149,7 @@ jobs:
           else:
               raise SystemExit("Unexpected version markers; refusing unsafe final bump")
           p.write_text(s,encoding="utf-8")
-          print("Configured 4.9.61 / versionCode 117")
+          print("Configured 4.9.61 / versionCode 120")
           PY
           grep -q 'versionName = "4.9.61"' "$PROJECT_DIR/app/build.gradle.kts"
 
