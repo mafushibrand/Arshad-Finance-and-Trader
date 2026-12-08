@@ -327,31 +327,39 @@ fun InvoiceDetailDialog(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 4b. Shop Payment Accounts Information
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = Color(0xFFF0FDF4),
-          border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0)),
-          modifier = Modifier.fillMaxWidth()
-        ) {
-          Column(modifier = Modifier.padding(10.dp)) {
-            Text(
-              text = "Shop Payment Receiving Accounts (ادائیگی کے ذرائع):",
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Bold,
-              color = Color(0xFF166534)
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-              Text("📱 JazzCash: ${businessProfile.jazzCashNumber.ifBlank { "0302-7761415" }}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
-              Text("🟢 Easypaisa: ${businessProfile.easyPaisaNumber.ifBlank { "0345-9876543" }}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+        // Show only payment destinations configured by the business.
+        // Never substitute demo numbers or bank details into a real customer bill.
+        val hasReceivingAccounts = businessProfile.jazzCashNumber.isNotBlank() ||
+          businessProfile.easyPaisaNumber.isNotBlank() ||
+          businessProfile.bankName.isNotBlank() || businessProfile.bankIban.isNotBlank()
+        if (hasReceivingAccounts) {
+          Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFF0FDF4),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0)),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text(
+                text = "Shop Payment Receiving Accounts (ادائیگی کے ذرائع):",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF166534)
+              )
+              if (businessProfile.jazzCashNumber.isNotBlank()) {
+                Text("📱 JazzCash: ${businessProfile.jazzCashNumber}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+              }
+              if (businessProfile.easyPaisaNumber.isNotBlank()) {
+                Text("🟢 Easypaisa: ${businessProfile.easyPaisaNumber}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+              }
+              if (businessProfile.bankName.isNotBlank() || businessProfile.bankIban.isNotBlank()) {
+                Text(
+                  "🏦 " + listOf(businessProfile.bankName, businessProfile.bankIban).filter { it.isNotBlank() }.joinToString(": "),
+                  fontSize = 10.sp,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+              }
             }
-            Text(
-              "🏦 ${businessProfile.bankName.ifBlank { "Meezan Bank" }}: ${businessProfile.bankIban.ifBlank { "PK89 MEZN 0001 0203 0405 0607" }}",
-              fontSize = 10.sp,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(top = 2.dp)
-            )
           }
         }
 
