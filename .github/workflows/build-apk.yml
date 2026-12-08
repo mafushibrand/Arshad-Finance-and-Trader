@@ -1224,7 +1224,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 "$GITHUB_WORKSPACE/scripts/apply-4960-document-table-layout.py" "$PROJECT_DIR"
-          grep -q 'StudioDocumentTableSpec.columnWidthsSum()' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'StudioDocumentTableSpec.NUMBER_WIDTH' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'Layout.Alignment.ALIGN_OPPOSITE' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioDocumentTableLayoutTest.kt"
           echo "PASS: document item rows use measured columns with right-aligned quantities and amounts."
