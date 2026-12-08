@@ -50,7 +50,7 @@ new_qr = '''      val qrLeft=BusinessCardExportSpec.QR_LEFT.toFloat()
       val qrFrameSize=BusinessCardExportSpec.QR_FRAME_SIZE.toFloat()
       bc.drawRoundRect(RectF(qrLeft,qrTop,qrLeft+qrFrameSize,qrTop+qrFrameSize+30f),18f,18f,qrFrame)
       bc.drawBitmap(qrBitmap,null,RectF(qrLeft+20f,qrTop+20f,qrLeft+20f+qrSize,qrTop+20f+qrSize),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-      layout(bc,if(urdu)"رابطہ محفوظ کرنے کے لیے اسکین کریں" else "SCAN TO SAVE CONTACT",small,qrLeft,qrTop+qrFrameSize+45f,qrFrameSize,urdu)'''
+      layout(bc,if(urdu)"رابطہ محفوظ کرنے کے لیے اسکین کریں" else "SCAN TO SAVE CONTACT",small,qrLeft,qrTop+qrFrameSize+45f,qrFrameSize.toInt(),urdu)'''
 if old_qr not in source:
     raise SystemExit("Business Card QR drawing block missing")
 source = source.replace(old_qr, new_qr, 1)
