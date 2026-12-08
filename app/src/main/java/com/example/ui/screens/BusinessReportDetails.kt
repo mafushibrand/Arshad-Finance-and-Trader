@@ -23,6 +23,9 @@ import com.example.business.isServiceItem
 import com.example.business.netInvoiceLines
 import org.json.JSONObject
 
+internal fun reportJsonOrEmpty(raw: String): JSONObject =
+  runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+
 internal object ReportPreviewPaging {
   const val PAGE_SIZE = 30
   fun visibleCount(total: Int, requested: Int): Int = requested.coerceIn(0, total)
@@ -48,10 +51,10 @@ internal fun BusinessReportDetails(state:FinanceUiState) {
     "Stock" -> listOf(listOf("Product","Category","Quantity","Unit","Cost price","Stock value","Low stock at"))+state.inventoryItems.filter{!it.isServiceItem()}.map{listOf(it.name,it.category,it.currentStock.toString(),it.unit,it.costPrice.toString(),(it.currentStock*it.costPrice).toString(),it.lowStockThreshold.toString())}
     "Aging" -> listOf(listOf("Customer","Invoice","Date","Age days","Outstanding"))+state.invoices.filter{it.remainingBalance>0&&ReportDateRangeSpec.includes(it.dateMillis,reportCutoff)}.map{inv->listOf(inv.customerName,inv.invoiceNumber,SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(inv.dateMillis)),((System.currentTimeMillis()-inv.dateMillis)/86400000L).coerceAtLeast(0).toString(),inv.remainingBalance.toString())}
     "Suppliers" -> listOf(listOf("Type","Reference","Party","Date","Amount","Status"))+state.businessRecords.filter{ReportDateRangeSpec.includes(it.createdAt,reportCutoff)&&it.kind in listOf("PURCHASE_BILL","PURCHASE_RETURN","SUPPLIER_DEBIT","SUPPLIER_CREDIT")}.map{listOf(it.kind,it.title,it.party,SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(it.createdAt)),it.amount.toString(),it.status)}
-    "Branches" -> listOf(listOf("Branch","Invoices","Net sales"))+reportSales.groupBy{JSONObject(it.detailsJson).optString("branch","main")}.map{(name,rows)->listOf(name,rows.size.toString(),rows.sumOf{it.netTotal()}.toString())}
+    "Branches" -> listOf(listOf("Branch","Invoices","Net sales"))+reportSales.groupBy{reportJsonOrEmpty(it.detailsJson).optString("branch","main")}.map{(name,rows)->listOf(name,rows.size.toString(),rows.sumOf{it.netTotal()}.toString())}
     "Production" -> listOf(listOf("Production","Party","Date","Amount","Status"))+state.businessRecords.filter{ReportDateRangeSpec.includes(it.createdAt,reportCutoff)&&it.kind in listOf("PRODUCTION","PRODUCTION_ORDER")}.map{listOf(it.title,it.party,SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(it.createdAt)),it.amount.toString(),it.status)}
     "Rentals" -> listOf(listOf("Contract","Party","Date","Amount","Status"))+state.businessRecords.filter{ReportDateRangeSpec.includes(it.createdAt,reportCutoff)&&it.kind.startsWith("RENTAL")}.map{listOf(it.title,it.party,SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(it.createdAt)),it.amount.toString(),it.status)}
-    "Appointments" -> listOf(listOf("Appointment","Party","Date","Staff","Status"))+state.businessRecords.filter{it.kind=="APPOINTMENT"&&ReportDateRangeSpec.includes(it.createdAt,reportCutoff)}.map{r->val d=JSONObject(r.payload);listOf(r.title,r.party,SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(Date(d.optLong("start",r.createdAt))),d.optString("staff"),r.status)}
+    "Appointments" -> listOf(listOf("Appointment","Party","Date","Staff","Status"))+state.businessRecords.filter{it.kind=="APPOINTMENT"&&ReportDateRangeSpec.includes(it.createdAt,reportCutoff)}.map{r->val d=reportJsonOrEmpty(r.payload);listOf(r.title,r.party,SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(Date(d.optLong("start",r.createdAt))),d.optString("staff"),r.status)}
     "Services" -> listOf(listOf("Service","Customer","Date","Amount"))+state.businessRecords.filter{it.kind in listOf("JOB_BILLING","DUES_POSTING")&&ReportDateRangeSpec.includes(it.createdAt,reportCutoff)}.map{listOf(it.title,it.party,SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(it.createdAt)),it.amount.toString())}
     "Profit" -> listOf(listOf("Metric","Amount"),listOf("Net sales",reportSales.sumOf{it.netTotal()}.toString()),listOf("Estimated cost",reportSales.sumOf{inv->netInvoiceLines(inv,state.businessRecords){id->state.inventoryItems.find{it.id==id}?.costPrice?:0.0}.sumOf{it.cost}}.toString()),listOf("Estimated gross margin",reportSales.sumOf{inv->inv.netTotal()-inv.taxAmount*(if(inv.grandTotal>0)inv.netTotal()/inv.grandTotal else 0.0)}.toString()))
     "Items" -> listOf(listOf("Product","Invoice lines","Net revenue"))+state.inventoryItems.map{item->val rows=reportSales.flatMap{inv->netInvoiceLines(inv,state.businessRecords){id->state.inventoryItems.find{it.id==id}?.costPrice?:0.0}.filter{it.line.itemId==item.id}};listOf(item.name,rows.size.toString(),rows.sumOf{it.revenue}.toString())}
@@ -96,7 +99,7 @@ internal fun BusinessReportDetails(state:FinanceUiState) {
         Metric(state.word("Current stock valuation (average cost)","موجودہ اسٹاک قیمت (اوسط لاگت)"),state.money(state.inventoryItems.filter {!it.isServiceItem()}.sumOf {it.currentStock*it.costPrice}))
         state.inventoryItems.filter {it.currentStock<=it.lowStockThreshold&&!it.isServiceItem()}.forEach {Text(state.word("Low stock: ","کم اسٹاک: ")+it.name+" • "+it.currentStock+" "+it.unit)}
         val today=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).apply {timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi")}.format(java.util.Date())
-        state.inventoryItems.filter {JSONObject(it.detailsJson).optString("expiry").let {d->d.isNotBlank()&&d<=today}}.forEach {Text(state.word("Expired / expiry today: ","میعاد ختم / آج آخری تاریخ: ")+it.name+" • "+JSONObject(it.detailsJson).optString("expiry"))}
+        state.inventoryItems.filter {reportJsonOrEmpty(it.detailsJson).optString("expiry").let {d->d.isNotBlank()&&d<=today}}.forEach {Text(state.word("Expired / expiry today: ","میعاد ختم / آج آخری تاریخ: ")+it.name+" • "+reportJsonOrEmpty(it.detailsJson).optString("expiry"))}
       }
       "Aging" -> {
         Text(state.word("Age is measured from invoice date; opening balances are shown separately.","مدت بل کی تاریخ سے ہے؛ ابتدائی بقایا الگ دکھایا گیا ہے۔"))
@@ -110,18 +113,18 @@ internal fun BusinessReportDetails(state:FinanceUiState) {
         Metric(state.word("Net purchase bills","خالص خرید بل"),state.money(purchase.filter {it.kind=="PURCHASE_BILL"}.sumOf {it.amount}-purchase.filter {it.kind=="PURCHASE_RETURN"}.sumOf {it.amount}))
         state.businessRecords.filter {it.kind=="SUPPLIER"&&!it.archived}.forEach {supplier->val due=state.businessRecords.filter {it.party==supplier.title}.sumOf {if(it.kind=="SUPPLIER_DEBIT")it.amount else if(it.kind=="SUPPLIER_CREDIT")-it.amount else 0.0};Metric(supplier.title,state.money(due))}
       }
-      "Branches" -> reportSales.groupBy {JSONObject(it.detailsJson).optString("branch","main")}.forEach {(name,rows)->Metric(name,state.money(rows.sumOf {it.netTotal()}))}
+      "Branches" -> reportSales.groupBy {reportJsonOrEmpty(it.detailsJson).optString("branch","main")}.forEach {(name,rows)->Metric(name,state.money(rows.sumOf {it.netTotal()}))}
       "Production" -> {
         Metric(state.word("Current WIP cost","زیر تیاری مال لاگت"),state.money(state.businessRecords.filter {it.kind=="PRODUCTION_ORDER"&&it.status=="WIP"}.sumOf {it.amount}))
         val rows=state.businessRecords.filter {it.kind=="PRODUCTION"&&ReportDateRangeSpec.includes(it.createdAt,reportCutoff)}
         Metric(state.word("Recorded production cost","درج پیداوار لاگت"),state.money(rows.sumOf {it.amount}))
-        rows.groupBy {it.title}.forEach {(title,group)->val output=group.sumOf {JSONObject(it.payload).optDouble("outputQuantity")};val waste=group.sumOf {JSONObject(it.payload).optDouble("wastage")};Text(title+" • "+state.word("Output ","پیداوار ")+output+" • "+state.word("Wastage ","ضیاع ")+waste)}
+        rows.groupBy {it.title}.forEach {(title,group)->val output=group.sumOf {reportJsonOrEmpty(it.payload).optDouble("outputQuantity")};val waste=group.sumOf {reportJsonOrEmpty(it.payload).optDouble("wastage")};Text(title+" • "+state.word("Output ","پیداوار ")+output+" • "+state.word("Wastage ","ضیاع ")+waste)}
       }
       "Rentals" -> {
         Metric(state.word("Refundable deposits held","قابل واپسی ڈپازٹ"),state.money(state.businessRecords.sumOf {when(it.kind){"RENTAL_DEPOSIT"->it.amount;"RENTAL_DEPOSIT_APPLIED","RENTAL_DEPOSIT_REFUND"->-it.amount;else->0.0}}))
-        state.businessRecords.filter {ReportDateRangeSpec.includes(it.createdAt,reportCutoff)&&it.kind=="RENTAL_CONTRACT"&&it.status=="ACTIVE"}.forEach {r->val d=JSONObject(r.payload);Text(r.title+" • "+r.party+" • "+d.optDouble("quantity")+" • "+businessTime(d.getLong("due")))}
+        state.businessRecords.filter {ReportDateRangeSpec.includes(it.createdAt,reportCutoff)&&it.kind=="RENTAL_CONTRACT"&&it.status=="ACTIVE"}.forEach {r->val d=reportJsonOrEmpty(r.payload);Text(r.title+" • "+r.party+" • "+d.optDouble("quantity")+" • "+businessTime(d.optLong("due")))}
       }
-      "Appointments" -> state.businessRecords.filter {it.kind=="APPOINTMENT"&&ReportDateRangeSpec.includes(it.createdAt,reportCutoff)&&JSONObject(it.payload).has("start")}.sortedBy {JSONObject(it.payload).getLong("start")}.forEach {r->val d=JSONObject(r.payload);Text(businessTime(d.getLong("start"))+" • "+r.title+" • "+d.optString("staff")+" • "+workflowStatus(state,r.status))}
+      "Appointments" -> state.businessRecords.filter {it.kind=="APPOINTMENT"&&ReportDateRangeSpec.includes(it.createdAt,reportCutoff)&&reportJsonOrEmpty(it.payload).has("start")}.sortedBy {reportJsonOrEmpty(it.payload).getLong("start")}.forEach {r->val d=reportJsonOrEmpty(r.payload);Text(businessTime(d.optLong("start"))+" • "+r.title+" • "+d.optString("staff")+" • "+workflowStatus(state,r.status))}
       "Services" -> state.businessRecords.filter {it.kind in listOf("JOB_BILLING","DUES_POSTING")&&ReportDateRangeSpec.includes(it.createdAt,reportCutoff)}.forEach {Metric(it.title+" • "+it.party,state.money(it.amount))}
       "Profit" -> {
         val cost=reportSales.sumOf {invoice->netInvoiceLines(invoice,state.businessRecords){id->state.inventoryItems.find {it.id==id}?.costPrice ?: 0.0}.sumOf {it.cost}}
