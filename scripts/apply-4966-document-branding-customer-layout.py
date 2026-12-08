@@ -66,7 +66,7 @@ repls={
 'layout(c,title,white,70f,205f,width-140,urdu)':'layout(c,title,white,70f,205f,StudioDocumentBrandingSpec.HEADER_TEXT_WIDTH,urdu,maxLines=1)'
 }
 for old,new in repls.items():
-    if old in s: s=s.replace(old,new,1)
+    if old in s: s=s.replace(old,new)
 
 needle="""    }
     var y=340f
