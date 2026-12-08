@@ -159,16 +159,25 @@ object StudioQrPayload {
 }
 
 data class StudioLine(val description:String="",val quantity:String="1",val rate:String="0") {
-  fun total()=(quantity.toDoubleOrNull()?:0.0)*(rate.toDoubleOrNull()?:0.0)
+  // Treat invalid, negative and non-finite user input as zero. A negative line
+  // must never reduce the value of otherwise valid invoice items.
+  fun total():Double {
+    val qty=quantity.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+    val price=rate.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+    return (qty*price).takeIf { it.isFinite() } ?: 0.0
+  }
 }
 data class StudioTotals(val subtotal:Double,val discount:Double,val taxable:Double,val tax:Double,val grandTotal:Double)
 object StudioDocumentMath {
   fun calculate(lines:List<StudioLine>,discountAmount:Double,taxRatePercent:Double):StudioTotals {
-    val subtotal=lines.sumOf { it.total() }.coerceAtLeast(0.0)
-    val discount=discountAmount.coerceIn(0.0,subtotal)
+    val subtotal=lines.sumOf { it.total() }.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+    val safeDiscount=discountAmount.takeIf { it.isFinite() } ?: 0.0
+    val discount=safeDiscount.coerceIn(0.0,subtotal)
     val taxable=(subtotal-discount).coerceAtLeast(0.0)
-    val tax=taxable*(taxRatePercent.coerceAtLeast(0.0))/100.0
-    return StudioTotals(subtotal,discount,taxable,tax,taxable+tax)
+    val safeTaxRate=taxRatePercent.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+    val tax=(taxable*safeTaxRate/100.0).takeIf { it.isFinite() } ?: 0.0
+    val grandTotal=(taxable+tax).takeIf { it.isFinite() } ?: taxable
+    return StudioTotals(subtotal,discount,taxable,tax,grandTotal)
   }
 }
 object StudioDocumentNumber {
