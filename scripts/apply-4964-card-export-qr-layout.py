@@ -8,6 +8,7 @@ source = source_path.read_text(encoding="utf-8")
 spec = """internal object BusinessCardExportSpec {
   const val DETAILS_LEFT = 110
   const val DETAILS_WIDTH = 930
+  const val DETAILS_TOP = 285
   const val QR_LEFT = 1190
   const val QR_TOP = 390
   const val QR_SIZE = 280
@@ -23,13 +24,17 @@ if "internal object BusinessCardExportSpec" not in source:
         raise SystemExit("BusinessCardPreviewSpec insertion point missing")
     source = source.replace(marker, spec + marker, 1)
 
-old = '''    listOf(phone,address,email,website,tagline).filter{it.isNotBlank()}.forEach { value -> layout(bc,value,mid,110f,by,width-220,urdu);by+=105;bc.drawLine(110f,by-35f,width-110f,by-35f,divider) }'''
-new = '''    listOf(phone,address,email,website,tagline).filter{it.isNotBlank()}.forEach { value ->
-      layout(bc,value,mid,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
-      by+=105
+old = '''    var by=265f
+    listOf(phone,address,email,website,tagline).filter{it.isNotBlank()}.forEach { value -> layout(bc,value,mid,110f,by,width-220,urdu);by+=105;bc.drawLine(110f,by-35f,width-110f,by-35f,divider) }
+    layout(bc,name,dark,110f,height-165f,width-560,urdu)'''
+new = '''    layout(bc,name,dark,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),205f,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
+    var by=BusinessCardExportSpec.DETAILS_TOP.toFloat()
+    listOf(phone,address,email,website,tagline).filter{it.isNotBlank()}.forEach { value ->
+      val rowHeight=layout(bc,value,mid,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
+      by+=maxOf(62,rowHeight+22).toFloat()
       bc.drawLine(
-        BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by-35f,
-        BusinessCardExportSpec.detailsRight().toFloat(),by-35f,divider
+        BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by-10f,
+        BusinessCardExportSpec.detailsRight().toFloat(),by-10f,divider
       )
     }'''
 if old not in source:
@@ -61,6 +66,7 @@ import org.junit.Test
 
 class BusinessCardExportLayoutTest {
   @Test fun contactColumnDoesNotOverlapTheQrCodeArea() {
+    assertEquals(285, BusinessCardExportSpec.DETAILS_TOP)
     assertEquals(1040, BusinessCardExportSpec.detailsRight())
     assertTrue(BusinessCardExportSpec.detailsClearOfQr())
     assertTrue(BusinessCardExportSpec.detailsRight() < BusinessCardExportSpec.QR_LEFT)
