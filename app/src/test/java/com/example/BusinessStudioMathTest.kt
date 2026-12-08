@@ -2,6 +2,7 @@ package com.example
 import com.example.ui.screens.StudioLine
 import com.example.ui.screens.StudioMath
 import com.example.ui.screens.StudioBillStatus
+import com.example.ui.screens.StudioDocumentMath
 import org.junit.Assert.*
 import org.junit.Test
 class BusinessStudioMathTest {
