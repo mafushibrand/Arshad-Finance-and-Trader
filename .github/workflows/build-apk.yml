@@ -1237,6 +1237,8 @@ jobs:
           grep -q 'heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp)' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'if(email.isNotBlank()) Text(email' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           grep -q 'if(website.isNotBlank()) Text(website' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'TextOverflow.Ellipsis' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
+          grep -q 'BusinessCardPreviewSpec.CONTACT_MAX_LINES' "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/BusinessStudioScreens.kt"
           test -f "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/BusinessCardPreviewLayoutTest.kt"
           echo "PASS: card preview matches print aspect ratio and includes the back-side contact details and QR."
 
