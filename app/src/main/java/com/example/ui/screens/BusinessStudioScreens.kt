@@ -1177,8 +1177,14 @@ private object StudioRenderer {
     val white=paint(48f,AColor.WHITE,true);val dark=paint(58f,theme.accent,true);val mid=paint(32f,AColor.rgb(60,78,83));val small=paint(28f,AColor.rgb(90,105,110))
     layout(c,if(owner.isBlank())name else owner,white,90f,760f,430,urdu)
     layout(c,name,dark,860f,150f,650,urdu);layout(c,tagline,mid,860f,260f,650,urdu)
-    var y=390f
-    listOf(phone,address,email,website).filter{it.isNotBlank()}.forEach { v->layout(c,v,small,860f,y,650,urdu);y+=75}
+    // Contact details use visible pictogram labels, not plain unstructured text.
+    var y=380f
+    listOf("☎" to phone,"⌖" to address,"✉" to email,"↗" to website).filter{it.second.isNotBlank()}.forEach { (glyph,value)->
+      val iconPaint=paint(34f,theme.accent,true)
+      layout(c,glyph,iconPaint,860f,y,52,urdu)
+      layout(c,value,small,930f,y+2f,570,urdu,maxLines=2)
+      y+=maxOf(72f,layoutHeight(value,small,570,urdu).toFloat()+30f)
+    }
     val divider=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.rgb(220,228,230);strokeWidth=2f}
     val back=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val bc=Canvas(back)
     bc.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg);bc.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
@@ -1186,11 +1192,13 @@ private object StudioRenderer {
     layout(bc,if(urdu)"رابطہ اور کاروباری معلومات" else "CONTACT & BUSINESS DETAILS",white,95f,75f,width-190,urdu)
     layout(bc,name,dark,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),205f,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
     var by=BusinessCardExportSpec.DETAILS_TOP.toFloat()
-    BusinessCardCopySpec.contactLines(phone,address,email,website,tagline).forEach { value ->
-      val rowHeight=layout(bc,value,mid,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
-      by+=maxOf(62,rowHeight+22).toFloat()
+    val contactRows=listOf("☎" to phone,"⌖" to address,"✉" to email,"↗" to website,"◆" to tagline).filter{it.second.isNotBlank()}
+    contactRows.forEach { (glyph,value) ->
+      layout(bc,glyph,paint(34f,theme.accent,true),BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by-2f,48,urdu)
+      val rowHeight=layout(bc,value,mid,(BusinessCardExportSpec.DETAILS_LEFT+58).toFloat(),by,BusinessCardExportSpec.DETAILS_WIDTH-58,urdu,maxLines=2)
+      by+=maxOf(68,rowHeight+26).toFloat()
       bc.drawLine(
-        BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by-10f,
+        (BusinessCardExportSpec.DETAILS_LEFT+58).toFloat(),by-10f,
         BusinessCardExportSpec.detailsRight().toFloat(),by-10f,divider
       )
     }
