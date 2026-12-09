@@ -642,6 +642,10 @@ private fun StudioGeneratedPreview(
 internal object BusinessCardCopySpec {
   fun contactLines(phone:String,address:String,email:String,website:String,tagline:String):List<String> =
     listOf(phone,address,email,website,tagline).filter { it.isNotBlank() }
+
+  fun contactRows(phone:String,address:String,email:String,website:String,tagline:String):List<Pair<String,String>> =
+    listOf("☎" to phone,"⌖" to address,"✉" to email,"↗" to website,"◆" to tagline)
+      .filter { it.second.isNotBlank() }
 }
 
 internal object BusinessCardExportSpec {
@@ -1201,8 +1205,7 @@ private object StudioRenderer {
     layout(bc,if(urdu)"رابطہ اور کاروباری معلومات" else "CONTACT & BUSINESS DETAILS",white,95f,75f,width-190,urdu)
     layout(bc,name,dark,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),205f,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
     var by=BusinessCardExportSpec.DETAILS_TOP.toFloat()
-    val contactRows=listOf("☎" to phone,"⌖" to address,"✉" to email,"↗" to website,"◆" to tagline).filter{it.second.isNotBlank()}
-    contactRows.forEach { (glyph,value) ->
+    BusinessCardCopySpec.contactRows(phone,address,email,website,tagline).forEach { (glyph,value) ->
       layout(bc,glyph,paint(34f,theme.accent,true),BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by-2f,48,urdu)
       val rowHeight=layout(bc,value,mid,(BusinessCardExportSpec.DETAILS_LEFT+58).toFloat(),by,BusinessCardExportSpec.DETAILS_WIDTH-58,urdu,maxLines=2)
       by+=maxOf(68,rowHeight+26).toFloat()
