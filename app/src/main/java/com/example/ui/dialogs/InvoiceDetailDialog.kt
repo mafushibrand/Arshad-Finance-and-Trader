@@ -331,6 +331,7 @@ fun InvoiceDetailDialog(
         // Never substitute demo numbers or bank details into a real customer bill.
         val hasReceivingAccounts = businessProfile.jazzCashNumber.isNotBlank() ||
           businessProfile.easyPaisaNumber.isNotBlank() ||
+          businessProfile.sadaPayNumber.isNotBlank() ||
           businessProfile.bankName.isNotBlank() || businessProfile.bankIban.isNotBlank()
         if (hasReceivingAccounts) {
           Surface(
@@ -351,6 +352,9 @@ fun InvoiceDetailDialog(
               }
               if (businessProfile.easyPaisaNumber.isNotBlank()) {
                 Text("🟢 Easypaisa: ${businessProfile.easyPaisaNumber}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+              }
+              if (businessProfile.sadaPayNumber.isNotBlank()) {
+                Text("💳 SadaPay: ${businessProfile.sadaPayNumber}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
               }
               if (businessProfile.bankName.isNotBlank() || businessProfile.bankIban.isNotBlank()) {
                 Text(
