@@ -36,4 +36,11 @@ class BusinessStudioMathTest {
   assertEquals(200.0,totals.grandTotal,0.001)
  }
 
+ @Test fun exportedLineTotalSanitizationRejectsNegativeAndNonFiniteValues() {
+  assertEquals(0.0,StudioLine("negative","-2","50").total(),0.001)
+  assertEquals(0.0,StudioLine("bad quantity","NaN","50").total(),0.001)
+  assertEquals(0.0,StudioLine("infinite rate","2","Infinity").total(),0.001)
+  assertEquals(150.0,StudioLine("valid","3","50").total(),0.001)
+ }
+
 }
