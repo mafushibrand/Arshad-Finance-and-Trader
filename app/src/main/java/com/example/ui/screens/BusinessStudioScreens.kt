@@ -1227,8 +1227,8 @@ private object StudioRenderer {
     val width=1600;val height=900;val bmp=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val c=Canvas(bmp)
     val bg=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(0f,0f,width.toFloat(),height.toFloat(),intArrayOf(theme.start,theme.end),null,Shader.TileMode.CLAMP)}
     c.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg)
-    drawCardArtwork(c,width,height,theme,backgroundStyle)
     val panel=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.WHITE};c.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
+    c.save();c.clipRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f);drawCardArtwork(c,width,height,theme,backgroundStyle);c.restore()
     val accent=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=theme.accent};c.drawRoundRect(RectF(40f,40f,570f,height-40f),44f,44f,accent);c.drawRect(520f,40f,570f,height-40f,accent)
     val photo=image(context,photoUri);if(photo!=null){c.drawBitmap(photo,null,RectF(95f,145f,515f,700f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));photo.recycle()}
     val logo=image(context,logoUri);if(logo!=null){c.drawBitmap(logo,null,RectF(650f,110f,810f,270f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));logo.recycle()}
@@ -1245,7 +1245,8 @@ private object StudioRenderer {
     }
     val divider=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.rgb(220,228,230);strokeWidth=2f}
     val back=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val bc=Canvas(back)
-    bc.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg);drawCardArtwork(bc,width,height,theme,backgroundStyle);bc.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
+    bc.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg);bc.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
+    bc.save();bc.clipRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f);drawCardArtwork(bc,width,height,theme,backgroundStyle);bc.restore()
     bc.drawRoundRect(RectF(40f,40f,width-40f,170f),44f,44f,accent);bc.drawRect(40f,125f,width-40f,170f,accent)
     layout(bc,if(urdu)"رابطہ اور کاروباری معلومات" else "CONTACT & BUSINESS DETAILS",white,95f,75f,width-190,urdu)
     layout(bc,name,dark,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),205f,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
