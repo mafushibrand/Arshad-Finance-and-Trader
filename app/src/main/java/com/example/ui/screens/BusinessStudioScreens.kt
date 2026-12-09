@@ -1159,13 +1159,14 @@ private object StudioRenderer {
     y+=84f
     pageBreaks.add(y.toInt())
     lines.forEachIndexed { i,item ->
-      val qty=item.quantity.toDoubleOrNull()?:0.0
-      val rate=item.rate.toDoubleOrNull()?:0.0
+      val qty=item.quantity.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+      val rate=item.rate.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+      val safeLineTotal=(qty*rate).takeIf { it.isFinite() } ?: 0.0
       val numberHeight=layout(c,(i+1).toString(),text,numberX+8f,y,StudioDocumentTableSpec.NUMBER_WIDTH-16,urdu)
       val descriptionHeight=layout(c,item.description,text,descriptionX+8f,y,StudioDocumentTableSpec.DESCRIPTION_WIDTH-16,urdu)
-      val quantityHeight=layout(c,item.quantity,muted,quantityX+6f,y,StudioDocumentTableSpec.QUANTITY_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
+      val quantityHeight=layout(c,qty.toString(),muted,quantityX+6f,y,StudioDocumentTableSpec.QUANTITY_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
       val rateHeight=layout(c,studioMoney(rate,currency),muted,rateX+6f,y,StudioDocumentTableSpec.RATE_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
-      val totalHeight=layout(c,studioMoney(qty*rate,currency),bold,totalX+6f,y,StudioDocumentTableSpec.TOTAL_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
+      val totalHeight=layout(c,studioMoney(safeLineTotal,currency),bold,totalX+6f,y,StudioDocumentTableSpec.TOTAL_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
       val rowHeight=maxOf(54,numberHeight,descriptionHeight,quantityHeight,rateHeight,totalHeight)
       y+=rowHeight+22
       c.drawLine(tableLeft,y-12f,tableRight,y-12f,line)
