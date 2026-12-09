@@ -28,4 +28,10 @@ class BusinessCardCopySpecTest {
     assertTrue(payload.contains("URL:mafushi.com"))
   }
 
+  @Test fun cardBackgroundChoicesAreAllSelectable() {
+    assertEquals(listOf("geometric", "diagonal", "ornamental", "clean"), StudioCardBackgroundSpec.styles)
+    StudioCardBackgroundSpec.styles.forEach { assertTrue(StudioCardBackgroundSpec.isValid(it)) }
+    assertTrue(!StudioCardBackgroundSpec.isValid("unknown"))
+  }
+
 }
