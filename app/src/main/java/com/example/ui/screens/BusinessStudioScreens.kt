@@ -1183,7 +1183,7 @@ private object StudioRenderer {
       val iconPaint=paint(34f,theme.accent,true)
       layout(c,glyph,iconPaint,860f,y,52,urdu)
       layout(c,value,small,930f,y+2f,570,urdu,maxLines=2)
-      y+=maxOf(72f,layoutHeight(value,small,570,urdu).toFloat()+30f)
+      y+=92f
     }
     val divider=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.rgb(220,228,230);strokeWidth=2f}
     val back=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val bc=Canvas(back)
