@@ -666,6 +666,11 @@ internal object BusinessCardPreviewSpec {
   const val CONTACT_MAX_LINES = 2
 }
 
+internal object StudioCardBackgroundSpec {
+  val styles = listOf("geometric", "diagonal", "ornamental", "clean")
+  fun isValid(style:String) = style in styles
+}
+
 @Composable
 fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
   val urdu=state.appLanguage==com.example.data.model.AppLanguage.URDU
@@ -688,6 +693,7 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
     Text(w("Business Card Maker","بزنس کارڈ میکر"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
     Text(w("Create a polished Urdu or English business card","اردو یا انگریزی میں خوبصورت کاروباری کارڈ بنائیں"),color=MaterialTheme.colorScheme.onSurfaceVariant)
     var cardDesignId by remember { mutableStateOf("midnight") }
+    var cardBackgroundStyle by remember { mutableStateOf("geometric") }
     Text(w("Premium card styles","پریمیم کارڈ ڈیزائن"),fontWeight=FontWeight.Bold)
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth()) {
       StudioThemes.all.take(3).forEach { theme -> FilterChip(selected=cardDesignId==theme.id,onClick={cardDesignId=theme.id},label={Text(w(theme.label,theme.urduLabel))}) }
@@ -695,6 +701,12 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth()) {
       StudioThemes.all.drop(3).forEach { theme -> FilterChip(selected=cardDesignId==theme.id,onClick={cardDesignId=theme.id},label={Text(w(theme.label,theme.urduLabel))}) }
       OutlinedButton(onClick={cardDesignId=StudioThemes.suggest(name+" "+tagline)}) { Text(w("Smart pick","اسمارٹ انتخاب")) }
+    }
+    Text(w("Choose artwork / background","آرٹ ورک / بیک گراؤنڈ منتخب کریں"),fontWeight=FontWeight.Bold)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+      listOf("geometric" to w("Geometric","جیومیٹرک"),"diagonal" to w("Diagonal","ترچھی لائنیں"),"ornamental" to w("Ornamental","آرائشی"),"clean" to w("Clean","سادہ")).forEach { (style,label) ->
+        FilterChip(selected=cardBackgroundStyle==style,onClick={cardBackgroundStyle=style},label={Text(label)})
+      }
     }
     val activeCardTheme=StudioThemes.get(cardDesignId)
     val cardQrPreview=remember(name,owner,phone,address,email,website) {
@@ -761,11 +773,11 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
     }
     Button(onClick={
       if(name.isBlank()||phone.isBlank()) Toast.makeText(context,w("Business name and contact are required","کاروبار کا نام اور رابطہ ضروری ہیں"),Toast.LENGTH_LONG).show()
-      else StudioRenderer.shareBusinessCard(context,name,owner,phone,address,tagline,email,website,logo,photo,urdu,cardDesignId)
+      else StudioRenderer.shareBusinessCard(context,name,owner,phone,address,tagline,email,website,logo,photo,urdu,cardDesignId,backgroundStyle=cardBackgroundStyle)
     },modifier=Modifier.fillMaxWidth().height(54.dp)){Icon(Icons.Default.Business,null);Spacer(Modifier.width(8.dp));Text(w("Generate two-sided PDF","دو طرفہ PDF بنائیں"))}
     OutlinedButton(onClick={
       if(name.isBlank()||phone.isBlank()) Toast.makeText(context,w("Business name and contact are required","کاروبار کا نام اور رابطہ ضروری ہیں"),Toast.LENGTH_LONG).show()
-      else StudioRenderer.shareBusinessCard(context,name,owner,phone,address,tagline,email,website,logo,photo,urdu,cardDesignId,asPng=true)
+      else StudioRenderer.shareBusinessCard(context,name,owner,phone,address,tagline,email,website,logo,photo,urdu,cardDesignId,asPng=true,backgroundStyle=cardBackgroundStyle)
     },modifier=Modifier.fillMaxWidth().height(50.dp)){Text(w("Export front + back as PNG images","سامنے اور پیچھے کی PNG تصاویر بنائیں"))}
   }
 }
@@ -1178,11 +1190,44 @@ private object StudioRenderer {
     }
     shareDocumentPdf(context,bmp,"Business_"+kind,shop+" • "+number,(y+100f).toInt().coerceIn(1,height),pageBreaks)
   }
-  fun shareBusinessCard(context:Context,name:String,owner:String,phone:String,address:String,tagline:String,email:String,website:String,logoUri:Uri?,photoUri:Uri?,urdu:Boolean,themeId:String,asPng:Boolean=false,themeOverride:StudioTheme?=null) {
+
+  private fun drawCardArtwork(canvas:Canvas,width:Int,height:Int,theme:StudioTheme,style:String) {
+    val accent=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=theme.accent;style=Paint.Style.STROKE;strokeWidth=7f;alpha=150 }
+    val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=theme.accent;alpha=42 }
+    when(style) {
+      "diagonal" -> {
+        var x=-height.toFloat()
+        while(x<width+height) { canvas.drawLine(x,0f,x+height.toFloat(),height.toFloat(),accent);x+=82f }
+      }
+      "ornamental" -> {
+        for(i in 0..5) {
+          val inset=i*34f
+          canvas.drawArc(RectF(width-430f+inset,-250f+inset,width+70f-inset,250f-inset),30f,300f,false,accent)
+          canvas.drawCircle(width-155f,130f,18f+i*20f,accent)
+        }
+      }
+      "clean" -> {
+        canvas.drawRect(0f,0f,width.toFloat(),18f,fill)
+        canvas.drawRect(0f,height-18f,width.toFloat(),height.toFloat(),fill)
+      }
+      else -> {
+        for(row in 0..9) for(col in 0..16) {
+          val x=col*104f+30f
+          val y=row*100f+20f
+          canvas.drawCircle(x,y,5f,fill)
+          if((row+col)%3==0) canvas.drawCircle(x,y,18f,accent)
+        }
+        val path=android.graphics.Path().apply { moveTo(width*.68f,0f);lineTo(width.toFloat(),0f);lineTo(width.toFloat(),height*.42f);close() }
+        canvas.drawPath(path,fill)
+      }
+    }
+  }
+  fun shareBusinessCard(context:Context,name:String,owner:String,phone:String,address:String,tagline:String,email:String,website:String,logoUri:Uri?,photoUri:Uri?,urdu:Boolean,themeId:String,asPng:Boolean=false,themeOverride:StudioTheme?=null,backgroundStyle:String="geometric") {
     val theme=themeOverride ?: StudioThemes.get(themeId)
     val width=1600;val height=900;val bmp=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val c=Canvas(bmp)
     val bg=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(0f,0f,width.toFloat(),height.toFloat(),intArrayOf(theme.start,theme.end),null,Shader.TileMode.CLAMP)}
     c.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg)
+    drawCardArtwork(c,width,height,theme,backgroundStyle)
     val panel=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.WHITE};c.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
     val accent=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=theme.accent};c.drawRoundRect(RectF(40f,40f,570f,height-40f),44f,44f,accent);c.drawRect(520f,40f,570f,height-40f,accent)
     val photo=image(context,photoUri);if(photo!=null){c.drawBitmap(photo,null,RectF(95f,145f,515f,700f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));photo.recycle()}
@@ -1200,7 +1245,7 @@ private object StudioRenderer {
     }
     val divider=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.rgb(220,228,230);strokeWidth=2f}
     val back=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val bc=Canvas(back)
-    bc.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg);bc.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
+    bc.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg);drawCardArtwork(bc,width,height,theme,backgroundStyle);bc.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
     bc.drawRoundRect(RectF(40f,40f,width-40f,170f),44f,44f,accent);bc.drawRect(40f,125f,width-40f,170f,accent)
     layout(bc,if(urdu)"رابطہ اور کاروباری معلومات" else "CONTACT & BUSINESS DETAILS",white,95f,75f,width-190,urdu)
     layout(bc,name,dark,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),205f,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
