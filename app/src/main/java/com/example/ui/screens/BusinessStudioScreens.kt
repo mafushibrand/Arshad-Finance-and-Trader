@@ -258,6 +258,8 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
   var aiLayout by rememberSaveable { mutableStateOf("editorial") }
   var aiDesignDescription by rememberSaveable { mutableStateOf("") }
   var draftTitle by rememberSaveable { mutableStateOf("") }
+  var cardEmail by rememberSaveable { mutableStateOf("") }
+  var cardWebsite by rememberSaveable { mutableStateOf("") }
   val lines=remember { mutableStateListOf(StudioLine()) }
   val parsedDiscount=discount.toDoubleOrNull()?.takeIf{it.isFinite()} ?: 0.0
   val parsedTaxRate=taxRate.toDoubleOrNull()?.takeIf{it.isFinite()} ?: 0.0
@@ -294,7 +296,7 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
   val savedDesigns=remember { mutableStateListOf<String>().apply { runCatching { val arr=JSONArray(studioPrefs.getString("drafts","[]"));for(i in 0 until arr.length())add(arr.getString(i)) } } }
   fun persistDesigns(){studioPrefs.edit().putString("drafts",JSONArray(savedDesigns).toString()).apply()}
   var editingDraftIndex by rememberSaveable { mutableStateOf(-1) }
-  fun loadDesign(raw:String,index:Int){runCatching { val obj=JSONObject(raw);kind=obj.optString("kind","INVOICE");number=obj.optString("number",number);customer=obj.optString("customer","");phone=obj.optString("phone","");address=obj.optString("address","");advance=obj.optString("advance","0");note=obj.optString("note","");discount=obj.optString("discount","0");taxRate=obj.optString("taxRate",(if(profile.isFbrTaxEnabled)profile.fbrTaxRatePercent else 0.0).toString());validityDays=obj.optString("validityDays","15");quotationTerms=obj.optString("quotationTerms",quotationTerms);billDueDate=obj.optString("billDueDate","");letterheadFooter=obj.optString("letterheadFooter","");designId=obj.optString("theme","emerald");designPrompt=obj.optString("designPrompt","");aiLayout=obj.optString("aiLayout","editorial");aiDesignDescription=obj.optString("aiDescription","");aiPreviewVisible=aiDesignDescription.isNotBlank();studioSampleImageUri=obj.optString("sampleImageUri","");val savedPdfUri=obj.optString("samplePdfUri","");if(savedPdfUri.isBlank()){studioSamplePdfUri="";studioSamplePdfPages=0;studioSamplePdfPreview=null}else{runCatching{persistStudioSamplePdf(context,Uri.parse(savedPdfUri))}.onSuccess{reference->studioSamplePdfUri=reference.uri;studioSamplePdfPages=reference.pageCount;studioSamplePdfPreview=reference.firstPage}.onFailure{studioSamplePdfUri="";studioSamplePdfPages=0;studioSamplePdfPreview=null}};editingDraftIndex=index;lines.clear();val arr=obj.optJSONArray("lines")?:JSONArray();for(i in 0 until arr.length()){val line=arr.getJSONObject(i);lines.add(StudioLine(line.optString("description"),line.optString("quantity","1"),line.optString("rate","0")))}} }
+  fun loadDesign(raw:String,index:Int){runCatching { val obj=JSONObject(raw);kind=obj.optString("kind","INVOICE");number=obj.optString("number",number);customer=obj.optString("customer","");phone=obj.optString("phone","");address=obj.optString("address","");advance=obj.optString("advance","0");note=obj.optString("note","");discount=obj.optString("discount","0");taxRate=obj.optString("taxRate",(if(profile.isFbrTaxEnabled)profile.fbrTaxRatePercent else 0.0).toString());validityDays=obj.optString("validityDays","15");quotationTerms=obj.optString("quotationTerms",quotationTerms);billDueDate=obj.optString("billDueDate","");letterheadFooter=obj.optString("letterheadFooter","");designId=obj.optString("theme","emerald");designPrompt=obj.optString("designPrompt","");aiLayout=obj.optString("aiLayout","editorial");aiDesignDescription=obj.optString("aiDescription","");aiPreviewVisible=aiDesignDescription.isNotBlank();studioSampleImageUri=obj.optString("sampleImageUri","");cardEmail=obj.optString("cardEmail","");cardWebsite=obj.optString("cardWebsite","");val savedPdfUri=obj.optString("samplePdfUri","");if(savedPdfUri.isBlank()){studioSamplePdfUri="";studioSamplePdfPages=0;studioSamplePdfPreview=null}else{runCatching{persistStudioSamplePdf(context,Uri.parse(savedPdfUri))}.onSuccess{reference->studioSamplePdfUri=reference.uri;studioSamplePdfPages=reference.pageCount;studioSamplePdfPreview=reference.firstPage}.onFailure{studioSamplePdfUri="";studioSamplePdfPages=0;studioSamplePdfPreview=null}};editingDraftIndex=index;lines.clear();val arr=obj.optJSONArray("lines")?:JSONArray();for(i in 0 until arr.length()){val line=arr.getJSONObject(i);lines.add(StudioLine(line.optString("description"),line.optString("quantity","1"),line.optString("rate","0")))}} }
   // Wait for Compose to place the newly-created preview before requesting scroll.
   // The old immediate request could run against the previous layout and leave the
   // generated card below the viewport, which looked like the Generate button did nothing.
@@ -404,7 +406,7 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
         kind=kind,number=number,customer=customer,note=note,lines=lines.toList(),
         total=total,advance=paid,due=due,currency=state.currencySymbol,urdu=urdu,
         discount=totals.discount,tax=totals.tax,validityDays=validityDays,terms=quotationTerms,
-        owner=profile.ownerName,phone=profile.phone,address=profile.address,tagline=profile.tagline,
+        owner=profile.ownerName,phone=profile.phone,address=profile.address,tagline=profile.tagline,email=cardEmail,website=cardWebsite,
         logoUri=profile.logoImageUri,primaryBrandColor=profile.brandPrimaryColorHex,accentBrandColor=profile.brandAccentColorHex,
         billPaymentStatus=billPaymentStatus,billDueDate=billDueDate,letterheadFooter=letterheadFooter
       )
@@ -414,7 +416,7 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
       OutlinedButton(onClick={
         val name=draftTitle.ifBlank{customer.ifBlank{kind+" "+number}}
-        val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("aiDescription",aiDesignDescription).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri)
+        val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("aiDescription",aiDesignDescription).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri).put("cardEmail",cardEmail).put("cardWebsite",cardWebsite)
         val arr=JSONArray();lines.forEach{arr.put(JSONObject().put("description",it.description).put("quantity",it.quantity).put("rate",it.rate))};obj.put("lines",arr)
         if(editingDraftIndex in savedDesigns.indices) savedDesigns[editingDraftIndex]=obj.toString() else savedDesigns.add(obj.toString());persistDesigns();draftTitle="";editingDraftIndex=-1
         Toast.makeText(context,w("Design saved on this device","ڈیزائن اس ڈیوائس میں محفوظ ہو گیا"),Toast.LENGTH_SHORT).show()
@@ -447,6 +449,10 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     OutlinedTextField(value=profile.businessName,onValueChange={},readOnly=true,label={Text(w("Shop / Business name","دکان / کاروبار کا نام"))},modifier=Modifier.fillMaxWidth())
     OutlinedTextField(value=profile.phone,onValueChange={},readOnly=true,label={Text(w("Contact number","رابطہ نمبر"))},modifier=Modifier.fillMaxWidth())
     OutlinedTextField(value=profile.address,onValueChange={},readOnly=true,label={Text(w("Business address","کاروباری پتہ"))},modifier=Modifier.fillMaxWidth())
+    if(kind=="BUSINESS_CARD") {
+      OutlinedTextField(value=cardEmail,onValueChange={cardEmail=it},label={Text(w("Business email","کاروباری ای میل"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+      OutlinedTextField(value=cardWebsite,onValueChange={cardWebsite=it},label={Text(w("Website / social link","ویب سائٹ / سوشل لنک"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+    }
     OutlinedTextField(value=number,onValueChange={number=it},label={Text(w("Document number","دستاویز نمبر"))},modifier=Modifier.fillMaxWidth())
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") Text(w("Customer details","گاہک کی تفصیل"),fontWeight=FontWeight.Bold)
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") OutlinedTextField(value=customer,onValueChange={customer=it},label={Text(w("Customer name","گاہک کا نام"))},modifier=Modifier.fillMaxWidth())
@@ -512,11 +518,11 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
       }
     }
     Button(onClick={
-      if(kind=="BUSINESS_CARD") StudioRenderer.shareBusinessCard(context,profile.businessName,profile.ownerName,profile.phone,profile.address,profile.tagline,"","",profile.logoImageUri.takeIf{it.isNotBlank()}?.let(Uri::parse),null,urdu,designId,themeOverride=StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex))
+      if(kind=="BUSINESS_CARD") StudioRenderer.shareBusinessCard(context,profile.businessName,profile.ownerName,profile.phone,profile.address,profile.tagline,cardEmail,cardWebsite,profile.logoImageUri.takeIf{it.isNotBlank()}?.let(Uri::parse),null,urdu,designId,themeOverride=StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex))
       else if(number.isBlank()||(kind!="LETTERHEAD"&&lines.none { it.description.isNotBlank() })) Toast.makeText(context,w("Enter document number and at least one item","دستاویز نمبر اور کم از کم ایک آئٹم درج کریں"),Toast.LENGTH_LONG).show()
       else StudioRenderer.shareDocument(context,profile.businessName,profile.phone,profile.address,kind,number,customer,phone,address,lines.toList(),paid,note,state.currencySymbol,urdu,designId,parsedDiscount,parsedTaxRate,validityDays,quotationTerms,StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex),profile.logoImageUri,billPaymentStatus,billDueDate,letterheadFooter,aiLayout)
     },modifier=Modifier.fillMaxWidth().height(54.dp)){Icon(Icons.Default.ReceiptLong,null);Spacer(Modifier.width(8.dp));Text(if(kind=="BUSINESS_CARD")w("Generate two-sided business card","دو طرفہ بزنس کارڈ بنائیں") else w("Generate and share document","دستاویز بنائیں اور شیئر کریں"))}
-    if(kind=="BUSINESS_CARD") OutlinedButton(onClick={StudioRenderer.shareBusinessCard(context,profile.businessName,profile.ownerName,profile.phone,profile.address,profile.tagline,"","",profile.logoImageUri.takeIf{it.isNotBlank()}?.let(Uri::parse),null,urdu,designId,asPng=true,themeOverride=StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex))},modifier=Modifier.fillMaxWidth()){Text(w("Export front and back PNG","سامنے اور پیچھے کی PNG بنائیں"))}
+    if(kind=="BUSINESS_CARD") OutlinedButton(onClick={StudioRenderer.shareBusinessCard(context,profile.businessName,profile.ownerName,profile.phone,profile.address,profile.tagline,cardEmail,cardWebsite,profile.logoImageUri.takeIf{it.isNotBlank()}?.let(Uri::parse),null,urdu,designId,asPng=true,themeOverride=StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex))},modifier=Modifier.fillMaxWidth()){Text(w("Export front and back PNG","سامنے اور پیچھے کی PNG بنائیں"))}
   }
 }
 
@@ -531,12 +537,12 @@ private fun studioPreviewQr(payload:String):Bitmap? = runCatching {
 private fun StudioGeneratedPreview(
   themeId:String,layout:String,description:String,business:String,kind:String,number:String,
   customer:String,note:String,lines:List<StudioLine>,total:Double,advance:Double,due:Double,currency:String,urdu:Boolean,
-  discount:Double,tax:Double,validityDays:String,terms:String,owner:String,phone:String,address:String,tagline:String,
+  email:String,website:String,discount:Double,tax:Double,validityDays:String,terms:String,owner:String,phone:String,address:String,tagline:String,
   logoUri:String,primaryBrandColor:Long,accentBrandColor:Long,
   billPaymentStatus:String,billDueDate:String,letterheadFooter:String
 ) {
   val theme=StudioThemes.withBranding(themeId,primaryBrandColor,accentBrandColor)
-  val qrPreview=remember(business,owner,phone,address) { studioPreviewQr(StudioQrPayload.create(business,owner,phone,address,"","")) }
+  val qrPreview=remember(business,owner,phone,address,email,website) { studioPreviewQr(StudioQrPayload.create(business,owner,phone,address,email,website)) }
   val title=when(kind){"BUSINESS_CARD"->if(urdu)"بزنس کارڈ" else "BUSINESS CARD";"QUOTATION"->if(urdu)"کوٹیشن" else "QUOTATION";"BILL"->if(urdu)"بل" else "BILL";"LETTERHEAD"->if(urdu)"لیٹر ہیڈ" else "LETTERHEAD";else->if(urdu)"انوائس" else "INVOICE"}
   Card(Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -559,7 +565,10 @@ private fun StudioGeneratedPreview(
         Card(shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(theme.accent))) {
           Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(if(urdu)"پچھلا رخ • QR رابطہ" else "BACK • QR CONTACT",color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold)
-            Text(address,color=androidx.compose.ui.graphics.Color.White)
+            Text("☎  "+phone,color=androidx.compose.ui.graphics.Color.White)
+            Text("⌖  "+address,color=androidx.compose.ui.graphics.Color.White)
+            if(email.isNotBlank()) Text("✉  "+email,color=androidx.compose.ui.graphics.Color.White)
+            if(website.isNotBlank()) Text("↗  "+website,color=androidx.compose.ui.graphics.Color.White)
             if(qrPreview!=null) ComposeImage(bitmap=qrPreview.asImageBitmap(),contentDescription=if(urdu)"رابطہ محفوظ کرنے کا QR کوڈ" else "Scan to save business contact",modifier=Modifier.size(116.dp))
             Text(if(urdu)"اسکین کر کے رابطہ محفوظ کریں" else "Scan to save this business contact",color=androidx.compose.ui.graphics.Color.White)
           }
