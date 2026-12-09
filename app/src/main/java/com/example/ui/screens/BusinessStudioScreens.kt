@@ -1191,10 +1191,10 @@ private object StudioRenderer {
     shareDocumentPdf(context,bmp,"Business_"+kind,shop+" • "+number,(y+100f).toInt().coerceIn(1,height),pageBreaks)
   }
 
-  private fun drawCardArtwork(canvas:Canvas,width:Int,height:Int,theme:StudioTheme,style:String) {
+  private fun drawCardArtwork(canvas:Canvas,width:Int,height:Int,theme:StudioTheme,backgroundStyle:String) {
     val accent=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=theme.accent;style=Paint.Style.STROKE;strokeWidth=7f;alpha=150 }
     val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=theme.accent;alpha=42 }
-    when(style) {
+    when(backgroundStyle) {
       "diagonal" -> {
         var x=-height.toFloat()
         while(x<width+height) { canvas.drawLine(x,0f,x+height.toFloat(),height.toFloat(),accent);x+=82f }
