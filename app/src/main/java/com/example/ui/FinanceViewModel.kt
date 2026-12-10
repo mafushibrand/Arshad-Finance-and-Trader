@@ -1100,7 +1100,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     if(role==UserRole.OWNER && !ownerVerified) return
     if(role==UserRole.EMPLOYEE && !ownerPinConfigured()) return
     _userRole.value = role
-    if(role==UserRole.EMPLOYEE) ownerVerified=false
+    if(role==UserRole.EMPLOYEE) {
+      ownerVerified=false
+      _subscriptionState.value=_subscriptionState.value.copy(developerAccess=false)
+      preferences.write("subscription",_subscriptionState.value)
+    }
     _ownerAuthRequired.value=false
   }
 
