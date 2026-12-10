@@ -1171,6 +1171,19 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
     return true
   }
+  fun updateDeveloperMerchant(title:String,contact:String,jazzCash:String,meezanIban:String):Boolean {
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    val cleanContact=contact.trim().replace(" ","").replace("-","")
+    val cleanJazz=jazzCash.trim().replace(" ","").replace("-","")
+    val cleanIban=meezanIban.trim().replace(" ","").uppercase()
+    if(title.isBlank() || !cleanContact.matches(Regex("[+]?[0-9]{10,15}"))) return false
+    if(cleanJazz.isBlank() && !cleanIban.matches(Regex("PK[0-9A-Z]{22}"))) return false
+    if(cleanJazz.isNotBlank() && !cleanJazz.matches(Regex("[+]?[0-9]{10,15}"))) return false
+    if(cleanIban.isNotBlank() && !cleanIban.matches(Regex("PK[0-9A-Z]{22}"))) return false
+    _subscriptionState.value=_subscriptionState.value.copy(merchantTitle=title.trim(),merchantContact=cleanContact,merchantJazzCash=cleanJazz,merchantMeezanIban=cleanIban)
+    preferences.write("subscription",_subscriptionState.value)
+    return true
+  }
   fun updateDeveloperPricing(monthly:Int,yearly:Int):Boolean {
     if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
     if(monthly !in 1..1000000 || yearly !in 1..12000000) return false
