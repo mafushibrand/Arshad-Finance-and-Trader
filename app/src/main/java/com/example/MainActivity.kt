@@ -116,7 +116,8 @@ fun FinanceApp(
         {viewModel.selectTab(FinanceTab.THEME)},
         {id,name,phone,photo,description,done->viewModel.personalUpdateContact(id,name,phone,photo,description,done)},
         {id,done->viewModel.personalDeleteContact(id,done)},
-        {viewModel.selectTab(FinanceTab.TRANSLATOR)})
+        {viewModel.selectTab(FinanceTab.TRANSLATOR)},
+        {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)})
       if(uiState.showTrialLockDialog) com.example.ui.dialogs.SubscriptionDialog(uiState.subscriptionState,uiState.appLanguage,
         {viewModel.closeTrialLockDialog()}, {uri,done->viewModel.importEntitlement(uri,done)},
         {viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA);viewModel.closeTrialLockDialog()},
