@@ -27,7 +27,7 @@ fun SubscriptionAccessCard(state: SubscriptionState, language: AppLanguage,
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Text(status, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-      Text(t("Plans & payment → Rs. 300/month · Rs. 3,000/year", "پلان اور ادائیگی ← ۳۰۰ روپے ماہانہ · ۳۰۰۰ روپے سالانہ"),
+      Text(t("Plans & payment → Rs. ${state.monthlyPricePkr}/month · Rs. ${state.yearlyPricePkr}/year", "پلان اور ادائیگی ← ${state.monthlyPricePkr} روپے ماہانہ · ${state.yearlyPricePkr} روپے سالانہ"),
         style = MaterialTheme.typography.bodySmall)
     }
   }
