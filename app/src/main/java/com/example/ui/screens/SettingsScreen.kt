@@ -74,6 +74,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
@@ -1288,5 +1291,81 @@ private fun SettingsMenuItem(
       tint = Color(0xFFCBD5E1),
       modifier = Modifier.size(14.dp)
     )
+  }
+}
+
+
+/** Owner-PIN protected local developer controls. This is a device-local support console, not a customer subscription bypass. */
+@Composable
+fun DeveloperConsoleScreen(
+  state: com.example.data.model.SubscriptionState,
+  language: AppLanguage,
+  ownerPinConfigured: Boolean,
+  validateOwnerPin: (String) -> Boolean,
+  onSetDeveloperAccess: (Boolean) -> Boolean,
+  onUpdatePricing: (Int, Int) -> Boolean,
+  onSaveMerchant: (String, String, String, String) -> Boolean,
+  onUsePersonalKhata: () -> Unit,
+  onBack: () -> Unit
+) {
+  val ur = language == AppLanguage.URDU
+  var pin by remember { mutableStateOf("") }
+  var unlocked by remember { mutableStateOf(false) }
+  var error by remember { mutableStateOf("") }
+  var monthly by remember(state.monthlyPricePkr) { mutableStateOf(state.monthlyPricePkr.toString()) }
+  var yearly by remember(state.yearlyPricePkr) { mutableStateOf(state.yearlyPricePkr.toString()) }
+  var merchantTitle by remember(state.merchantTitle) { mutableStateOf(state.merchantTitle) }
+  var merchantContact by remember(state.merchantContact) { mutableStateOf(state.merchantContact) }
+  var jazzCash by remember(state.merchantJazzCash) { mutableStateOf(state.merchantJazzCash) }
+  var meezanIban by remember(state.merchantMeezanIban) { mutableStateOf(state.merchantMeezanIban) }
+  Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+      Text(if (ur) "مالک / ڈیولپر کنسول" else "Owner / Developer Console", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+      TextButton(onClick = onBack) { Text(if (ur) "واپس" else "Back") }
+    }
+    Text(if (ur) "یہ کنٹرول صرف Owner PIN سے کھلتا ہے۔ اس سے موجودہ کاروباری ریکارڈ حذف نہیں ہوتے۔" else "Protected by the Owner PIN. Access controls here do not erase business records.")
+    if (!unlocked) {
+      Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(if (ownerPinConfigured) (if (ur) "اپنا Owner PIN درج کریں" else "Enter your Owner PIN") else (if (ur) "اپنا نیا Owner PIN بنائیں (4–8 ہندسے)" else "Create your Owner PIN (4–8 digits)"), fontWeight = FontWeight.Bold)
+          OutlinedTextField(value = pin, onValueChange = { pin = it.filter { ch -> ch.isDigit() }.take(8); error = "" }, label = { Text(if (ur) "Owner PIN" else "Owner PIN") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
+          Button(onClick = { if (validateOwnerPin(pin)) { unlocked = true; error = "" } else error = if (ur) "PIN درست نہیں یا عارضی طور پر بلاک ہے" else "PIN is invalid or temporarily locked" }, enabled = pin.length in 4..8, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "تصدیق کریں" else "Unlock developer tools") }
+          if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        }
+      }
+    } else {
+      Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(if (ur) "کاروباری رسائی" else "Business access", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+          Text(if (state.developerAccess) (if (ur) "Developer access فعال ہے" else "Developer access is ON") else (if (ur) "Developer access بند ہے" else "Developer access is OFF"))
+          Button(onClick = { if (!onSetDeveloperAccess(!state.developerAccess)) error = if (ur) "صرف تصدیق شدہ Owner اسے تبدیل کر سکتا ہے" else "Owner verification required" else error = "" }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (state.developerAccess) (if (ur) "Developer access بند کریں" else "Turn developer access OFF") else (if (ur) "Owner Developer access فعال کریں" else "Enable owner developer access"))
+          }
+          Text(if (ur) "یہ سہولت صرف اس فون کے موجودہ Owner session کے لیے ہے؛ app دوبارہ کھولنے پر دوبارہ PIN درکار ہوگا۔" else "This override is limited to the current owner session on this device; the PIN is required again after restarting the app.", style = MaterialTheme.typography.bodySmall)
+        }
+      }
+      Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(if (ur) "پلان کی قیمتیں (PKR)" else "Plan pricing (PKR)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+          OutlinedTextField(value = monthly, onValueChange = { monthly = it.filter(Char::isDigit).take(7) }, label = { Text(if (ur) "ماہانہ قیمت" else "Monthly price") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = yearly, onValueChange = { yearly = it.filter(Char::isDigit).take(8) }, label = { Text(if (ur) "سالانہ قیمت" else "Yearly price") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          Button(onClick = { val ok = onUpdatePricing(monthly.toIntOrNull() ?: 0, yearly.toIntOrNull() ?: 0); error = if (ok) (if (ur) "قیمتیں محفوظ ہو گئیں" else "Prices saved") else (if (ur) "قیمت 1 سے 1,000,000 ماہانہ اور 12,000,000 سالانہ کے درمیان رکھیں" else "Enter valid prices within the allowed range") }, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "قیمتیں محفوظ کریں" else "Save pricing") }
+          Text(if (ur) "قیمتیں اسی فون پر محفوظ ہوتی ہیں۔ Signed activation جاری کرنے والے نظام میں بھی نئی قیمتیں sync کرنا ضروری ہے۔" else "Prices are stored on this device. The signed-license issuer must also be updated to match new prices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+      Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(if (ur) "Payment receiving details" else "Payment receiving details", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+          OutlinedTextField(value = merchantTitle, onValueChange = { merchantTitle = it }, label = { Text(if (ur) "Account / business title" else "Account / business title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = merchantContact, onValueChange = { merchantContact = it }, label = { Text(if (ur) "WhatsApp / contact number" else "WhatsApp / contact number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = jazzCash, onValueChange = { jazzCash = it }, label = { Text("JazzCash number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = meezanIban, onValueChange = { meezanIban = it.uppercase() }, label = { Text("Meezan IBAN (PK...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          Button(onClick = { val ok = onSaveMerchant(merchantTitle, merchantContact, jazzCash, meezanIban); error = if (ok) (if (ur) "Payment details محفوظ ہو گئیں" else "Payment details saved") else (if (ur) "نام، درست رابطہ اور کم از کم ایک درست JazzCash یا Meezan IBAN درج کریں" else "Enter a title, valid contact, and at least one valid JazzCash number or Meezan IBAN") }, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "Payment details محفوظ کریں" else "Save payment details") }
+          Text(if (ur) "یہ تفصیل صرف اسی فون پر محفوظ ہوگی۔ ادائیگی کی رسید share ہوگی؛ اصل business access پھر بھی signed activation سے جاری ہوگا۔" else "Details are stored on this device. Payment proof can be shared; business access still requires a signed activation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+      OutlinedButton(onClick = { onSetDeveloperAccess(false); onUsePersonalKhata() }, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "مفت Personal Khata استعمال کریں" else "Continue with free Personal Khata") }
+      if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.primary)
+    }
   }
 }

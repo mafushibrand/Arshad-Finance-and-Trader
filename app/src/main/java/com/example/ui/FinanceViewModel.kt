@@ -58,7 +58,8 @@ enum class FinanceTab {
   THEME,
   TRANSLATOR,
   DOCUMENT_STUDIO,
-  BUSINESS_CARD_STUDIO;
+  BUSINESS_CARD_STUDIO,
+  DEVELOPER_CONSOLE;
 
   companion object {
     val BILLING = LEDGERS
@@ -935,6 +936,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun selectTab(tab: FinanceTab) {
+    if(tab==FinanceTab.DEVELOPER_CONSOLE) { _selectedTab.value=tab; return }
     if(tab==FinanceTab.ROZNAMCHA) operationsArea.value="hub"
     if (tab in listOf(FinanceTab.HOME_SLIDERS, FinanceTab.THEME, FinanceTab.TRANSLATOR)) { _selectedTab.value = tab; return }
     if(_appMode.value==AppMode.PERSONAL_KHATA || !_subscriptionState.value.hasBusinessAccess) {
@@ -1072,6 +1074,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
   fun logoutUser() {
     ownerVerified=false;_ownerAuthRequired.value=true
+    _subscriptionState.value=_subscriptionState.value.copy(developerAccess=false)
+    preferences.write("subscription",_subscriptionState.value)
     _userAccount.value = _userAccount.value.copy(
       isLoggedIn = false,
       hasSelectedMode = false
@@ -1089,14 +1093,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val spec=javax.crypto.spec.PBEKeySpec(pin.toCharArray(),salt,120000,256)
     val digest=try {javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded}finally{spec.clearPassword()}
     val valid=fresh || java.security.MessageDigest.isEqual(digest,android.util.Base64.decode(p.getString("pinHash",""),android.util.Base64.DEFAULT))
-    if(valid){val e=p.edit().putInt("failed",0).putLong("blockedUntil",0);if(fresh)e.putString("pinHash",android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP)).putString("pinSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));check(e.commit());ownerVerified=true;_ownerAuthRequired.value=false;return true}
+    if(valid){val e=p.edit().putInt("failed",0).putLong("blockedUntil",0);if(fresh)e.putString("pinHash",android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP)).putString("pinSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));check(e.commit());ownerVerified=true;_userRole.value=UserRole.OWNER;_ownerAuthRequired.value=false;return true}
     val failures=p.getInt("failed",0)+1;p.edit().putInt("failed",failures).putLong("blockedUntil",if(failures>=5)now+60_000L else 0).commit();return false
   }
   fun setUserRole(role: UserRole) {
     if(role==UserRole.OWNER && !ownerVerified) return
     if(role==UserRole.EMPLOYEE && !ownerPinConfigured()) return
     _userRole.value = role
-    if(role==UserRole.EMPLOYEE) ownerVerified=false
+    if(role==UserRole.EMPLOYEE) {
+      ownerVerified=false
+      _subscriptionState.value=_subscriptionState.value.copy(developerAccess=false)
+      preferences.write("subscription",_subscriptionState.value)
+    }
     _ownerAuthRequired.value=false
   }
 
@@ -1129,7 +1137,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val legacy=saved.activationCode.isNotBlank() && !saved.activationCode.startsWith("AF1.")
     val start=a.getLong("trialStarted",if(legacy) saved.installDateMillis else saved.trialStartedMillis)
     val high=maxOf(a.getLong("lastSeen",0),saved.lastSeenMillis)
-    val state=com.example.business.SubscriptionPolicy.refresh(saved.copy(deviceId=id,trialStartedMillis=start,lastSeenMillis=high,isSimulatedLocked=false),System.currentTimeMillis())
+    val state=com.example.business.SubscriptionPolicy.refresh(saved.copy(deviceId=id,trialStartedMillis=start,lastSeenMillis=high,isSimulatedLocked=false,developerAccess=false),System.currentTimeMillis())
     check(a.edit().putString("deviceId",id).putLong("trialStarted",start).putLong("lastSeen",state.lastSeenMillis).commit())
     return state
   }
@@ -1137,7 +1145,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val s=com.example.business.SubscriptionPolicy.refresh(_subscriptionState.value,System.currentTimeMillis())
     _subscriptionState.value=s
     getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("lastSeen",s.lastSeenMillis).commit()
-    if(!s.hasBusinessAccess) _selectedTab.value=FinanceTab.HOME
+    if(!s.hasBusinessAccess && _selectedTab.value!=FinanceTab.DEVELOPER_CONSOLE) _selectedTab.value=FinanceTab.HOME
   }
   private fun startBusinessTrial() {
     if(_subscriptionState.value.trialStartedMillis==0L) {
@@ -1153,6 +1161,40 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     return ok
   }
   private fun requireBusinessAccess() { require(businessAllowed()) { "Business access expired. Personal Khata stays free / کاروباری رسائی ختم؛ ذاتی کھاتہ مفت ہے" } }
+  fun setDeveloperAccess(enabled:Boolean):Boolean {
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    _subscriptionState.value=_subscriptionState.value.copy(developerAccess=enabled)
+    preferences.write("subscription",_subscriptionState.value)
+    if(enabled) {
+      _appMode.value=AppMode.BUSINESS_RETAIL
+      _userAccount.value=_userAccount.value.copy(hasSelectedMode=true)
+      _selectedTab.value=FinanceTab.DEVELOPER_CONSOLE
+      _showTrialLockDialog.value=false
+    } else {
+      _selectedTab.value=FinanceTab.HOME
+    }
+    return true
+  }
+  fun updateDeveloperMerchant(title:String,contact:String,jazzCash:String,meezanIban:String):Boolean {
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    val cleanContact=contact.trim().replace(" ","").replace("-","")
+    val cleanJazz=jazzCash.trim().replace(" ","").replace("-","")
+    val cleanIban=meezanIban.trim().replace(" ","").uppercase()
+    if(title.isBlank() || !cleanContact.matches(Regex("[+]?[0-9]{10,15}"))) return false
+    if(cleanJazz.isBlank() && !cleanIban.matches(Regex("PK[0-9A-Z]{22}"))) return false
+    if(cleanJazz.isNotBlank() && !cleanJazz.matches(Regex("[+]?[0-9]{10,15}"))) return false
+    if(cleanIban.isNotBlank() && !cleanIban.matches(Regex("PK[0-9A-Z]{22}"))) return false
+    _subscriptionState.value=_subscriptionState.value.copy(merchantTitle=title.trim(),merchantContact=cleanContact,merchantJazzCash=cleanJazz,merchantMeezanIban=cleanIban)
+    preferences.write("subscription",_subscriptionState.value)
+    return true
+  }
+  fun updateDeveloperPricing(monthly:Int,yearly:Int):Boolean {
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    if(monthly !in 1..1000000 || yearly !in 1..12000000) return false
+    _subscriptionState.value=_subscriptionState.value.copy(monthlyPricePkr=monthly,yearlyPricePkr=yearly)
+    preferences.write("subscription",_subscriptionState.value)
+    return true
+  }
   fun toggleSimulateTrialLock() { openTrialLockDialog() } // No production bypass toggle.
   fun activateSubscription(code: String): Boolean = runCatching {
     _subscriptionState.value=com.example.business.SubscriptionPolicy.activate(_subscriptionState.value,code,System.currentTimeMillis())

@@ -286,7 +286,7 @@ private fun categoryLabel(name: String, urdu: Boolean): String {
     "fruit" -> "پھل"; "vegetables" -> "سبزیاں"; "meat" -> "گوشت"; "seafood" -> "سمندری خوراک"
     "dry fruits" -> "خشک میوہ جات"; "spices" -> "مصالحہ جات"; "dairy" -> "ڈیری"
     "beverages" -> "مشروبات"; "snacks" -> "سنیکس"; "beauty" -> "بیوٹی"; "skincare" -> "جلد کی دیکھ بھال"
-    "clothing" -> "کپڑے"; "footwear" -> "جوتے"; "electronics" -> "الیکٹرانکس"
+    "clothing" -> "کپڑے"; "footwear" -> "جوتے"
     "computers" -> "کمپیوٹر"; "accessories" -> "لوازمات"; "uncategorized" -> "غیر درجہ بند"
     else -> name
   }
