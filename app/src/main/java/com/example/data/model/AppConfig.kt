@@ -69,7 +69,9 @@ data class SubscriptionState(
   val plan: String = "",
   val clockBlocked: Boolean = false,
   val merchantConfig: String = "",
-  val hasPaidBefore: Boolean = false
+  val hasPaidBefore: Boolean = false,
+  /** Owner-PIN protected developer entitlement; cleared whenever the app process starts. */
+  val developerAccess: Boolean = false
 ) {
   val remainingDays: Long
     get() = com.example.business.SubscriptionPolicy.remainingDays(this, System.currentTimeMillis())
