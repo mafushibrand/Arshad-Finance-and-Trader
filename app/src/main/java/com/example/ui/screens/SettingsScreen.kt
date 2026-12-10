@@ -74,6 +74,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
@@ -1325,7 +1328,7 @@ fun DeveloperConsoleScreen(
       Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(if (ownerPinConfigured) (if (ur) "اپنا Owner PIN درج کریں" else "Enter your Owner PIN") else (if (ur) "اپنا نیا Owner PIN بنائیں (4–8 ہندسے)" else "Create your Owner PIN (4–8 digits)"), fontWeight = FontWeight.Bold)
-          OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8); error = "" }, label = { Text(if (ur) "Owner PIN" else "Owner PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = pin, onValueChange = { pin = it.filter { ch -> ch.isDigit() }.take(8); error = "" }, label = { Text(if (ur) "Owner PIN" else "Owner PIN") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
           Button(onClick = { if (validateOwnerPin(pin)) { unlocked = true; error = "" } else error = if (ur) "PIN درست نہیں یا عارضی طور پر بلاک ہے" else "PIN is invalid or temporarily locked" }, enabled = pin.length in 4..8, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "تصدیق کریں" else "Unlock developer tools") }
           if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         }
