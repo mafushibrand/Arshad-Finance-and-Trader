@@ -935,6 +935,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun selectTab(tab: FinanceTab) {
+    if(tab==FinanceTab.DEVELOPER_CONSOLE) { _selectedTab.value=tab; return }
     if(tab==FinanceTab.ROZNAMCHA) operationsArea.value="hub"
     if (tab in listOf(FinanceTab.HOME_SLIDERS, FinanceTab.THEME, FinanceTab.TRANSLATOR)) { _selectedTab.value = tab; return }
     if(_appMode.value==AppMode.PERSONAL_KHATA || !_subscriptionState.value.hasBusinessAccess) {
@@ -1072,6 +1073,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
   fun logoutUser() {
     ownerVerified=false;_ownerAuthRequired.value=true
+    _subscriptionState.value=_subscriptionState.value.copy(developerAccess=false)
+    preferences.write("subscription",_subscriptionState.value)
     _userAccount.value = _userAccount.value.copy(
       isLoggedIn = false,
       hasSelectedMode = false
@@ -1129,7 +1132,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val legacy=saved.activationCode.isNotBlank() && !saved.activationCode.startsWith("AF1.")
     val start=a.getLong("trialStarted",if(legacy) saved.installDateMillis else saved.trialStartedMillis)
     val high=maxOf(a.getLong("lastSeen",0),saved.lastSeenMillis)
-    val state=com.example.business.SubscriptionPolicy.refresh(saved.copy(deviceId=id,trialStartedMillis=start,lastSeenMillis=high,isSimulatedLocked=false),System.currentTimeMillis())
+    val state=com.example.business.SubscriptionPolicy.refresh(saved.copy(deviceId=id,trialStartedMillis=start,lastSeenMillis=high,isSimulatedLocked=false,developerAccess=false),System.currentTimeMillis())
     check(a.edit().putString("deviceId",id).putLong("trialStarted",start).putLong("lastSeen",state.lastSeenMillis).commit())
     return state
   }
@@ -1153,6 +1156,27 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     return ok
   }
   private fun requireBusinessAccess() { require(businessAllowed()) { "Business access expired. Personal Khata stays free / کاروباری رسائی ختم؛ ذاتی کھاتہ مفت ہے" } }
+  fun setDeveloperAccess(enabled:Boolean):Boolean {
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    _subscriptionState.value=_subscriptionState.value.copy(developerAccess=enabled)
+    preferences.write("subscription",_subscriptionState.value)
+    if(enabled) {
+      _appMode.value=AppMode.BUSINESS_RETAIL
+      _userAccount.value=_userAccount.value.copy(hasSelectedMode=true)
+      _selectedTab.value=FinanceTab.DEVELOPER_CONSOLE
+      _showTrialLockDialog.value=false
+    } else {
+      _selectedTab.value=FinanceTab.HOME
+    }
+    return true
+  }
+  fun updateDeveloperPricing(monthly:Int,yearly:Int):Boolean {
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    if(monthly !in 1..1000000 || yearly !in 1..12000000) return false
+    _subscriptionState.value=_subscriptionState.value.copy(monthlyPricePkr=monthly,yearlyPricePkr=yearly)
+    preferences.write("subscription",_subscriptionState.value)
+    return true
+  }
   fun toggleSimulateTrialLock() { openTrialLockDialog() } // No production bypass toggle.
   fun activateSubscription(code: String): Boolean = runCatching {
     _subscriptionState.value=com.example.business.SubscriptionPolicy.activate(_subscriptionState.value,code,System.currentTimeMillis())
