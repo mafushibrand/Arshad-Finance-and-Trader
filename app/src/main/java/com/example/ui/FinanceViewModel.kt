@@ -58,7 +58,8 @@ enum class FinanceTab {
   THEME,
   TRANSLATOR,
   DOCUMENT_STUDIO,
-  BUSINESS_CARD_STUDIO;
+  BUSINESS_CARD_STUDIO,
+  DEVELOPER_CONSOLE;
 
   companion object {
     val BILLING = LEDGERS
@@ -1140,7 +1141,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val s=com.example.business.SubscriptionPolicy.refresh(_subscriptionState.value,System.currentTimeMillis())
     _subscriptionState.value=s
     getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("lastSeen",s.lastSeenMillis).commit()
-    if(!s.hasBusinessAccess) _selectedTab.value=FinanceTab.HOME
+    if(!s.hasBusinessAccess && _selectedTab.value!=FinanceTab.DEVELOPER_CONSOLE) _selectedTab.value=FinanceTab.HOME
   }
   private fun startBusinessTrial() {
     if(_subscriptionState.value.trialStartedMillis==0L) {
