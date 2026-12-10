@@ -33,11 +33,23 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
   val context=LocalContext.current;val clipboard=LocalClipboardManager.current
   var plan by remember {mutableStateOf("YEARLY")};var method by remember {mutableStateOf("JazzCash")}
   var proof by remember {mutableStateOf<Uri?>(null)};var reference by remember {mutableStateOf("")};var message by remember {mutableStateOf("")}
-  val merchant=remember(state.merchantConfig){runCatching {SubscriptionPolicy.merchant(state.merchantConfig)}.getOrNull()}
+  val merchant=remember(state.merchantConfig,state.merchantTitle,state.merchantContact,state.merchantJazzCash,state.merchantMeezanIban){
+    runCatching { SubscriptionPolicy.merchant(state.merchantConfig) }.getOrNull() ?: runCatching {
+      val title=state.merchantTitle.trim()
+      val contact=state.merchantContact.trim().replace(" ","").replace("-","")
+      val jazz=state.merchantJazzCash.trim().replace(" ","").replace("-","")
+      val iban=state.merchantMeezanIban.trim().replace(" ","").uppercase()
+      require(title.isNotBlank() && contact.matches(Regex("[+]?[0-9]{10,15}")))
+      require(jazz.matches(Regex("[+]?[0-9]{10,15}")) || iban.matches(Regex("PK[0-9A-Z]{22}")))
+      org.json.JSONObject().put("type","merchant").put("title",title).put("contact",contact).put("jazzcash",jazz).put("meezanIban",iban)
+    }.getOrNull()
+  }
   val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importFile(uri){error->message=error ?: t("Verified file applied. You can continue.","تصدیق شدہ فائل لگ گئی۔ آپ جاری رکھ سکتے ہیں۔")}}
   val proofPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->proof=uri}
   fun share(addon:String="") {
     if(merchant==null){message=t("Receiving account setup is pending. Do not pay yet.","وصولی اکاؤنٹ کا سیٹ اپ باقی ہے۔ ابھی ادائیگی نہ کریں۔");return}
+    val selectedAccount=if(method=="JazzCash")merchant.optString("jazzcash") else merchant.optString("meezanIban")
+    if(selectedAccount.isBlank()){message=t("This payment method is not configured. Choose the configured method.","یہ ادائیگی کا طریقہ درج نہیں۔ دستیاب طریقہ منتخب کریں۔");return}
     if(addon.isEmpty() && (proof==null||reference.isBlank())) {message=t("Choose payment screenshot and enter transaction reference.","ادائیگی کی تصویر منتخب کریں اور ٹرانزیکشن نمبر درج کریں۔");return}
     val text="Arshad Finance • "+(if(addon.isEmpty())"Payment verification" else "Add-on request: $addon")+"\nContact: "+merchant.optString("contact")+"\nPhone ID: "+state.deviceId+"\nPlan: "+plan+"\nAmount: Rs. "+(if(plan=="YEARLY")state.yearlyPricePkr else state.monthlyPricePkr)+"\nMethod: "+method+"\nReference: "+reference
     runCatching {
@@ -54,6 +66,7 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
           Text(t("Personal Khata is always free. Products, services and shop billing need active business access.","ذاتی کھاتہ ہمیشہ مفت ہے۔ پروڈکٹس، سروسز اور دکان کے بل کے لیے کاروباری رسائی ضروری ہے۔"))
           if(state.trialStartedMillis==0L || state.hasBusinessAccess)Button(onClick=onStartBusiness,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Text(if(state.hasBusinessAccess)t("Open business","کاروبار کھولیں") else t("Start 30-day free trial","۳۰ دن کا مفت ٹرائل شروع کریں"))}
         }}
+        TextButton(onClick=onUsePersonal,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp).testTag("continue_free_personal_khata")){Text(t("Continue with free personal Khata","مفت ذاتی کھاتہ جاری رکھیں"))}
         PriceOption(t("Monthly plan","ماہانہ پلان"),"Rs. ${state.monthlyPricePkr} / "+t("month","ماہ"),t("Pay every month","ہر ماہ ادائیگی"),plan=="MONTHLY"){plan="MONTHLY"}
         PriceOption(t("Yearly plan","سالانہ پلان"),"Rs. ${state.yearlyPricePkr} / "+t("year","سال"),t("Annual plan • Rs. ${(state.yearlyPricePkr / 12)} / month equivalent","سالانہ پلان • تقریباً ${(state.yearlyPricePkr / 12)} روپے ماہانہ"),plan=="YEARLY"){plan="YEARLY"}
         Text(t("1 • Pay securely","۱ • محفوظ ادائیگی کریں"),style=MaterialTheme.typography.titleLarge)
@@ -78,7 +91,6 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
         listOf("Installment plan" to "قسطوں کا پلان","Multi-branch / Multi-outlet" to "کئی برانچیں / دکانیں","Custom reports" to "حسب ضرورت رپورٹس").forEach {(en,u)->OutlinedButton(onClick={share(en)},enabled=merchant!=null,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(t(en,u))}}
         Text(t("Existing multi-branch workflows remain available during active business access; managed add-ons require an agreed quote.","فعال کاروباری رسائی میں موجود برانچ فیچرز دستیاب ہیں؛ اضافی سیٹ اپ کی قیمت الگ طے ہوگی۔"))
         if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
-        TextButton(onClick=onUsePersonal,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Text(t("Continue with free personal Khata","مفت ذاتی کھاتہ جاری رکھیں"))}
       }
     }
   }
