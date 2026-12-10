@@ -34,7 +34,7 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
   var plan by remember {mutableStateOf("YEARLY")};var method by remember {mutableStateOf("JazzCash")}
   var proof by remember {mutableStateOf<Uri?>(null)};var reference by remember {mutableStateOf("")};var message by remember {mutableStateOf("")}
   val merchant=remember(state.merchantConfig,state.merchantTitle,state.merchantContact,state.merchantJazzCash,state.merchantMeezanIban){
-    runCatching { SubscriptionPolicy.merchant(state.merchantConfig) }.getOrNull() ?: runCatching {
+    runCatching {
       val title=state.merchantTitle.trim()
       val contact=state.merchantContact.trim().replace(" ","").replace("-","")
       val jazz=state.merchantJazzCash.trim().replace(" ","").replace("-","")
@@ -42,7 +42,7 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
       require(title.isNotBlank() && contact.matches(Regex("[+]?[0-9]{10,15}")))
       require(jazz.matches(Regex("[+]?[0-9]{10,15}")) || iban.matches(Regex("PK[0-9A-Z]{22}")))
       org.json.JSONObject().put("type","merchant").put("title",title).put("contact",contact).put("jazzcash",jazz).put("meezanIban",iban)
-    }.getOrNull()
+    }.getOrNull() ?: runCatching { SubscriptionPolicy.merchant(state.merchantConfig) }.getOrNull()
   }
   val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importFile(uri){error->message=error ?: t("Verified file applied. You can continue.","تصدیق شدہ فائل لگ گئی۔ آپ جاری رکھ سکتے ہیں۔")}}
   val proofPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->proof=uri}
