@@ -331,6 +331,7 @@ fun FinanceApp(
             validateOwnerPin = { pin -> viewModel.validateOwnerPin(pin) },
             onSetDeveloperAccess = { enabled -> viewModel.setDeveloperAccess(enabled) },
             onUpdatePricing = { monthly, yearly -> viewModel.updateDeveloperPricing(monthly, yearly) },
+            onSaveMerchant = { title, contact, jazz, iban -> viewModel.updateDeveloperMerchant(title, contact, jazz, iban) },
             onUsePersonalKhata = { viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA) },
             onBack = { viewModel.selectTab(FinanceTab.HOME) }
           )
