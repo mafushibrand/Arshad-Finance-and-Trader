@@ -1301,6 +1301,7 @@ fun DeveloperConsoleScreen(
   validateOwnerPin: (String) -> Boolean,
   onSetDeveloperAccess: (Boolean) -> Boolean,
   onUpdatePricing: (Int, Int) -> Boolean,
+  onSaveMerchant: (String, String, String, String) -> Boolean,
   onUsePersonalKhata: () -> Unit,
   onBack: () -> Unit
 ) {
@@ -1310,6 +1311,10 @@ fun DeveloperConsoleScreen(
   var error by remember { mutableStateOf("") }
   var monthly by remember(state.monthlyPricePkr) { mutableStateOf(state.monthlyPricePkr.toString()) }
   var yearly by remember(state.yearlyPricePkr) { mutableStateOf(state.yearlyPricePkr.toString()) }
+  var merchantTitle by remember(state.merchantTitle) { mutableStateOf(state.merchantTitle) }
+  var merchantContact by remember(state.merchantContact) { mutableStateOf(state.merchantContact) }
+  var jazzCash by remember(state.merchantJazzCash) { mutableStateOf(state.merchantJazzCash) }
+  var meezanIban by remember(state.merchantMeezanIban) { mutableStateOf(state.merchantMeezanIban) }
   Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
       Text(if (ur) "مالک / ڈیولپر کنسول" else "Owner / Developer Console", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -1343,6 +1348,17 @@ fun DeveloperConsoleScreen(
           OutlinedTextField(value = yearly, onValueChange = { yearly = it.filter(Char::isDigit).take(8) }, label = { Text(if (ur) "سالانہ قیمت" else "Yearly price") }, singleLine = true, modifier = Modifier.fillMaxWidth())
           Button(onClick = { val ok = onUpdatePricing(monthly.toIntOrNull() ?: 0, yearly.toIntOrNull() ?: 0); error = if (ok) (if (ur) "قیمتیں محفوظ ہو گئیں" else "Prices saved") else (if (ur) "قیمت 1 سے 1,000,000 ماہانہ اور 12,000,000 سالانہ کے درمیان رکھیں" else "Enter valid prices within the allowed range") }, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "قیمتیں محفوظ کریں" else "Save pricing") }
           Text(if (ur) "قیمتیں اسی فون پر محفوظ ہوتی ہیں۔ Signed activation جاری کرنے والے نظام میں بھی نئی قیمتیں sync کرنا ضروری ہے۔" else "Prices are stored on this device. The signed-license issuer must also be updated to match new prices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+      Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(if (ur) "Payment receiving details" else "Payment receiving details", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+          OutlinedTextField(value = merchantTitle, onValueChange = { merchantTitle = it }, label = { Text(if (ur) "Account / business title" else "Account / business title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = merchantContact, onValueChange = { merchantContact = it }, label = { Text(if (ur) "WhatsApp / contact number" else "WhatsApp / contact number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = jazzCash, onValueChange = { jazzCash = it }, label = { Text("JazzCash number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = meezanIban, onValueChange = { meezanIban = it.uppercase() }, label = { Text("Meezan IBAN (PK...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          Button(onClick = { val ok = onSaveMerchant(merchantTitle, merchantContact, jazzCash, meezanIban); error = if (ok) (if (ur) "Payment details محفوظ ہو گئیں" else "Payment details saved") else (if (ur) "نام، درست رابطہ اور کم از کم ایک درست JazzCash یا Meezan IBAN درج کریں" else "Enter a title, valid contact, and at least one valid JazzCash number or Meezan IBAN") }, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "Payment details محفوظ کریں" else "Save payment details") }
+          Text(if (ur) "یہ تفصیل صرف اسی فون پر محفوظ ہوگی۔ ادائیگی کی رسید share ہوگی؛ اصل business access پھر بھی signed activation سے جاری ہوگا۔" else "Details are stored on this device. Payment proof can be shared; business access still requires a signed activation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
       OutlinedButton(onClick = { onSetDeveloperAccess(false); onUsePersonalKhata() }, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "مفت Personal Khata استعمال کریں" else "Continue with free Personal Khata") }
