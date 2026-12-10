@@ -39,7 +39,7 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
   fun share(addon:String="") {
     if(merchant==null){message=t("Receiving account setup is pending. Do not pay yet.","وصولی اکاؤنٹ کا سیٹ اپ باقی ہے۔ ابھی ادائیگی نہ کریں۔");return}
     if(addon.isEmpty() && (proof==null||reference.isBlank())) {message=t("Choose payment screenshot and enter transaction reference.","ادائیگی کی تصویر منتخب کریں اور ٹرانزیکشن نمبر درج کریں۔");return}
-    val text="Arshad Finance • "+(if(addon.isEmpty())"Payment verification" else "Add-on request: $addon")+"\nContact: "+merchant.optString("contact")+"\nPhone ID: "+state.deviceId+"\nPlan: "+plan+"\nAmount: Rs. "+(if(plan=="YEARLY")3000 else 300)+"\nMethod: "+method+"\nReference: "+reference
+    val text="Arshad Finance • "+(if(addon.isEmpty())"Payment verification" else "Add-on request: $addon")+"\nContact: "+merchant.optString("contact")+"\nPhone ID: "+state.deviceId+"\nPlan: "+plan+"\nAmount: Rs. "+(if(plan=="YEARLY")state.yearlyPricePkr else state.monthlyPricePkr)+"\nMethod: "+method+"\nReference: "+reference
     runCatching {
       val intent=Intent(Intent.ACTION_SEND).apply {type=if(proof!=null&&addon.isEmpty())"image/*" else "text/plain";putExtra(Intent.EXTRA_TEXT,text);if(proof!=null&&addon.isEmpty()){putExtra(Intent.EXTRA_STREAM,proof);clipData=android.content.ClipData.newRawUri("Payment proof",proof);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}}
       context.startActivity(Intent.createChooser(intent,t("Send to ","یہاں بھیجیں: ")+merchant.optString("contact")))
@@ -54,8 +54,8 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
           Text(t("Personal Khata is always free. Products, services and shop billing need active business access.","ذاتی کھاتہ ہمیشہ مفت ہے۔ پروڈکٹس، سروسز اور دکان کے بل کے لیے کاروباری رسائی ضروری ہے۔"))
           if(state.trialStartedMillis==0L || state.hasBusinessAccess)Button(onClick=onStartBusiness,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Text(if(state.hasBusinessAccess)t("Open business","کاروبار کھولیں") else t("Start 30-day free trial","۳۰ دن کا مفت ٹرائل شروع کریں"))}
         }}
-        PriceOption(t("Monthly plan","ماہانہ پلان"),"Rs. 300 / "+t("month","ماہ"),t("Pay every month","ہر ماہ ادائیگی"),plan=="MONTHLY"){plan="MONTHLY"}
-        PriceOption(t("Yearly plan","سالانہ پلان"),"Rs. 3,000 / "+t("year","سال"),t("Save Rs. 600 • 16.67% discount • Rs. 250/month equivalent","۶۰۰ روپے بچت • ۱۶.۶۷٪ رعایت • تقریباً ۲۵۰ روپے ماہانہ"),plan=="YEARLY"){plan="YEARLY"}
+        PriceOption(t("Monthly plan","ماہانہ پلان"),"Rs. ${state.monthlyPricePkr} / "+t("month","ماہ"),t("Pay every month","ہر ماہ ادائیگی"),plan=="MONTHLY"){plan="MONTHLY"}
+        PriceOption(t("Yearly plan","سالانہ پلان"),"Rs. ${state.yearlyPricePkr} / "+t("year","سال"),t("Annual plan • Rs. ${(state.yearlyPricePkr / 12)} / month equivalent","سالانہ پلان • تقریباً ${(state.yearlyPricePkr / 12)} روپے ماہانہ"),plan=="YEARLY"){plan="YEARLY"}
         Text(t("1 • Pay securely","۱ • محفوظ ادائیگی کریں"),style=MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {FilterChip(method=="JazzCash",{method="JazzCash"},label={Text("JazzCash")});FilterChip(method=="Meezan Bank",{method="Meezan Bank"},label={Text("Meezan Bank")})}
         if(merchant==null)Text(t("Payment receiving details are not configured yet. Please wait for verified account details.","ادائیگی وصول کرنے کی تفصیل ابھی درج نہیں۔ تصدیق شدہ اکاؤنٹ تفصیل کا انتظار کریں۔"),color=MaterialTheme.colorScheme.error)
