@@ -16,6 +16,7 @@ object SubscriptionPolicy {
   const val YEAR_DISCOUNT = "16.67%"
   private const val PUBLIC_KEY = "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxURvFpR++2yLLrtm12gmFHpOmG+Xzc2HthW/yKso59OjAVootDVNRs9v+UaL65d1wlu4Hyfi6Q5ofzF41inLENVjD5xJNPohtFEdZ4HxLHTHKRHjjFWxIDshGdmtYMPO9mho0M0P33A9KzOxB1R6eGf1NV+NTwtF/kJMnjW4X3lUi+aqOAWKxMoAeB6J90HJ7ovo32X89dZ80593jF9IdYORzGFURcPLW3kWdg4K5JiRkeTMUY3Bipl7N3oKzvdTgrMDp8d8do5CgQeME476gNhpBcHUFE/1OSEz3n4qbMwo1997SNZcPMyo3FUJICjTQ51Dpa/gYOrmcVtB/v9XFfHJWM48xrU0TH9xa8qKBnOlsOK4zlipyp3mPwKYBjHUrQ507PShr9Lw/nxBf2kqX9Gd26HH0v1cTvrIZKAassfOBeBbiUcKsrj6icqdK2tWRXpFELFj5/vSik2QNwKgjeWrvW2FWJWMye+f5w4ZBONwY8hTBy60ebEQQK2x69sFAgMBAAE="
   fun allowed(s: SubscriptionState, now: Long): Boolean {
+    if (s.developerAccess) return true
     if (s.isSimulatedLocked || s.clockBlocked || now + 300_000L < s.lastSeenMillis) return false
     if (s.isActivated && s.expiryDateMillis > now) return true
     if(s.hasPaidBefore) return false
@@ -42,7 +43,7 @@ object SubscriptionPolicy {
     val p = signedPayload(token)
     require(p.getString("type") == "license" && p.getString("deviceId") == s.deviceId) { "Activation belongs to another device / یہ ایکٹیویشن دوسرے فون کے لیے ہے" }
     val plan = p.getString("plan"); require(plan in listOf("MONTHLY", "YEARLY"))
-    require(p.getInt("amount")==if(plan=="YEARLY")YEARLY else MONTHLY)
+    require(p.getInt("amount")==if(plan=="YEARLY")s.yearlyPricePkr else s.monthlyPricePkr)
     val issued = p.getLong("issuedAt"); val expiry = p.getLong("expiresAt")
     require(issued <= now + 300_000L && expiry > now && expiry > issued && expiry - issued <= (if(plan=="MONTHLY")32 else 367) * DAY) { "Activation expired or phone date incorrect / ایکٹیویشن ختم یا فون کی تاریخ غلط ہے" }
     require(now + 300_000L >= s.lastSeenMillis) { "Correct phone date first / پہلے فون کی تاریخ درست کریں" }
