@@ -69,6 +69,10 @@ data class SubscriptionState(
   val plan: String = "",
   val clockBlocked: Boolean = false,
   val merchantConfig: String = "",
+  val merchantTitle: String = "",
+  val merchantContact: String = "",
+  val merchantJazzCash: String = "",
+  val merchantMeezanIban: String = "",
   val hasPaidBefore: Boolean = false,
   /** Owner-PIN protected developer entitlement; cleared whenever the app process starts. */
   val developerAccess: Boolean = false
