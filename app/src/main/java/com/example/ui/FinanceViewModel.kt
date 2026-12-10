@@ -1093,7 +1093,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val spec=javax.crypto.spec.PBEKeySpec(pin.toCharArray(),salt,120000,256)
     val digest=try {javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded}finally{spec.clearPassword()}
     val valid=fresh || java.security.MessageDigest.isEqual(digest,android.util.Base64.decode(p.getString("pinHash",""),android.util.Base64.DEFAULT))
-    if(valid){val e=p.edit().putInt("failed",0).putLong("blockedUntil",0);if(fresh)e.putString("pinHash",android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP)).putString("pinSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));check(e.commit());ownerVerified=true;_ownerAuthRequired.value=false;return true}
+    if(valid){val e=p.edit().putInt("failed",0).putLong("blockedUntil",0);if(fresh)e.putString("pinHash",android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP)).putString("pinSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));check(e.commit());ownerVerified=true;_userRole.value=UserRole.OWNER;_ownerAuthRequired.value=false;return true}
     val failures=p.getInt("failed",0)+1;p.edit().putInt("failed",failures).putLong("blockedUntil",if(failures>=5)now+60_000L else 0).commit();return false
   }
   fun setUserRole(role: UserRole) {
