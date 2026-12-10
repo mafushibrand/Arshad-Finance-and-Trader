@@ -54,6 +54,7 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
           Text(t("Personal Khata is always free. Products, services and shop billing need active business access.","ذاتی کھاتہ ہمیشہ مفت ہے۔ پروڈکٹس، سروسز اور دکان کے بل کے لیے کاروباری رسائی ضروری ہے۔"))
           if(state.trialStartedMillis==0L || state.hasBusinessAccess)Button(onClick=onStartBusiness,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Text(if(state.hasBusinessAccess)t("Open business","کاروبار کھولیں") else t("Start 30-day free trial","۳۰ دن کا مفت ٹرائل شروع کریں"))}
         }}
+        TextButton(onClick=onUsePersonal,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp).testTag("continue_free_personal_khata")){Text(t("Continue with free personal Khata","مفت ذاتی کھاتہ جاری رکھیں"))}
         PriceOption(t("Monthly plan","ماہانہ پلان"),"Rs. ${state.monthlyPricePkr} / "+t("month","ماہ"),t("Pay every month","ہر ماہ ادائیگی"),plan=="MONTHLY"){plan="MONTHLY"}
         PriceOption(t("Yearly plan","سالانہ پلان"),"Rs. ${state.yearlyPricePkr} / "+t("year","سال"),t("Annual plan • Rs. ${(state.yearlyPricePkr / 12)} / month equivalent","سالانہ پلان • تقریباً ${(state.yearlyPricePkr / 12)} روپے ماہانہ"),plan=="YEARLY"){plan="YEARLY"}
         Text(t("1 • Pay securely","۱ • محفوظ ادائیگی کریں"),style=MaterialTheme.typography.titleLarge)
@@ -78,7 +79,6 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
         listOf("Installment plan" to "قسطوں کا پلان","Multi-branch / Multi-outlet" to "کئی برانچیں / دکانیں","Custom reports" to "حسب ضرورت رپورٹس").forEach {(en,u)->OutlinedButton(onClick={share(en)},enabled=merchant!=null,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(t(en,u))}}
         Text(t("Existing multi-branch workflows remain available during active business access; managed add-ons require an agreed quote.","فعال کاروباری رسائی میں موجود برانچ فیچرز دستیاب ہیں؛ اضافی سیٹ اپ کی قیمت الگ طے ہوگی۔"))
         if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
-        TextButton(onClick=onUsePersonal,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Text(t("Continue with free personal Khata","مفت ذاتی کھاتہ جاری رکھیں"))}
       }
     }
   }
