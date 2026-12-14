@@ -375,10 +375,7 @@ fun LegacyStatsScreen(
       )
     }
 
-    val topExpenses = expenseTransactions
-      .filter { it.amount.isFinite() && it.amount > 0.0 }
-      .sortedWith(compareByDescending<Transaction> { it.amount }.thenByDescending { it.dateMillis })
-      .take(4)
+    val topExpenses = StatsExpensePresentation.topTransactions(expenseTransactions)
     items(topExpenses, key = { it.id }) { tx ->
       TopExpenseTransactionRow(
         transaction = tx,
@@ -458,4 +455,15 @@ private fun TopExpenseTransactionRow(
       )
     }
   }
+}
+
+
+internal object StatsExpensePresentation {
+  fun topTransactions(transactions: List<Transaction>, limit: Int = 4): List<Transaction> =
+    transactions
+      .asSequence()
+      .filter { it.type == TransactionType.EXPENSE && it.amount.isFinite() && it.amount > 0.0 }
+      .sortedWith(compareByDescending<Transaction> { it.amount }.thenByDescending { it.dateMillis })
+      .take(limit.coerceAtLeast(0))
+      .toList()
 }
