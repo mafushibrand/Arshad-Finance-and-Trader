@@ -34,4 +34,10 @@ class BusinessCardCopySpecTest {
     assertTrue(!StudioCardBackgroundSpec.isValid("unknown"))
   }
 
+  @Test fun documentArtworkChoicesAreAvailableAndValidated() {
+    assertEquals(listOf("geometric", "diagonal", "ornamental", "clean"), StudioArtworkSpec.styles)
+    StudioArtworkSpec.styles.forEach { assertTrue(StudioArtworkSpec.isValid(it)) }
+    assertTrue(!StudioArtworkSpec.isValid("unknown"))
+  }
+
 }
