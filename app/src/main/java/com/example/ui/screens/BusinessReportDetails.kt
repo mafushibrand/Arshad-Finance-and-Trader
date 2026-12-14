@@ -37,16 +37,26 @@ internal object ReportDateRangeSpec {
   fun cutoff(now: Long, days: Int): Long =
     if (days <= 0) 0L else (now - days.toLong() * DAY_MILLIS).coerceAtLeast(0L)
   fun includes(timestamp: Long, cutoff: Long): Boolean = timestamp >= cutoff
+  fun calendarRange(startUtc: Long, endUtc: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): LongRange {
+    fun localDay(utcMillis: Long, addDays: Int): Long {
+      val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
+      return java.util.Calendar.getInstance(zone).apply {
+        clear()
+        set(utc.get(java.util.Calendar.YEAR), utc.get(java.util.Calendar.MONTH), utc.get(java.util.Calendar.DAY_OF_MONTH))
+        add(java.util.Calendar.DAY_OF_MONTH, addDays)
+      }.timeInMillis
+    }
+    return localDay(startUtc, 0) until localDay(endUtc, 1)
+  }
 }
 
 @Composable
-internal fun BusinessReportDetails(state:FinanceUiState, dashboardDays: Int? = null) {
+internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRange? = null) {
   var section by remember {mutableStateOf("Stock")}
   var standaloneDays by remember { mutableIntStateOf(0) }
-  val reportRangeDays = dashboardDays ?: standaloneDays
   val now = System.currentTimeMillis()
-  val reportCutoff = ReportDateRangeSpec.cutoff(now, reportRangeDays)
-  fun inRange(timestamp: Long): Boolean = timestamp in reportCutoff..now
+  val period = dashboardRange ?: ReportDateRangeSpec.cutoff(now, standaloneDays)..now
+  fun inRange(timestamp: Long): Boolean = timestamp in period
   fun appointmentDate(record: com.example.business.BusinessRecord): Long =
     reportJsonOrEmpty(record.payload).optLong("start", record.createdAt)
   val reportSales = state.invoices.filter { inRange(it.dateMillis) }
@@ -58,7 +68,7 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardDays: Int? = n
     net - if (invoice.grandTotal > 0) invoice.taxAmount * net / invoice.grandTotal else 0.0
   } - cost
   val context=LocalContext.current
-  var visibleRowCount by remember(section,reportRangeDays) { mutableIntStateOf(ReportPreviewPaging.PAGE_SIZE) }
+  var visibleRowCount by remember(section,period.first,period.last) { mutableIntStateOf(ReportPreviewPaging.PAGE_SIZE) }
   val reportRows=when(section) {
     "Stock" -> listOf(listOf("Product","Category","Quantity","Unit","Cost price","Stock value","Low stock at"))+state.inventoryItems.filter{!it.isServiceItem()}.map{listOf(it.name,it.category,it.currentStock.toString(),it.unit,it.costPrice.toString(),(it.currentStock*it.costPrice).toString(),it.lowStockThreshold.toString())}
     "Aging" -> listOf(listOf("Customer","Invoice","Date","Age days","Outstanding"))+state.invoices.filter{it.remainingBalance>0&&inRange(it.dateMillis)}.map{inv->listOf(inv.customerName,inv.invoiceNumber,SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(inv.dateMillis)),((System.currentTimeMillis()-inv.dateMillis)/86400000L).coerceAtLeast(0).toString(),inv.remainingBalance.toString())}
@@ -95,9 +105,9 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardDays: Int? = n
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
       reports.forEach { (key,label) -> FilterChip(selected=section==key,onClick={section=key},label={Text(label,maxLines=1)}) }
     }
-    if (dashboardDays == null && section != "Stock") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+    if (dashboardRange == null && section != "Stock") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
       listOf(0 to state.word("All dates","تمام تاریخیں"),7 to state.word("7 days","7 دن"),30 to state.word("30 days","30 دن"),90 to state.word("90 days","90 دن")).forEach { (days,label) ->
-        FilterChip(selected=reportRangeDays==days,onClick={standaloneDays=days},label={Text(label,maxLines=1)})
+        FilterChip(selected=standaloneDays==days,onClick={standaloneDays=days},label={Text(label,maxLines=1)})
       }
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {

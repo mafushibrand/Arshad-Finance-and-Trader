@@ -1,214 +1,169 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.RotateRight
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
-import android.graphics.Bitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.sin
 
-/**
- * Interactive editor surface shared by all Business Studio document types.
- * Element coordinates are normalized and therefore remain stable across
- * phone sizes and the print/export canvas dimensions.
- */
 @Composable
-fun StudioCanvasEditor(
-    kind: String,
-    business: String,
-    owner: String,
-    phone: String,
-    address: String,
-    logoUri: String,
-    qrBitmap: Bitmap?,
-    urdu: Boolean
+internal fun StudioCanvasEditor(
+  base: List<StudioLayoutPage>,
+  edits: Map<String, String>,
+  urdu: Boolean,
+  onEdit: (String, String) -> Unit,
+  onPreview: () -> Unit
 ) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val canvasKind = remember(kind) {
-        when (kind) {
-            "BUSINESS_CARD" -> StudioCanvasKind.BUSINESS_CARD
-            "QUOTATION" -> StudioCanvasKind.QUOTATION
-            "BILL" -> StudioCanvasKind.BILL
-            "LETTERHEAD" -> StudioCanvasKind.LETTERHEAD
-            else -> StudioCanvasKind.INVOICE
-        }
-    }
-    var side by remember(kind) { mutableStateOf(StudioCanvasSide.FRONT) }
-    var document by remember(kind) {
-        mutableStateOf(StudioCanvasDocument.starter(
-            canvasKind,
-            if (canvasKind == StudioCanvasKind.BUSINESS_CARD) StudioCanvasSide.FRONT else StudioCanvasSide.PAGE
-        ))
-    }
-    var selectedId by remember(kind) { mutableStateOf(document.elements.firstOrNull()?.id.orEmpty()) }
-    val selected = document.elements.firstOrNull { it.id == selectedId }
-    var newText by remember(kind) { mutableStateOf("") }
-    val prefs = remember(context, kind) {
-        context.getSharedPreferences("business_studio_canvas_v1", android.content.Context.MODE_PRIVATE)
-    }
-    fun changeSide(next: StudioCanvasSide) {
-        side = next
-        val key = "$kind-${next.name}"
-        val saved = prefs.getString(key, null)
-        document = if (saved != null) runCatching { StudioCanvasDocument.fromJson(saved) }.getOrElse {
-            StudioCanvasDocument.starter(canvasKind, next)
-        } else StudioCanvasDocument.starter(canvasKind, next)
-        selectedId = document.elements.firstOrNull()?.id.orEmpty()
-    }
-    fun updateElement(element: StudioElement) {
-        document = document.update(element)
-    }
+  fun w(en: String, ur: String) = if (urdu) ur else en
+  var index by rememberSaveable(base.firstOrNull()?.document?.kind) { mutableIntStateOf(0) }
+  val pageIndex = index.coerceIn(base.indices)
+  val sheet = base[pageIndex]
+  val pageKey = studioPageKey(sheet, pageIndex)
+  val raw = edits[pageKey].orEmpty()
+  val page = remember(sheet, raw) { StudioLayoutEdits.apply(sheet, raw) }
+  var selectedId by rememberSaveable(pageKey) { mutableStateOf("") }
+  var dragging by remember { mutableStateOf<StudioElement?>(null) }
+  val selection = page.document.elements.firstOrNull { it.id == selectedId && it.visible }
+  val shown = dragging ?: selection
+  val context = LocalContext.current
+  val bitmap by produceState<android.graphics.Bitmap?>(null, page, urdu) {
+    value = withContext(Dispatchers.Default) { StudioLayoutDrawing.draw(context, page, urdu) }
+  }
+  fun change(element: StudioElement, vararg fields: String) {
+    onEdit(pageKey, StudioLayoutEdits.update(sheet, raw, element, fields.toSet()))
+  }
+  val currentPage by rememberUpdatedState(page)
+  val currentCommit by rememberUpdatedState<(StudioElement) -> Unit> { change(it, "x", "y") }
+  val currentSelection by rememberUpdatedState(selection)
+  val accent = MaterialTheme.colorScheme.primary
+  val ratio = page.document.pageWidth.toFloat() / page.document.pageHeight
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(if (urdu) "قابلِ ترمیم کینوس" else "Editable design canvas", fontWeight = FontWeight.Bold)
-            if (canvasKind == StudioCanvasKind.BUSINESS_CARD) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterChip(selected = side == StudioCanvasSide.FRONT, onClick = { changeSide(StudioCanvasSide.FRONT) }, label = { Text(if (urdu) "سامنے" else "Front") })
-                    FilterChip(selected = side == StudioCanvasSide.BACK, onClick = { changeSide(StudioCanvasSide.BACK) }, label = { Text(if (urdu) "پیچھے" else "Back") })
-                }
+  if (base.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    TextButton(onClick = { index = pageIndex - 1 }, enabled = pageIndex > 0) { Text(w("Previous", "پچھلا")) }
+    Text(if (page.document.kind == StudioCanvasKind.BUSINESS_CARD) {
+      if (pageIndex == 0) w("Front", "سامنے") else w("Back", "پیچھے")
+    } else "${pageIndex + 1} / ${base.size}", modifier = Modifier.weight(1f),
+      textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    TextButton(onClick = { index = pageIndex + 1 }, enabled = pageIndex < base.lastIndex) { Text(w("Next", "اگلا")) }
+  }
+  OutlinedCard(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
+      bitmap?.let { Image(it.asImageBitmap(), w("Editable design", "قابل ترمیم ڈیزائن"), Modifier.matchParentSize()) }
+      Canvas(
+        Modifier.matchParentSize()
+          .pointerInput(pageKey) {
+            detectTapGestures { position ->
+              val x = position.x / size.width.coerceAtLeast(1)
+              val y = position.y / size.height.coerceAtLeast(1)
+              selectedId = studioHit(currentPage.document, x, y)?.id.orEmpty()
             }
-        }
-
-        val aspect = document.pageWidth.toFloat() / document.pageHeight.toFloat()
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().aspectRatio(aspect.coerceIn(.5f, 2.2f))
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(document.backgroundColor.toInt()))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-        ) {
-            val pageWidth = maxWidth
-            val pageHeight = maxHeight
-            document.elements.filter { it.visible }.sortedBy { it.zIndex }.forEach { element ->
-                val isSelected = element.id == selectedId
-                Box(
-                    Modifier.offset(x = pageWidth * element.x, y = pageHeight * element.y)
-                        .width(pageWidth * element.width)
-                        .height(pageHeight * element.height)
-                        .graphicsLayer { rotationZ = element.rotation }
-                        .then(if (isSelected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)) else Modifier)
-                        .clickable { selectedId = element.id }
-                        .pointerInput(element.id, pageWidth, pageHeight) {
-                            detectDragGestures { change, drag ->
-                                change.consume()
-                                updateElement(element.moveBy(drag.x / with(density) { pageWidth.toPx() }.coerceAtLeast(1f), drag.y / with(density) { pageHeight.toPx() }.coerceAtLeast(1f)))
-                                selectedId = element.id
-                            }
-                        }
-                ) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = .08f) else Color.Transparent,
-                        shape = RoundedCornerShape(3.dp)
-                    ) {
-                        Box(Modifier.fillMaxSize().padding(2.dp), contentAlignment = Alignment.CenterStart) {
-                            when (element.kind) {
-                                StudioElementKind.LOGO -> {
-                                    if (logoUri.isNotBlank()) AsyncImage(model = logoUri, contentDescription = "Business logo", modifier = Modifier.fillMaxSize())
-                                    else Text("LOGO", color = Color(element.color.toInt()), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                }
-                                StudioElementKind.QR -> {
-                                    if (qrBitmap != null) {
-                                        Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = if (urdu) "رابطہ محفوظ کرنے کا QR کوڈ" else "Scan to save business contact", modifier = Modifier.fillMaxSize())
-                                    } else {
-                                        Box(Modifier.fillMaxSize().background(Color.White).border(1.dp, Color.DarkGray), contentAlignment = Alignment.Center) {
-                                            Text("QR", color = Color.Black, fontWeight = FontWeight.ExtraBold)
-                                        }
-                                    }
-                                }
-                                StudioElementKind.CONTACT -> Text(
-                                    text = when (element.id) {
-                                        "phone" -> "☎  ${element.text}: $phone"
-                                        "email" -> "✉  ${element.text}"
-                                        "website" -> "◎  ${element.text}"
-                                        else -> "⌖  ${element.text}: $address"
-                                    },
-                                    color = Color(element.color), fontSize = (element.fontSize * .65f).coerceIn(6f, 14f).sp,
-                                    maxLines = 2
-                                )
-                                StudioElementKind.TABLE -> Text("DESCRIPTION        QTY        RATE        AMOUNT", color = Color(element.color), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                StudioElementKind.TOTALS -> Text(element.text, color = Color(element.color), fontSize = 8.sp)
-                                StudioElementKind.SHAPE -> Box(Modifier.fillMaxSize().background(Color(element.color)))
-                                StudioElementKind.IMAGE, StudioElementKind.TEXT -> Text(
-                                    text = when (element.id) {
-                                        "business-name", "doc-business", "letter-heading" -> business
-                                        "doc-title" -> element.text
-                                        "letter-body" -> if (urdu) "یہاں خط تحریر کریں" else "Write your letter here"
-                                        "tagline" -> if (owner.isNotBlank()) owner else element.text
-                                        else -> element.text
-                                    },
-                                    color = Color(element.color),
-                                    fontSize = (element.fontSize * .65f).coerceIn(6f, 20f).sp,
-                                    fontWeight = if (element.bold) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 4
-                                )
-                            }
-                        }
-                    }
-                }
+          }
+          .pointerInput(pageKey) {
+            detectDragGestures(
+              onDragStart = { point ->
+                val x = point.x / size.width.coerceAtLeast(1)
+                val y = point.y / size.height.coerceAtLeast(1)
+                dragging = currentSelection?.takeIf { studioContains(it, x, y, ratio) }
+                  ?: studioHit(currentPage.document, x, y)
+                dragging?.let { selectedId = it.id }
+              },
+              onDragCancel = { dragging = null },
+              onDragEnd = {
+                dragging?.let(currentCommit)
+                dragging = null
+              }
+            ) { change, delta ->
+              val element = dragging ?: return@detectDragGestures
+              change.consume()
+              dragging = element.moveBy(delta.x / size.width.coerceAtLeast(1), delta.y / size.height.coerceAtLeast(1))
             }
-        }
-
-        Text(if (urdu) "کسی عنصر کو منتخب کریں، پھر اسے کینوس پر کھینچ کر منتقل کریں۔" else "Select an element, then drag it on the canvas to reposition it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(0xFFFFFFFFL, 0xFFF4F0E8L, 0xFF102D2AL, 0xFF172033L).forEach { color ->
-                FilterChip(selected = document.backgroundColor == color, onClick = { document = document.copy(backgroundColor = color) }, label = { Text(if (color == 0xFFFFFFFFL) "White" else if (color == 0xFFF4F0E8L) "Ivory" else if (color == 0xFF102D2AL) "Dark" else "Navy") })
+          }
+      ) {
+        shown?.let {
+          val start = Offset(it.x * size.width, it.y * size.height)
+          val area = Size(it.width * size.width, it.height * size.height)
+          rotate(it.rotation, start + Offset(area.width / 2, area.height / 2)) {
+            drawRect(accent, start, area, style = Stroke(width = 2.dp.toPx()))
+          }
+          if (dragging != null) {
+            if (kotlin.math.abs(it.x + it.width / 2f - .5f) < .022f) {
+              drawLine(accent, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height))
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = {
-                val id = "text-${System.currentTimeMillis()}"
-                val element = StudioElement(id, StudioElementKind.TEXT, if (urdu) "نیا متن" else "New text", x=.12f, y=.78f, width=.55f, height=.10f, zIndex=(document.elements.maxOfOrNull { it.zIndex } ?: 0)+1, color=0xFF172033)
-                document = document.add(element); selectedId = id
-            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text(if (urdu) "متن" else "Text") }
-            OutlinedButton(onClick = { selected?.let { val id = "copy-${System.currentTimeMillis()}"; document = document.duplicate(it.id, id); selectedId = id } }, enabled = selected != null, modifier = Modifier.weight(1f)) { Icon(Icons.Default.ContentCopy, null); Text(if (urdu) "نقل" else "Duplicate") }
-            OutlinedButton(onClick = { selected?.let { document = document.remove(it.id); selectedId = document.elements.firstOrNull()?.id.orEmpty() } }, enabled = selected != null, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Delete, null); Text(if (urdu) "حذف" else "Delete") }
-        }
-        if (selected != null) {
-            OutlinedTextField(value = selected.text, onValueChange = { updateElement(selected.copy(text = it)) }, modifier = Modifier.fillMaxWidth(), label = { Text(if (urdu) "منتخب عنصر کا متن" else "Selected element text") }, singleLine = false)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (urdu) "چوڑائی" else "Width", style = MaterialTheme.typography.labelSmall)
-                Slider(value = selected.width, onValueChange = { updateElement(selected.copy(width = it)) }, valueRange = .06f..1f, modifier = Modifier.weight(1f))
-                IconButton(onClick = { updateElement(selected.rotateBy(90f)) }) { Icon(Icons.Default.RotateRight, contentDescription = if (urdu) "گھمائیں" else "Rotate") }
+            if (kotlin.math.abs(it.y + it.height / 2f - .5f) < .022f) {
+              drawLine(accent, Offset(0f, size.height / 2), Offset(size.width, size.height / 2))
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (urdu) "اونچائی" else "Height", style = MaterialTheme.typography.labelSmall)
-                Slider(value = selected.height, onValueChange = { updateElement(selected.copy(height = it)) }, valueRange = .06f..1f, modifier = Modifier.weight(1f))
-            }
+          }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                prefs.edit().putString("$kind-${side.name}", document.toJson()).apply()
-            }, modifier = Modifier.weight(1f)) { Text(if (urdu) "محفوظ کریں" else "Save design") }
-            OutlinedButton(onClick = {
-                val saved = prefs.getString("$kind-${side.name}", null)
-                if (saved != null) runCatching { StudioCanvasDocument.fromJson(saved) }.onSuccess {
-                    document = it; selectedId = it.elements.firstOrNull()?.id.orEmpty()
-                }
-            }, modifier = Modifier.weight(1f)) { Text(if (urdu) "دوبارہ کھولیں" else "Reopen") }
-        }
+      }
     }
+  }
+
+  if (selection == null) {
+    Text(w("Tap a block to edit it. Drag it to move.", "ترمیم کے لیے کسی حصے کو دبائیں اور منتقل کرنے کے لیے کھینچیں۔"),
+      style = MaterialTheme.typography.bodySmall)
+  } else {
+    if (selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT)) {
+      OutlinedTextField(selection.text, { change(selection.copy(text = it), "text") }, Modifier.fillMaxWidth(),
+        label = { Text(w("Selected text", "منتخب متن")) }, maxLines = 5)
+      Text(w("Text size", "متن کا سائز"), style = MaterialTheme.typography.labelMedium)
+      Slider(selection.fontSize.coerceIn(6f, 36f), { change(selection.copy(fontSize = it), "fontSize") }, valueRange = 6f..36f)
+    }
+    Text(w("Width", "چوڑائی"), style = MaterialTheme.typography.labelMedium)
+    Slider(selection.width.coerceIn(.035f, 1f), { change(selection.resizeBy(it - selection.width, 0f), "width", "x") },
+      valueRange = .035f..1f)
+    Text(w("Height", "اونچائی"), style = MaterialTheme.typography.labelMedium)
+    Slider(selection.height.coerceIn(.035f, 1f), { change(selection.resizeBy(0f, it - selection.height), "height", "y") },
+      valueRange = .035f..1f)
+    Row {
+      TextButton(onClick = { change(selection.rotateBy(15f), "rotation") }) { Text(w("Rotate", "گھمائیں")) }
+      TextButton(onClick = { change(selection.copy(visible = false), "visible"); selectedId = "" }) { Text(w("Hide", "چھپائیں")) }
+    }
+  }
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    TextButton(onClick = {
+      val added = StudioElement(java.util.UUID.randomUUID().toString(), StudioElementKind.TEXT, w("New text", "نیا متن"),
+        x = .10f, y = .54f, width = .60f, height = .085f, zIndex = page.document.elements.size + 20)
+      change(added)
+      selectedId = added.id
+    }) { Text(w("Add text", "متن شامل کریں")) }
+    TextButton(onClick = { onEdit(pageKey, ""); selectedId = "" }, enabled = raw.isNotBlank()) { Text(w("Reset page", "صفحہ بحال کریں")) }
+  }
+  Button(onClick = onPreview, modifier = Modifier.fillMaxWidth()) { Text(w("Preview & share", "پیش نظارہ اور شیئر")) }
+}
+
+internal fun studioPageKey(page: StudioLayoutPage, index: Int): String =
+  "${page.document.kind.name}-$index"
+
+private fun studioHit(document: StudioCanvasDocument, x: Float, y: Float): StudioElement? =
+  document.elements.asReversed().firstOrNull {
+    it.visible && it.kind != StudioElementKind.SHAPE &&
+      studioContains(it, x, y, document.pageWidth.toFloat() / document.pageHeight)
+  }
+
+private fun studioContains(element: StudioElement, x: Float, y: Float, aspect: Float): Boolean {
+  val centerX = element.x + element.width / 2
+  val centerY = element.y + element.height / 2
+  val rad = Math.toRadians(-element.rotation.toDouble())
+  val dx = (x - centerX) * aspect
+  val dy = y - centerY
+  val localX = (dx * cos(rad) - dy * sin(rad)) / aspect
+  val localY = dx * sin(rad) + dy * cos(rad)
+  return kotlin.math.abs(localX) <= element.width / 2 && kotlin.math.abs(localY) <= element.height / 2
 }

@@ -21,9 +21,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,11 +49,11 @@ import org.json.JSONObject
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
+fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "INVOICE", onBack: () -> Unit) {
   val urdu=state.appLanguage==com.example.data.model.AppLanguage.URDU
   fun w(en:String,ur:String)=if(urdu)ur else en
   val profile=state.businessProfile
-  var kind by rememberSaveable { mutableStateOf("INVOICE") }
+  var kind by rememberSaveable(initialKind) { mutableStateOf(initialKind) }
   var designId by rememberSaveable { mutableStateOf("emerald") }
   var number by rememberSaveable { mutableStateOf(StudioDocumentNumber.create(profile.invoicePrefix,"INV",SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date()))) }
   var customer by rememberSaveable { mutableStateOf("") }
@@ -65,16 +69,44 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
   var letterheadFooter by rememberSaveable { mutableStateOf("") }
   var designPrompt by rememberSaveable { mutableStateOf("") }
   var studioTab by rememberSaveable { mutableStateOf("EDIT") }
+  var showTemplateControls by rememberSaveable { mutableStateOf(false) }
   val scroll = rememberScrollState()
   LaunchedEffect(studioTab) { scroll.scrollTo(0) }
-  BackHandler(enabled = studioTab != "EDIT") { studioTab = "EDIT" }
+  BackHandler {
+    when {
+      studioTab == "DESIGN" && showTemplateControls -> showTemplateControls = false
+      studioTab != "EDIT" -> studioTab = "EDIT"
+      else -> onBack()
+    }
+  }
   var aiLayout by rememberSaveable { mutableStateOf("editorial") }
   var draftTitle by rememberSaveable { mutableStateOf("") }
+  var cardName by rememberSaveable { mutableStateOf(profile.businessName) }
+  var cardOwner by rememberSaveable { mutableStateOf(profile.ownerName) }
+  var cardPhone by rememberSaveable { mutableStateOf(profile.phone) }
+  var cardAddress by rememberSaveable { mutableStateOf(profile.address) }
+  var cardTagline by rememberSaveable { mutableStateOf(profile.tagline) }
+  var cardLogo by rememberSaveable { mutableStateOf(profile.logoImageUri) }
+  var cardPhoto by rememberSaveable { mutableStateOf("") }
   var cardEmail by rememberSaveable { mutableStateOf("") }
   var cardWebsite by rememberSaveable { mutableStateOf("") }
-  var cardBackgroundStyle by rememberSaveable { mutableStateOf("geometric") }
-  var documentArtworkStyle by rememberSaveable { mutableStateOf("geometric") }
-  val lines=remember { mutableStateListOf(StudioLine()) }
+  var kindMenu by remember { mutableStateOf(false) }
+  val canvasEdits = rememberSaveable(saver = listSaver(
+    save = { edits: androidx.compose.runtime.snapshots.SnapshotStateMap<String, String> ->
+      edits.entries.map { entry -> JSONObject().put("key", entry.key).put("data", entry.value).toString() }
+    },
+    restore = { entries -> mutableStateMapOf<String, String>().apply {
+      entries.forEach { item -> JSONObject(item).let { put(it.getString("key"), it.getString("data")) } }
+    } }
+  )) { mutableStateMapOf<String, String>() }
+  val lines=rememberSaveable(saver = listSaver(
+    save = { items: androidx.compose.runtime.snapshots.SnapshotStateList<StudioLine> ->
+      items.map { JSONArray(listOf(it.description, it.quantity, it.rate)).toString() }
+    },
+    restore = { entries -> mutableStateListOf<StudioLine>().apply {
+      entries.forEach { value -> JSONArray(value).let { add(StudioLine(it.getString(0), it.getString(1), it.getString(2))) } }
+    } }
+  )) { mutableStateListOf(StudioLine()) }
   val parsedDiscount=discount.toDoubleOrNull()?.takeIf{it.isFinite()} ?: 0.0
   val parsedTaxRate=taxRate.toDoubleOrNull()?.takeIf{it.isFinite()} ?: 0.0
   val totals=StudioDocumentMath.calculate(lines,parsedDiscount,parsedTaxRate)
@@ -95,14 +127,19 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
   var studioSamplePdfUri by rememberSaveable { mutableStateOf("") }
   var studioSamplePdfPages by rememberSaveable { mutableIntStateOf(0) }
   var studioSamplePdfPreview by remember { mutableStateOf<Bitmap?>(null) }
+  fun reflowCanvas() {
+    canvasEdits.keys.filter { it.startsWith("$kind-") }.forEach { key ->
+      canvasEdits[key]?.let { canvasEdits[key] = StudioLayoutEdits.reflow(it) }
+    }
+  }
   fun applyReference(style: StudioReferenceStyle) {
     designId = style.themeId
     aiLayout = style.layout
-    documentArtworkStyle = style.artworkStyle
-    cardBackgroundStyle = if (style.layout == "split") "geometric" else "clean"
+    reflowCanvas()
     referencePrimary = style.primary
     referenceAccent = style.accent
-    studioTab = "PREVIEW"
+    showTemplateControls = false
+    studioTab = "DESIGN"
   }
 
   val studioSamplePdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
@@ -167,6 +204,20 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
       studioSamplePdfPreview = reference?.firstPage
     }
   }
+  fun importCardImage(picked: Uri?, update: (String) -> Unit) {
+    if (picked != null) studioScope.launch {
+      try {
+        update(withContext(Dispatchers.IO) { persistStudioSampleImage(context, picked) })
+      } catch (failure: java.util.concurrent.CancellationException) {
+        throw failure
+      } catch (failure: Exception) {
+        Toast.makeText(context, w("Could not open this image", "یہ تصویر نہیں کھل سکی"), Toast.LENGTH_LONG).show()
+      }
+    }
+  }
+  val cardLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { importCardImage(it) { uri -> cardLogo = uri } }
+  val cardPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { importCardImage(it) { uri -> cardPhoto = uri } }
+
   val studioPrefs=remember(context){context.getSharedPreferences("business_studio_saved_designs",Context.MODE_PRIVATE)}
   val savedDesigns=remember { mutableStateListOf<String>().apply { runCatching { val arr=JSONArray(studioPrefs.getString("drafts","[]"));for(i in 0 until arr.length())add(arr.getString(i)) } } }
   fun persistDesigns(){studioPrefs.edit().putString("drafts",JSONArray(savedDesigns).toString()).apply()}
@@ -200,8 +251,17 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     }
     cardEmail = obj.optString("cardEmail")
     cardWebsite = obj.optString("cardWebsite")
-    cardBackgroundStyle = obj.optString("cardBackgroundStyle", "geometric")
-    documentArtworkStyle = obj.optString("documentArtworkStyle", "geometric")
+    cardName = obj.optString("cardName", profile.businessName)
+    cardOwner = obj.optString("cardOwner", profile.ownerName)
+    cardPhone = obj.optString("cardPhone", profile.phone)
+    cardAddress = obj.optString("cardAddress", profile.address)
+    cardTagline = obj.optString("cardTagline", profile.tagline)
+    cardLogo = obj.optString("cardLogo", profile.logoImageUri)
+    cardPhoto = obj.optString("cardPhoto")
+    canvasEdits.keys.filter { it.startsWith("$kind-") }.forEach(canvasEdits::remove)
+    obj.optJSONObject("canvasEdits")?.let { saved ->
+      saved.keys().forEach { page -> canvasEdits[page] = saved.getString(page) }
+    }
     editingDraftIndex = index
     val savedLines = obj.optJSONArray("lines") ?: JSONArray()
     lines.clear()
@@ -237,34 +297,51 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     if (referencePrimary == 0 || referenceAccent == 0) {
       designId = plan.themeId
       aiLayout = plan.layout
+      reflowCanvas()
     }
-    studioTab = "PREVIEW"
+    showTemplateControls = false
+    studioTab = "DESIGN"
   }
 
+  val kinds = linkedMapOf("INVOICE" to w("Invoice", "انوائس"), "QUOTATION" to w("Quotation", "کوٹیشن"),
+    "BILL" to w("Bill", "بل"), "LETTERHEAD" to w("Letterhead", "لیٹر ہیڈ"), "BUSINESS_CARD" to w("Visiting card", "وزٹنگ کارڈ"))
   Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-    TextButton(onClick = onBack) {
-      Icon(Icons.Default.ArrowBack, null)
-      Spacer(Modifier.width(6.dp))
-      Text(w("Back to More", "مزید پر واپس"))
-    }
-    Text(w("Business Document Studio", "کاروباری دستاویزات"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("INVOICE" to w("Invoice", "انوائس"), "QUOTATION" to w("Quotation", "کوٹیشن"),
-        "BILL" to w("Bill", "بل"), "LETTERHEAD" to w("Letterhead", "لیٹر ہیڈ"),
-        "BUSINESS_CARD" to w("Business card", "بزنس کارڈ")).forEach { (value, label) ->
-        FilterChip(selected = kind == value, onClick = { selectKind(value) }, label = { Text(label) })
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, w("Back", "واپس")) }
+      Text(w("Business Studio", "بزنس اسٹوڈیو"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Box {
+        FilledTonalButton(onClick = { kindMenu = true }, contentPadding = PaddingValues(horizontal = 11.dp)) {
+          Text(kinds[kind].orEmpty(), maxLines = 1)
+          Icon(Icons.Default.ExpandMore, w("Choose document type", "دستاویز کی قسم منتخب کریں"), Modifier.size(18.dp))
+        }
+        DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
+          kinds.forEach { (value, label) ->
+            DropdownMenuItem(text = { Text(label) }, onClick = { selectKind(value); kindMenu = false })
+          }
+        }
       }
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("EDIT" to w("Edit", "ترمیم"), "DESIGN" to w("Design", "ڈیزائن"),
-        "PREVIEW" to w("Preview & share", "پیش نظارہ اور شیئر"), "SAVED" to w("Saved", "محفوظ")).forEach { (value, label) ->
-        FilterChip(selected = studioTab == value, onClick = { studioTab = value }, label = { Text(label) })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      listOf("EDIT" to w("Details", "تفصیل"), "DESIGN" to w("Canvas", "کینوس"),
+        "PREVIEW" to w("Share", "شیئر"), "SAVED" to w("Saved", "محفوظ")).forEach { (value, label) ->
+        val button = Modifier.weight(1f)
+        if (studioTab == value) FilledTonalButton(onClick = {}, modifier = button, contentPadding = PaddingValues(horizontal = 3.dp)) {
+          Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else TextButton(onClick = { studioTab = value }, modifier = button, contentPadding = PaddingValues(horizontal = 3.dp)) {
+          Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
       }
     }
     HorizontalDivider()
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).imePadding().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (studioTab == "DESIGN") {
-    Text(w("Choose a premium design","پریمیم ڈیزائن منتخب کریں"),fontWeight=FontWeight.Bold)
+    OutlinedButton(onClick = { showTemplateControls = !showTemplateControls }, modifier = Modifier.fillMaxWidth()) {
+      Text(if (showTemplateControls) w("Back to canvas", "کینوس پر واپس") else w("Templates & reference", "ڈیزائن اور نمونہ"))
+    }
+    }
+    if (studioTab == "DESIGN" && showTemplateControls) {
+    Text(w("Palette", "رنگ"), fontWeight = FontWeight.Bold)
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
       StudioThemes.all.take(3).forEach { theme -> FilterChip(selected=designId==theme.id,onClick={designId=theme.id; referencePrimary=0; referenceAccent=0},label={Text(w(theme.label,theme.urduLabel))}) }
     }
@@ -272,28 +349,23 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
       StudioThemes.all.drop(3).forEach { theme -> FilterChip(selected=designId==theme.id,onClick={designId=theme.id; referencePrimary=0; referenceAccent=0},label={Text(w(theme.label,theme.urduLabel))}) }
       OutlinedButton(onClick={designId=StudioThemes.suggest(profile.businessName+" "+profile.tagline); referencePrimary=0; referenceAccent=0}) { Text(w("Smart pick","اسمارٹ انتخاب")) }
     }
-    if(kind!="BUSINESS_CARD") {
-      Text(w("Choose background artwork","بیک گراؤنڈ آرٹ ورک منتخب کریں"),fontWeight=FontWeight.Bold)
-      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        StudioArtworkSpec.styles.forEach { style ->
-          FilterChip(selected=documentArtworkStyle==style,onClick={documentArtworkStyle=style},label={Text(style.replaceFirstChar { it.uppercase() })})
+    Text(w("Layout", "لے آؤٹ"), fontWeight = FontWeight.Bold)
+    val templates = listOf("editorial" to w("Editorial", "ایڈیٹوریل"), "minimal" to w("Minimal", "سادہ"),
+      "bold" to w("Bold", "نمایاں"), "split" to w("Left panel", "بایاں پینل"), "right" to w("Right panel", "دایاں پینل"))
+    templates.chunked(3).forEach { row ->
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        row.forEach { (style, label) ->
+          FilterChip(selected = aiLayout == style, onClick = {
+            aiLayout = style
+            reflowCanvas()
+            showTemplateControls = false
+          }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
         }
-      }
-    }
-    Text(w("Choose document layout","دستاویز کا لے آؤٹ منتخب کریں"),fontWeight=FontWeight.Bold)
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.fillMaxWidth()) {
-      listOf("editorial" to "Editorial","luxury" to "Luxury","minimal" to "Minimal").forEach { (style,label) ->
-        FilterChip(selected=aiLayout==style,onClick={aiLayout=style},label={Text(w(label,when(style){"luxury"->"لگژری";"minimal"->"سادہ";else->"ایڈیٹوریل"}))})
-      }
-    }
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.fillMaxWidth()) {
-      listOf("bold" to "Bold","split" to "Split","classic" to "Classic").forEach { (style,label) ->
-        FilterChip(selected=aiLayout==style,onClick={aiLayout=style},label={Text(w(label,when(style){"bold"->"نمایاں";"split"->"دو حصے";else->"کلاسک"}))})
       }
     }
     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer),shape=androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
       Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(w("Prompt-based AI design assistant","پرامپٹ ڈیزائن اسسٹنٹ"),fontWeight=FontWeight.Bold)
+        Text(w("Design reference","ڈیزائن کا نمونہ"),fontWeight=FontWeight.Bold)
         OutlinedTextField(value=designPrompt,onValueChange={designPrompt=it},modifier=Modifier.fillMaxWidth(),label={Text(w("Describe the design you want","اپنا مطلوبہ ڈیزائن بیان کریں"))},placeholder={Text(w("e.g. luxury gold quotation for a construction company","مثلاً تعمیراتی کمپنی کے لیے گولڈن کوٹیشن"))},minLines=2)
         OutlinedButton(onClick={studioSampleImagePicker.launch("image/*")},enabled=!loadingReference,modifier=Modifier.fillMaxWidth()) {
           Icon(Icons.Default.Image,null); Spacer(Modifier.width(6.dp))
@@ -329,7 +401,9 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
       OutlinedButton(onClick={
         val name=draftTitle.ifBlank{customer.ifBlank{kind+" "+number}}
-        val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("referencePrimary",referencePrimary).put("referenceAccent",referenceAccent).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri) .put("cardEmail",cardEmail).put("cardWebsite",cardWebsite) .put("cardBackgroundStyle",cardBackgroundStyle).put("documentArtworkStyle",documentArtworkStyle)
+        val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("referencePrimary",referencePrimary).put("referenceAccent",referenceAccent).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri) .put("cardEmail",cardEmail).put("cardWebsite",cardWebsite) .put("cardName", cardName).put("cardOwner", cardOwner).put("cardPhone", cardPhone).put("cardAddress", cardAddress)
+          .put("cardTagline", cardTagline).put("cardLogo", cardLogo).put("cardPhoto", cardPhoto)
+          .put("canvasEdits", JSONObject(canvasEdits.filterKeys { it.startsWith("$kind-") }))
         val arr=JSONArray();lines.forEach{arr.put(JSONObject().put("description",it.description).put("quantity",it.quantity).put("rate",it.rate))};obj.put("lines",arr)
         if(editingDraftIndex in savedDesigns.indices) savedDesigns[editingDraftIndex]=obj.toString() else savedDesigns.add(obj.toString());persistDesigns();draftTitle="";editingDraftIndex=-1
         Toast.makeText(context,w("Design saved on this device","ڈیزائن اس ڈیوائس میں محفوظ ہو گیا"),Toast.LENGTH_SHORT).show()
@@ -361,16 +435,19 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     val businessContact = listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString(" • ")
     if (businessContact.isNotBlank()) Text(businessContact, style = MaterialTheme.typography.bodySmall)
     if(kind=="BUSINESS_CARD") {
-      Text(w("Choose card artwork","کارڈ کا آرٹ ورک منتخب کریں"),fontWeight=FontWeight.Bold)
-      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        StudioCardBackgroundSpec.styles.forEach { style ->
-          FilterChip(selected=cardBackgroundStyle==style,onClick={cardBackgroundStyle=style},label={Text(style.replaceFirstChar { it.uppercase() })})
-        }
+      OutlinedTextField(cardName, { cardName = it }, Modifier.fillMaxWidth(), label = { Text(w("Business name", "کاروبار کا نام")) })
+      OutlinedTextField(cardOwner, { cardOwner = it }, Modifier.fillMaxWidth(), label = { Text(w("Name", "نام")) })
+      OutlinedTextField(cardPhone, { cardPhone = it }, Modifier.fillMaxWidth(), label = { Text(w("Phone", "فون")) })
+      OutlinedTextField(cardAddress, { cardAddress = it }, Modifier.fillMaxWidth(), label = { Text(w("Address", "پتہ")) })
+      OutlinedTextField(cardTagline, { cardTagline = it }, Modifier.fillMaxWidth(), label = { Text(w("Tagline", "تعارف")) })
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { cardLogoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text(w("Logo", "لوگو")) }
+        OutlinedButton(onClick = { cardPhotoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text(w("Photo", "تصویر")) }
       }
       OutlinedTextField(value=cardEmail,onValueChange={cardEmail=it},label={Text(w("Business email","کاروباری ای میل"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
       OutlinedTextField(value=cardWebsite,onValueChange={cardWebsite=it},label={Text(w("Website / social link","ویب سائٹ / سوشل لنک"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
     }
-    OutlinedTextField(value=number,onValueChange={number=it},label={Text(w("Document number","دستاویز نمبر"))},modifier=Modifier.fillMaxWidth())
+    if (kind != "BUSINESS_CARD") OutlinedTextField(value=number,onValueChange={number=it},label={Text(w("Document number","دستاویز نمبر"))},modifier=Modifier.fillMaxWidth())
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") Text(w("Customer details","گاہک کی تفصیل"),fontWeight=FontWeight.Bold)
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") OutlinedTextField(value=customer,onValueChange={customer=it},label={Text(w("Customer name","گاہک کا نام"))},modifier=Modifier.fillMaxWidth())
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") OutlinedTextField(value=phone,onValueChange={phone=it},label={Text(w("Customer contact","گاہک کا رابطہ نمبر"))},modifier=Modifier.fillMaxWidth())
@@ -395,7 +472,7 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     }
     OutlinedButton(onClick={lines.add(StudioLine())},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Add,null);Text(w("Add next item","اگلا آئٹم شامل کریں"))}
     }
-    OutlinedTextField(value=note,onValueChange={note=it},label={Text(if(kind=="LETTERHEAD")w("Letterhead message / body (optional)","لیٹر ہیڈ کا متن (اختیاری)") else w("Description / notes","تفصیل / نوٹس"))},placeholder={if(kind=="LETTERHEAD")Text(w("Write a message or leave blank for reusable stationery","متن لکھیں یا خالی چھوڑیں تاکہ خالی لیٹر ہیڈ بنے"))},modifier=Modifier.fillMaxWidth(),minLines=if(kind=="LETTERHEAD")6 else 2)
+    if (kind != "BUSINESS_CARD") OutlinedTextField(value=note,onValueChange={note=it},label={Text(if(kind=="LETTERHEAD")w("Letterhead message / body (optional)","لیٹر ہیڈ کا متن (اختیاری)") else w("Description / notes","تفصیل / نوٹس"))},placeholder={if(kind=="LETTERHEAD")Text(w("Write a message or leave blank for reusable stationery","متن لکھیں یا خالی چھوڑیں تاکہ خالی لیٹر ہیڈ بنے"))},modifier=Modifier.fillMaxWidth(),minLines=if(kind=="LETTERHEAD")6 else 2)
     if(kind=="LETTERHEAD") OutlinedTextField(value=letterheadFooter,onValueChange={letterheadFooter=it},label={Text(w("Custom footer text","فوٹر کا متن"))},placeholder={Text(w("Website • email • slogan • branch details","ویب سائٹ • ای میل • سلوگن • برانچ کی تفصیل"))},modifier=Modifier.fillMaxWidth(),minLines=2)
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") {
       Text(w("Pricing and tax","قیمت اور ٹیکس"),fontWeight=FontWeight.Bold)
@@ -433,26 +510,57 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(w("Due / balance","بقایا / بیلنس"));Text(studioMoney(due,state.currencySymbol),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.error)}
       }
     }
-    Button(onClick = { studioTab = "PREVIEW" }, modifier = Modifier.fillMaxWidth()) {
-      Text(w("Preview & share", "پیش نظارہ اور شیئر"))
+    Button(onClick = { studioTab = "DESIGN" }, modifier = Modifier.fillMaxWidth()) {
+      Text(w("Open canvas", "کینوس کھولیں"))
     }
     }
-    if (studioTab == "PREVIEW") {
+    if (studioTab == "PREVIEW" || studioTab == "DESIGN" && !showTemplateControls) {
       val card = kind == "BUSINESS_CARD"
       val documentLines = lines.filter { it.description.isNotBlank() }
-      val render: () -> List<Bitmap> = if (card) {
-        { StudioRenderer.renderBusinessCard(context, profile.businessName, profile.ownerName, profile.phone,
-          profile.address, profile.tagline, cardEmail, cardWebsite, profile.logoImageUri.takeIf(String::isNotBlank)?.let(Uri::parse),
-          null, urdu, designId, selectedTheme, cardBackgroundStyle) }
-      } else {
-        { StudioRenderer.renderDocument(context, profile.businessName, profile.phone, profile.address, kind, number,
-          customer, phone, address, documentLines, paid, note, state.currencySymbol, urdu, designId, parsedDiscount, parsedTaxRate,
-          validityDays, quotationTerms, selectedTheme, profile.logoImageUri, billPaymentStatus, billDueDate,
-          letterheadFooter, aiLayout, documentArtworkStyle) }
+      val date = remember(number) { SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date()) }
+      val quote = kind == "QUOTATION"
+      val bill = kind == "BILL"
+      val base = remember(kind, cardName, cardOwner, cardPhone, cardAddress, cardTagline, cardEmail, cardWebsite,
+        cardLogo, cardPhoto, selectedTheme, aiLayout, urdu, number, customer, phone, address, documentLines,
+        totals, paid, due, validityDays, quotationTerms, billDueDate, billPaymentStatus, letterheadFooter, note, date, profile, state.currencySymbol) {
+        if (card) {
+          StudioLayouts.cards(cardName, cardOwner,
+            listOf(cardPhone, cardEmail, cardWebsite, cardAddress).filter(String::isNotBlank).joinToString("\n"),
+            cardTagline, cardLogo, cardPhoto, StudioQrPayload.create(cardName, cardOwner, cardPhone, cardAddress, cardEmail, cardWebsite),
+            selectedTheme, aiLayout, urdu)
+        } else {
+          val contact = listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString("  •  ")
+          val customerBlock = listOf(
+            when { quote -> w("Prepared for", "جس کے لیے تیار کیا گیا"); bill -> w("Customer", "گاہک"); else -> w("Bill to", "گاہک") },
+            customer, phone, address).filter(String::isNotBlank).joinToString("\n")
+          val details = when {
+            quote -> w("Valid for $validityDays days", "$validityDays دن کے لیے مؤثر")
+            bill -> listOf(when (billPaymentStatus) {
+              "PAID" -> w("Paid", "ادا شدہ")
+              "PARTIAL" -> w("Partially paid", "جزوی ادائیگی")
+              else -> w("Payment due", "ادائیگی باقی")
+            }, billDueDate).filter(String::isNotBlank).joinToString("\n")
+            else -> ""
+          }
+          val pageTotals = StudioDocumentMath.calculate(documentLines, parsedDiscount, parsedTaxRate)
+          StudioLayouts.document(StudioDocumentContent(StudioCanvasKind.valueOf(kind), profile.businessName,
+            contact, profile.logoImageUri, number, date, customerBlock, documentLines,
+            pageTotals, paid, StudioMath.due(pageTotals.grandTotal, paid), details,
+            if (quote) listOf(note, quotationTerms).filter(String::isNotBlank).joinToString("\n\n") else note,
+            letterheadFooter, state.currencySymbol, urdu), selectedTheme, aiLayout)
+        }
       }
-      key(kind, number) {
-        StudioPagePreview(kind, profile.businessName, number, card, urdu,
-          card || number.isNotBlank() && (kind == "LETTERHEAD" || documentLines.isNotEmpty()), render)
+      if (studioTab == "DESIGN") {
+        StudioCanvasEditor(base, canvasEdits, urdu, { page, change -> canvasEdits[page] = change }) { studioTab = "PREVIEW" }
+      } else {
+        val pages = base.mapIndexed { index, page -> StudioLayoutEdits.apply(page, canvasEdits[studioPageKey(page, index)].orEmpty()) }
+        key(pages) {
+          StudioPagePreview(kind, if (card) cardName else profile.businessName, if (card) "" else number, card, urdu,
+            if (card) cardName.isNotBlank() && cardPhone.isNotBlank()
+            else number.isNotBlank() && (kind == "LETTERHEAD" || documentLines.isNotEmpty())) {
+            pages.map { StudioLayoutDrawing.draw(context, it, urdu) }
+          }
+        }
       }
     }
     }
@@ -510,66 +618,6 @@ private fun StudioPagePreview(kind: String, business: String, number: String, ca
 }
 
 @Composable
-fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
-  val urdu=state.appLanguage==com.example.data.model.AppLanguage.URDU
-  fun w(en:String,ur:String)=if(urdu)ur else en
-  val p=state.businessProfile
-  var name by remember { mutableStateOf(p.businessName) }
-  var owner by remember { mutableStateOf(p.ownerName) }
-  var phone by remember { mutableStateOf(p.phone) }
-  var address by remember { mutableStateOf(p.address) }
-  var tagline by remember { mutableStateOf(p.tagline) }
-  var email by remember { mutableStateOf("") }
-  var website by remember { mutableStateOf("") }
-  var logo by remember { mutableStateOf<Uri?>(p.logoImageUri.takeIf { it.isNotBlank() }?.let(Uri::parse)) }
-  var photo by remember { mutableStateOf<Uri?>(null) }
-  val context = LocalContext.current
-  var showPreview by rememberSaveable { mutableStateOf(false) }
-  var cardDesignId by rememberSaveable { mutableStateOf("midnight") }
-  var cardBackgroundStyle by rememberSaveable { mutableStateOf("geometric") }
-  BackHandler(enabled = showPreview) { showPreview = false }
-  val logoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){logo=it}
-  val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){photo=it}
-  val cardScroll = rememberScrollState()
-  LaunchedEffect(showPreview) { cardScroll.scrollTo(0) }
-  Column(Modifier.fillMaxSize().verticalScroll(cardScroll).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-    TextButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null);Spacer(Modifier.width(6.dp));Text(w("Back to More","مزید پر واپس"))}
-    Text(w("Business Card Maker","بزنس کارڈ میکر"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-    if (showPreview) {
-      TextButton(onClick = { showPreview = false }) { Text(w("Edit card", "کارڈ میں ترمیم")) }
-      StudioPagePreview("BUSINESS_CARD", name, "", true, urdu, name.isNotBlank() && phone.isNotBlank()) {
-        StudioRenderer.renderBusinessCard(context, name, owner, phone, address, tagline, email,
-          website, logo, photo, urdu, cardDesignId, backgroundStyle = cardBackgroundStyle)
-      }
-    } else {
-    Text(w("Premium card styles","پریمیم کارڈ ڈیزائن"),fontWeight=FontWeight.Bold)
-    Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth()) {
-      StudioThemes.all.take(3).forEach { theme -> FilterChip(selected=cardDesignId==theme.id,onClick={cardDesignId=theme.id},label={Text(w(theme.label,theme.urduLabel))}) }
-    }
-    Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth()) {
-      StudioThemes.all.drop(3).forEach { theme -> FilterChip(selected=cardDesignId==theme.id,onClick={cardDesignId=theme.id},label={Text(w(theme.label,theme.urduLabel))}) }
-      OutlinedButton(onClick={cardDesignId=StudioThemes.suggest(name+" "+tagline)}) { Text(w("Smart pick","اسمارٹ انتخاب")) }
-    }
-    Text(w("Choose artwork / background","آرٹ ورک / بیک گراؤنڈ منتخب کریں"),fontWeight=FontWeight.Bold)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-      listOf("geometric" to w("Geometric","جیومیٹرک"),"diagonal" to w("Diagonal","ترچھی لائنیں"),"ornamental" to w("Ornamental","آرائشی"),"clean" to w("Clean","سادہ")).forEach { (style,label) ->
-        FilterChip(selected=cardBackgroundStyle==style,onClick={cardBackgroundStyle=style},label={Text(label)})
-      }
-    }
-    OutlinedTextField(value=name,onValueChange={name=it},label={Text(w("Business name","کاروبار کا نام"))},modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(value=owner,onValueChange={owner=it},label={Text(w("Owner / person name","مالک / فرد کا نام"))},modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(value=phone,onValueChange={phone=it},label={Text(w("Contact number","رابطہ نمبر"))},modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(value=address,onValueChange={address=it},label={Text(w("Address","پتہ"))},modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(value=tagline,onValueChange={tagline=it},label={Text(w("Business description / tagline","کاروباری تعارف"))},modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(value=email,onValueChange={email=it},label={Text(w("Email","ای میل"))},modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(value=website,onValueChange={website=it},label={Text(w("Website / social link","ویب سائٹ / سوشل لنک"))},modifier=Modifier.fillMaxWidth())
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-      OutlinedButton(onClick={logoPicker.launch("image/*")},modifier=Modifier.weight(1f)){Icon(Icons.Default.Image,null);Text(w(if(logo==null)"Upload logo" else "Change logo",if(logo==null)"لوگو اپ لوڈ" else "لوگو تبدیل"))}
-      OutlinedButton(onClick={photoPicker.launch("image/*")},modifier=Modifier.weight(1f)){Icon(Icons.Default.Image,null);Text(w(if(photo==null)"Upload photo" else "Change photo",if(photo==null)"تصویر اپ لوڈ" else "تصویر تبدیل"))}
-    }
-    Button(onClick = { showPreview = true }, modifier = Modifier.fillMaxWidth()) {
-      Text(w("Preview front and back", "سامنے اور پیچھے کا پیش نظارہ"))
-    }
-    }
-  }
+fun BusinessCardMakerScreen(state: FinanceUiState, onBack: () -> Unit) {
+  BusinessDocumentStudioScreen(state, initialKind = "BUSINESS_CARD", onBack = onBack)
 }

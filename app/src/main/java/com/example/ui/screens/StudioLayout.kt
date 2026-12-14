@@ -1,0 +1,251 @@
+package com.example.ui.screens
+
+import android.graphics.Color
+import org.json.JSONObject
+
+internal data class StudioLayoutPage(
+  val document: StudioCanvasDocument,
+  val rows: List<List<String>> = emptyList(),
+  val accent: Int = Color.BLACK
+)
+
+internal data class StudioDocumentContent(
+  val kind: StudioCanvasKind,
+  val business: String,
+  val businessContact: String,
+  val logo: String,
+  val number: String,
+  val date: String,
+  val customer: String,
+  val lines: List<StudioLine>,
+  val totals: StudioTotals,
+  val paid: Double,
+  val due: Double,
+  val details: String,
+  val body: String,
+  val footer: String,
+  val currency: String,
+  val urdu: Boolean
+)
+
+internal object StudioLayouts {
+  private const val INK = 0xFF142335
+  private const val MUTED = 0xFF425569
+  private const val PAPER = 0xFFFFFFFF
+  private const val A4_WIDTH = 1240
+  private const val A4_HEIGHT = 1754
+  const val TABLE_ROWS = 9
+
+  private fun tint(color: Int) = Color.rgb(
+    (Color.red(color) + 255 * 8) / 9,
+    (Color.green(color) + 255 * 8) / 9,
+    (Color.blue(color) + 255 * 8) / 9
+  )
+
+  fun cards(
+    name: String, owner: String, contact: String, tagline: String, logo: String,
+    photo: String, qr: String, theme: StudioTheme, style: String, urdu: Boolean
+  ): List<StudioLayoutPage> {
+    val right = style == "right"
+    val split = right || style == "split"
+    val plain = style == "minimal"
+    val ribbon = style == "bold" || style == "luxury"
+    val x = if (split && !right) .34f else .075f
+    val w = if (split) .58f else if (photo.isNotBlank()) .61f else .85f
+    val front = PageBuilder(StudioCanvasKind.BUSINESS_CARD, StudioCanvasSide.FRONT, 1600, 900, theme.accent)
+    val darkFront = !split && !plain
+    with(front) {
+      if (darkFront) {
+        shape("front-ink", 0f, 0f, 1f, 1f, theme.start)
+        shape("front-edge", .96f, 0f, .04f, 1f, theme.accent)
+        if (ribbon) shape("front-band", 0f, .89f, .96f, .11f, theme.end)
+      } else if (split) {
+        shape("front-panel", if (right) .72f else 0f, 0f, .28f, 1f, theme.start)
+      }
+      val ink = if (darkFront) Color.WHITE else INK.toInt()
+      val muted = if (darkFront) 0xFFE1EBF4.toInt() else MUTED.toInt()
+      shape("front-rule", x, .47f, .12f, .012f, if (darkFront) Color.WHITE else theme.accent)
+      asset("front-mark", logo, x, .10f, .23f, .19f)
+      if (photo.isNotBlank()) {
+        asset("portrait", photo, if (split && !right) .035f else .74f, .23f, .21f, .49f)
+      }
+      text("business-name", name, x, .30f, w, .16f, 25f, ink, bold = true)
+      if (owner.isNotBlank() && !name.trim().equals(owner.trim(), ignoreCase = true)) {
+        text("owner", owner, x, .54f, w, .13f, 17f, ink, bold = true)
+      }
+      text("tagline", tagline, x, .69f, w, .18f, 13f, muted)
+    }
+    val back = PageBuilder(StudioCanvasKind.BUSINESS_CARD, StudioCanvasSide.BACK, 1600, 900, theme.accent)
+    with(back) {
+      val qrLeft = if (split && !right) .075f else .695f
+      val detailsLeft = if (split && !right) .33f else .075f
+      shape("back-panel", if (split && !right) 0f else .65f, 0f, if (split && !right) .29f else .35f, 1f, tint(theme.start))
+      shape("back-rule", detailsLeft, .285f, .09f, .012f, theme.accent)
+      text("back-name", name, detailsLeft, .105f, .55f, .16f, 21f, INK.toInt(), bold = true)
+      text("contact", contact, detailsLeft, .34f, .54f, .55f, 15f, MUTED.toInt(), StudioElementKind.CONTACT)
+      elements.add(StudioElement("qr", StudioElementKind.QR, qr, x = qrLeft, y = .26f, width = .225f, height = .40f, zIndex = elements.size))
+      text("scan", if (urdu) "رابطہ محفوظ کریں" else "Save contact", qrLeft, .70f, .225f, .08f, 10f, MUTED.toInt())
+    }
+    return listOf(front.page(), back.page())
+  }
+
+  fun document(content: StudioDocumentContent, theme: StudioTheme, style: String): List<StudioLayoutPage> {
+    val c = content
+    fun w(en: String, ur: String) = if (c.urdu) ur else en
+    val title = when (c.kind) {
+      StudioCanvasKind.QUOTATION -> w("Quotation", "کوٹیشن")
+      StudioCanvasKind.BILL -> w("Bill", "بل")
+      StudioCanvasKind.LETTERHEAD -> w("Correspondence", "مراسلت")
+      else -> w("Invoice", "انوائس")
+    }
+    val letter = c.kind == StudioCanvasKind.LETTERHEAD
+    val left = if (style == "split") .12f else .075f
+    val right = if (style == "right") .87f else .925f
+    val wide = right - left
+    val strong = style == "bold" || style == "luxury"
+    fun page(index: Int): PageBuilder {
+      val page = PageBuilder(c.kind, StudioCanvasSide.PAGE, A4_WIDTH, A4_HEIGHT, theme.accent)
+      with(page) {
+        if (strong) shape("header-panel", 0f, 0f, 1f, .18f, theme.start)
+        else if (style == "split" || style == "right") {
+          shape("side-panel", if (style == "split") 0f else .93f, 0f, .07f, 1f, tint(theme.start))
+        } else shape("top-line", left, .045f, wide, .005f, theme.accent)
+        val ink = if (strong) Color.WHITE else INK.toInt()
+        val muted = if (strong) 0xFFE5EEF6.toInt() else MUTED.toInt()
+        val logoWidth = if (c.logo.isBlank()) 0f else .095f
+        asset("logo", c.logo, left, .065f, .075f, .07f)
+        text("business", c.business, left + logoWidth, .067f, wide - logoWidth, .061f, 21f, ink, bold = true)
+        text("business-contact", c.businessContact, left + logoWidth, .131f, wide - logoWidth, .035f, 9f, muted)
+        text("heading", title, left, .195f, wide * .48f, .054f, 25f, theme.start, bold = true)
+        text("reference", listOf(c.number, c.date).filter(String::isNotBlank).joinToString("\n"), right - wide * .40f,
+          .198f, wide * .40f, .055f, 10f, MUTED.toInt())
+        shape("heading-rule", left, .262f, wide, .0025f, theme.accent)
+        text("page", index.toString(), right - .05f, .95f, .05f, .025f, 8f, MUTED.toInt())
+      }
+      return page
+    }
+    if (letter) {
+      // Wrapping uses the same font and width as the drawing path.
+      val bodies = StudioLayoutDrawing.paginateText(c.body, A4_WIDTH, wide, .57f, 13f, c.urdu)
+      return bodies.mapIndexed { index, body ->
+        page(index + 1).apply {
+          text("body", body, left, .305f, wide, .57f, 13f, INK.toInt())
+          shape("footer-rule", left, .91f, wide, .0025f, theme.accent)
+          text("footer", c.footer, left, .92f, wide - .06f, .055f, 9f, MUTED.toInt())
+        }.page()
+      }
+    }
+    val groups = c.lines.chunked(TABLE_ROWS).ifEmpty { listOf(emptyList()) }
+    val last = groups.lastIndex
+    val inlineNote = c.body.takeIf { it.length <= 190 && it.count { char -> char == '\n' } <= 3 }.orEmpty()
+    val notes = if (inlineNote.isNotBlank()) emptyList() else StudioLayoutDrawing.paginateText(c.body, A4_WIDTH, wide, .60f, 12f, c.urdu)
+      .filter(String::isNotBlank)
+    val pages = groups.mapIndexed { index, lines ->
+      val rows = listOf(listOf(w("Description", "تفصیل"), w("Qty", "تعداد"), w("Unit price", "فی قیمت"), w("Amount", "رقم"))) +
+        lines.map { item -> listOf(item.description, item.quantity, studioMoney(item.rate.toDoubleOrNull() ?: 0.0, c.currency), studioMoney(item.total(), c.currency)) }
+      page(index + 1).apply {
+        if (c.kind == StudioCanvasKind.QUOTATION) shape("customer-panel", left, .28f, wide, .105f, tint(theme.accent))
+        if (c.kind == StudioCanvasKind.BILL) shape("payment-panel", right - wide * .40f, .28f, wide * .40f, .105f, tint(theme.accent))
+        val inset = if (c.kind == StudioCanvasKind.QUOTATION) .02f else 0f
+        text("customer", c.customer, left + inset, .294f, wide * .52f, .085f, 11f, INK.toInt(), StudioElementKind.CONTACT)
+        text("details", c.details, right - wide * .38f, .294f, wide * .36f, .085f, 10f, MUTED.toInt())
+        elements.add(StudioElement("items", StudioElementKind.TABLE, x = left, y = .405f, width = wide,
+          height = .365f, fontSize = 10f, zIndex = elements.size))
+        if (index == last) {
+          shape("totals-panel", right - wide * .46f, .786f, wide * .46f, .147f, tint(theme.start))
+          val summary = buildList {
+            add(w("Subtotal", "ذیلی کل") to studioMoney(c.totals.subtotal, c.currency))
+            if (c.totals.discount != 0.0) add(w("Discount", "رعایت") to studioMoney(c.totals.discount, c.currency))
+            if (c.totals.tax != 0.0) add(w("Tax", "ٹیکس") to studioMoney(c.totals.tax, c.currency))
+            add(w("Total", "کل رقم") to studioMoney(c.totals.grandTotal, c.currency))
+            if (c.kind != StudioCanvasKind.QUOTATION) {
+              add(w("Received", "وصول شدہ") to studioMoney(c.paid, c.currency))
+              add(w("Balance", "بقایا") to studioMoney(c.due, c.currency))
+            }
+          }.joinToString("\n") { (label, value) -> "$label  $value" }
+          text("totals", summary, right - wide * .43f, .80f, wide * .405f, .125f, 10f, INK.toInt(), StudioElementKind.TOTALS)
+          text("footer", listOf(inlineNote, c.footer).filter(String::isNotBlank).joinToString("\n"),
+            left, .80f, wide * .45f, .12f, 10f, MUTED.toInt())
+        }
+      }.page(rows)
+    }
+    return pages + notes.mapIndexed { index, body ->
+      page(pages.size + index + 1).apply {
+        text("notes", body, left, .30f, wide, .60f, 12f, INK.toInt())
+      }.page()
+    }
+  }
+
+  private class PageBuilder(
+    val kind: StudioCanvasKind, val side: StudioCanvasSide, val width: Int, val height: Int,
+    val accent: Int
+  ) {
+    val elements = mutableListOf<StudioElement>()
+    fun page(rows: List<List<String>> = emptyList()) =
+      StudioLayoutPage(StudioCanvasDocument(kind, side, width, height, PAPER, elements.map(StudioElement::normalized)), rows, accent)
+    fun shape(id: String, x: Float, y: Float, w: Float, h: Float, color: Int) {
+      // Hairlines are allowed in the template. Interactive resizing still has a usable minimum.
+      elements.add(StudioElement(id, StudioElementKind.SHAPE, x = x, y = y, width = w, height = h, color = color.toLong(), zIndex = elements.size))
+    }
+    fun text(id: String, value: String, x: Float, y: Float, w: Float, h: Float, size: Float, color: Int,
+      kind: StudioElementKind = StudioElementKind.TEXT, bold: Boolean = false) {
+      if (value.isBlank()) return
+      elements.add(StudioElement(id, kind, value, x = x, y = y, width = w, height = h,
+        fontSize = size, color = color.toLong(), bold = bold, zIndex = elements.size))
+    }
+    fun asset(id: String, uri: String, x: Float, y: Float, w: Float, h: Float) {
+      if (uri.isNotBlank()) elements.add(StudioElement(id, StudioElementKind.LOGO, assetUri = uri,
+        x = x, y = y, width = w, height = h, zIndex = elements.size))
+    }
+  }
+}
+
+internal object StudioLayoutEdits {
+  fun reflow(json: String): String {
+    val edits = runCatching { JSONObject(json) }.getOrElse { JSONObject() }
+    edits.keys().forEach { id ->
+      val item = edits.optJSONObject(id) ?: return@forEach
+      listOf("x", "y", "width", "height", "rotation").forEach(item::remove)
+    }
+    return edits.toString()
+  }
+
+  fun apply(page: StudioLayoutPage, json: String): StudioLayoutPage {
+    val edits = runCatching { JSONObject(json) }.getOrElse { JSONObject() }
+    val elements = page.document.elements.map { item ->
+      val edit = edits.optJSONObject(item.id) ?: return@map item
+      item.copy(
+        x = edit.optDouble("x", item.x.toDouble()).toFloat(),
+        y = edit.optDouble("y", item.y.toDouble()).toFloat(),
+        width = edit.optDouble("width", item.width.toDouble()).toFloat(),
+        height = edit.optDouble("height", item.height.toDouble()).toFloat(),
+        rotation = edit.optDouble("rotation", item.rotation.toDouble()).toFloat(),
+        fontSize = edit.optDouble("fontSize", item.fontSize.toDouble()).toFloat(),
+        text = edit.optString("text", item.text),
+        visible = edit.optBoolean("visible", item.visible)
+      ).normalized()
+    }
+    val added = edits.optString("_added")
+    val extra = if (added.isBlank()) emptyList() else
+      runCatching { StudioCanvasDocument.fromJson(added).elements }.getOrDefault(emptyList())
+    return page.copy(document = page.document.copy(elements = elements + extra))
+  }
+
+  fun update(page: StudioLayoutPage, json: String, updated: StudioElement, fields: Set<String>): String {
+    val edits = runCatching { JSONObject(json) }.getOrElse { JSONObject() }
+    if (page.document.elements.none { it.id == updated.id }) {
+      val extras = apply(page, json).document.elements.filter { element -> page.document.elements.none { it.id == element.id } }
+      val next = extras.filterNot { it.id == updated.id } + updated.normalized()
+      edits.put("_added", page.document.copy(elements = next).toJson())
+      return edits.toString()
+    }
+    val edit = edits.optJSONObject(updated.id) ?: JSONObject()
+    val values = mapOf("x" to updated.x.toDouble(), "y" to updated.y.toDouble(),
+      "width" to updated.width.toDouble(), "height" to updated.height.toDouble(),
+      "rotation" to updated.rotation.toDouble(), "fontSize" to updated.fontSize.toDouble(),
+      "text" to updated.text, "visible" to updated.visible)
+    fields.forEach { name -> values[name]?.let { edit.put(name, it) } }
+    edits.put(updated.id, edit)
+    return edits.toString()
+  }
+}

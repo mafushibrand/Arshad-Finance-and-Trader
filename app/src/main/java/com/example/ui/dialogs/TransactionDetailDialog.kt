@@ -66,6 +66,7 @@ import com.example.ui.theme.IncomeGreen
 import com.example.ui.theme.OnIceBlueContainer
 import com.example.util.BusinessProfile
 import com.example.util.BusinessUtils
+import com.example.util.ReceiptDisplay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -85,6 +86,8 @@ fun TransactionDetailDialog(
 
   val fullDateFormat = SimpleDateFormat("MMMM d, yyyy 'at' h:mm a", Locale.getDefault())
   val formattedDate = fullDateFormat.format(Date(transaction.dateMillis))
+  val paymentMethod = ReceiptDisplay.paymentMethod(transaction)
+  val customerReference = ReceiptDisplay.reference(transaction)
 
   var isFullScreenImageOpen by remember { mutableStateOf(false) }
   var showReminderOptions by remember { mutableStateOf(false) }
@@ -167,49 +170,11 @@ fun TransactionDetailDialog(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Icon Badge
-        Box(
-          modifier = Modifier
-            .size(60.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = transaction.icon.ifBlank { if (isIncome) "💵" else "🛍️" },
-            fontSize = 30.sp
-          )
+        if (businessProfile.businessName.isNotBlank()) {
+          Text(businessProfile.businessName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-          text = transaction.title,
-          style = MaterialTheme.typography.titleLarge.copy(
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-          )
-        )
-
-        if (transaction.paymentMethod.isNotBlank()) {
-          Box(
-            modifier = Modifier
-              .padding(top = 4.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .background(IceBlueContainer)
-              .padding(horizontal = 12.dp, vertical = 4.dp)
-          ) {
-            Text(
-              text = transaction.paymentMethod,
-              style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                color = OnIceBlueContainer
-              )
-            )
-          }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
+        Text(transaction.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
           text = String.format(Locale.US, "%s%s%,.2f", amountPrefix, currencySymbol, transaction.amount),
@@ -228,16 +193,12 @@ fun TransactionDetailDialog(
 
         DetailRow(label = "Date & Time", value = formattedDate)
         DetailRow(label = "Account", value = transaction.accountName)
-        if (transaction.paymentMethod.isNotBlank()) {
-          DetailRow(label = "Payment Source", value = transaction.paymentMethod)
-        }
+        if (paymentMethod.isNotBlank()) DetailRow(label = "Payment method", value = paymentMethod)
         if (transaction.recipientInfo.isNotBlank()) {
           DetailRow(label = "Recipient / Payee", value = transaction.recipientInfo)
         }
-        if (transaction.transactionRef.isNotBlank()) {
-          DetailRow(label = "Ref / Transaction ID", value = transaction.transactionRef)
-        }
-        DetailRow(label = "Category", value = transaction.category)
+        if (transaction.category.isNotBlank()) DetailRow(label = "Category", value = transaction.category)
+        if (customerReference.isNotBlank()) DetailRow(label = "Reference", value = customerReference)
         if (transaction.note.isNotBlank()) {
           DetailRow(label = "Note", value = transaction.note)
         }
@@ -469,15 +430,11 @@ private fun shareTransactionReceipt(context: Context, transaction: Transaction, 
     appendLine("📌 *Title:* ${transaction.title}")
     appendLine("💰 *Amount:* $sign$currencySymbol${String.format(Locale.US, "%,.2f", transaction.amount)}")
     appendLine("📅 *Date:* $dateStr")
-    if (transaction.paymentMethod.isNotBlank()) {
-      appendLine("💳 *Payment Method:* ${transaction.paymentMethod}")
-    }
+    ReceiptDisplay.paymentMethod(transaction).takeIf(String::isNotBlank)?.let { appendLine("*Payment method:* $it") }
     if (transaction.recipientInfo.isNotBlank()) {
       appendLine("👤 *Recipient/Payee:* ${transaction.recipientInfo}")
     }
-    if (transaction.transactionRef.isNotBlank()) {
-      appendLine("🔢 *Ref / TRX ID:* ${transaction.transactionRef}")
-    }
+    ReceiptDisplay.reference(transaction).takeIf(String::isNotBlank)?.let { appendLine("*Reference:* $it") }
     appendLine("🏦 *Account:* ${transaction.accountName}")
     if (transaction.note.isNotBlank()) {
       appendLine("📝 *Note:* ${transaction.note}")

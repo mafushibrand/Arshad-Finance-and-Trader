@@ -150,12 +150,14 @@ fun FinanceApp(
         onOpenPlans = { viewModel.openTrialLockDialog() }
       )
     } else {
+      val studioOpen = uiState.selectedTab == FinanceTab.DOCUMENT_STUDIO ||
+        uiState.selectedTab == FinanceTab.BUSINESS_CARD_STUDIO
       Scaffold(
         modifier = modifier
           .fillMaxSize()
           .background(MaterialTheme.colorScheme.background),
         topBar = {
-          HeaderBar(
+          if (!studioOpen) HeaderBar(
             onProfileClick = { viewModel.openProfileDialog() },
             userRole = uiState.userRole,
             appLanguage = uiState.appLanguage,
@@ -171,7 +173,7 @@ fun FinanceApp(
           )
         },
       bottomBar = {
-        BottomNavBar(
+        if (!studioOpen) BottomNavBar(
           selectedTab = uiState.selectedTab,
           onTabSelected = { tab -> viewModel.selectTab(tab) },
           cartItemCount = uiState.cartItems.values.sum().toInt(),

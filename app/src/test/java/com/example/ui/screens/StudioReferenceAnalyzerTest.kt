@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.content.Context
+import java.io.File
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -36,21 +39,63 @@ class StudioReferenceAnalyzerTest {
   }
 
   @Test fun longLetterheadKeepsAllLinesAcrossA4Pages() {
-    val pages = StudioRenderer.renderDocument(
-      context = ApplicationProvider.getApplicationContext(), shop = "Arshad Finance",
-      shopPhone = "", shopAddress = "", kind = "LETTERHEAD", number = "AF-LET-001",
-      customer = "", customerPhone = "", customerAddress = "", lines = emptyList(), advance = 0.0,
-      note = (1..65).joinToString("\n") { "Line $it of the letter" },
-      currency = "Rs", urdu = false, themeId = "royal", discountAmount = 0.0,
-      taxRatePercent = 0.0, validityDays = "", terms = ""
-    )
+    val body = (1..65).joinToString("\n") { "Line $it of the letter" }
+    val pages = StudioLayouts.document(content(StudioCanvasKind.LETTERHEAD, body), StudioThemes.get("royal"), "editorial")
+    assertTrue(pages.size >= 3)
+    assertTrue(pages.all { it.document.pageWidth == 1240 && it.document.pageHeight == 1754 })
+    assertEquals(body.lines(), pages.flatMap { page -> page.document.elements.first { it.id == "body" }.text.lines() })
+  }
+
+  @Test fun movesReachTheWrittenPngWithoutDetachingLiveBusinessFields() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val theme = StudioThemes.get("royal")
+    fun card(name: String) = StudioLayouts.cards(name, "M. Arshad", "0300 1234567", "Retail & services",
+      "", "", "Arshad Finance", theme, "right", false).first()
+    val before = card("Original")
+    val original = before.document.elements.first { it.id == "business-name" }
+    val moved = original.moveBy(.025f, .06f)
+    val edit = StudioLayoutEdits.update(before, "", moved, setOf("x", "y"))
+    val applied = StudioLayoutEdits.apply(card("Updated"), edit)
+    val name = applied.document.elements.first { it.id == original.id }
+    assertEquals(moved.y, name.y, .0001f)
+    assertEquals("Updated", name.text)
+    val bitmap = StudioLayoutDrawing.draw(context, applied, false)
     try {
-      assertTrue(pages.size >= 3)
-      assertTrue(pages.all { it.width == 1240 && it.height == 1754 })
-      assertNotEquals(Color.WHITE, pages.last().getPixel(0, 40))
-    } finally {
-      pages.forEach(Bitmap::recycle)
+      val png = StudioRenderer.writeExport(context, listOf(bitmap), "StudioTest", png = true, card = true).single()
+      val decoded = context.contentResolver.openInputStream(png)?.use { BitmapFactory.decodeStream(it) }
+      try { assertTrue(bitmap.sameAs(decoded)) } finally { decoded?.recycle() }
+    } finally { bitmap.recycle() }
+  }
+
+  @Test fun renderReviewSamplesFromTheShippingRenderer() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val output = File("build/reports/studio-qa").apply { mkdirs() }
+    val theme = StudioThemes.get("royal")
+    val cards = StudioLayouts.cards("ارشد فنانس اینڈ سروس سینٹر", "محمد ارشد",
+      "0300 1234567\nhello@example.com\nLahore, Pakistan", "Wholesale & retail management",
+      "", "", "Arshad Finance", theme, "right", false)
+    val kinds = listOf(StudioCanvasKind.INVOICE to "editorial", StudioCanvasKind.QUOTATION to "bold",
+      StudioCanvasKind.BILL to "minimal", StudioCanvasKind.LETTERHEAD to "right")
+    val samples = cards.mapIndexed { index, page -> (if (index == 0) "card-front" else "card-back") to page } +
+      kinds.map { (kind, style) ->
+        val note = if (kind == StudioCanvasKind.LETTERHEAD) "Dear Customer,\n\nThank you for your recent enquiry. We look forward to working with you." else "Please reference this document when contacting us."
+        kind.name.lowercase() to StudioLayouts.document(content(kind, note), theme, style).first()
+      }
+    for ((name, page) in samples) {
+      val image = StudioLayoutDrawing.draw(context, page, false)
+      try {
+        File(output, "$name.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+      } finally { image.recycle() }
     }
+  }
+
+  private fun content(kind: StudioCanvasKind, body: String): StudioDocumentContent {
+    val items = listOf(StudioLine("Monthly service and stock support", "2", "3400"),
+      StudioLine("Printed catalog", "3", "400"))
+    val totals = StudioDocumentMath.calculate(items, 100.0, 5.0)
+    return StudioDocumentContent(kind, "Arshad Finance", "0300 1234567 • Lahore, Pakistan", "", "AF-2026-001",
+      "14 Dec 2026", "Customer\nSample Traders\nLahore, Pakistan", items, totals, 3000.0,
+      StudioMath.due(totals.grandTotal, 3000.0), "14 days", body, "hello@example.com", "Rs", false)
   }
 
   private fun reference(draw: (Canvas, Paint) -> Unit): Bitmap =

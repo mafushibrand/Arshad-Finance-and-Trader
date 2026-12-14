@@ -1,0 +1,155 @@
+package com.example.ui.screens
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.net.Uri
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+
+/** The editor, PNG and PDF all use the same page drawing. */
+internal object StudioLayoutDrawing {
+  fun draw(context: Context, page: StudioLayoutPage, urdu: Boolean): Bitmap {
+    val doc = page.document
+    val bitmap = Bitmap.createBitmap(doc.pageWidth, doc.pageHeight, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(doc.backgroundColor.toInt())
+    doc.elements.filter { it.visible }.sortedBy { it.zIndex }.forEach { item ->
+      val width = doc.pageWidth * item.width
+      val height = doc.pageHeight * item.height
+      val saved = canvas.save()
+      canvas.translate(doc.pageWidth * item.x, doc.pageHeight * item.y)
+      canvas.rotate(item.rotation, width / 2f, height / 2f)
+      canvas.clipRect(0f, 0f, width, height)
+      when (item.kind) {
+        StudioElementKind.SHAPE -> canvas.drawColor(item.color.toInt())
+        StudioElementKind.LOGO, StudioElementKind.IMAGE -> image(context, canvas, item.assetUri, width, height)
+        StudioElementKind.QR -> qr(canvas, item.text, width, height)
+        StudioElementKind.TABLE -> table(canvas, page.rows, width, height, page.accent, doc.pageWidth, urdu)
+        else -> {
+          val font = font(item.fontSize, doc.pageWidth, item.color.toInt(), item.bold)
+          val fitted = fit(item.text, font, width.toInt().coerceAtLeast(1), height.toInt(), urdu)
+          fitted.draw(canvas)
+        }
+      }
+      canvas.restoreToCount(saved)
+    }
+    return bitmap
+  }
+
+  fun paginateText(text: String, pageWidth: Int, width: Float, height: Float, size: Float, urdu: Boolean): List<String> {
+    if (text.isBlank()) return listOf("")
+    val measured = layout(text, font(size, pageWidth, Color.BLACK, false), (pageWidth * width).toInt(), urdu)
+    val limit = (pageWidth * (1754f / 1240f) * height).toInt() - 12
+    val pages = mutableListOf<String>()
+    var first = 0
+    while (first < measured.lineCount) {
+      val top = measured.getLineTop(first)
+      var end = first + 1
+      while (end < measured.lineCount && measured.getLineBottom(end) - top <= limit) end++
+      pages.add(text.substring(measured.getLineStart(first), measured.getLineStart(end)).trimEnd())
+      first = end
+    }
+    return pages
+  }
+
+  private fun font(size: Float, pageWidth: Int, color: Int, bold: Boolean) =
+    TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+      textSize = size * pageWidth / 420f
+      this.color = color
+      typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+  private fun layout(text: String, font: TextPaint, width: Int, urdu: Boolean): StaticLayout =
+    StaticLayout.Builder.obtain(text, 0, text.length, font, width.coerceAtLeast(1))
+      .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+      .setTextDirection(if (urdu) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
+      .setIncludePad(true)
+      .setLineSpacing(0f, 1.12f)
+      .build()
+
+  private fun fit(text: String, font: TextPaint, width: Int, height: Int, urdu: Boolean): StaticLayout {
+    val minimum = font.textSize * .60f
+    var result = layout(text, font, width, urdu)
+    while (result.height > height && font.textSize > minimum) {
+      font.textSize *= .9f
+      result = layout(text, font, width, urdu)
+    }
+    return result
+  }
+
+  private fun image(context: Context, canvas: Canvas, uri: String, width: Float, height: Float) {
+    val source = Uri.parse(uri)
+    val bitmap = runCatching {
+      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      context.contentResolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+      var sample = 1
+      while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+      context.contentResolver.openInputStream(source)?.use {
+        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+      }
+    }.getOrNull() ?: return
+    try {
+      val scale = minOf(width / bitmap.width, height / bitmap.height)
+      val x = (width - bitmap.width * scale) / 2
+      val y = (height - bitmap.height * scale) / 2
+      canvas.drawBitmap(bitmap, null, RectF(x, y, width - x, height - y), Paint(Paint.FILTER_BITMAP_FLAG))
+    } finally {
+      bitmap.recycle()
+    }
+  }
+
+  private fun qr(canvas: Canvas, value: String, width: Float, height: Float) {
+    val matrix = runCatching {
+      QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 1, 1, mapOf(EncodeHintType.MARGIN to 4))
+    }.getOrNull() ?: return
+    val scale = (minOf(width, height) / matrix.width).toInt().coerceAtLeast(1)
+    val left = ((width - matrix.width * scale) / 2f).toInt()
+    val top = ((height - matrix.height * scale) / 2f).toInt()
+    val paint = Paint().apply { color = Color.WHITE }
+    canvas.drawRect(left.toFloat(), top.toFloat(), (left + matrix.width * scale).toFloat(),
+      (top + matrix.height * scale).toFloat(), paint)
+    paint.color = Color.BLACK
+    for (y in 0 until matrix.height) for (x in 0 until matrix.width) if (matrix[x, y]) {
+      val px = left + x * scale
+      val py = top + y * scale
+      canvas.drawRect(px.toFloat(), py.toFloat(), (px + scale).toFloat(), (py + scale).toFloat(), paint)
+    }
+  }
+
+  private fun table(canvas: Canvas, rows: List<List<String>>, width: Float, height: Float, accent: Int, pageWidth: Int, urdu: Boolean) {
+    val ratios = listOf(.46f, .12f, .20f, .22f)
+    val rowHeight = height / (StudioLayouts.TABLE_ROWS + 1)
+    val padding = width * .012f
+    val paint = Paint()
+    rows.forEachIndexed { index, row ->
+      val top = index * rowHeight
+      paint.color = if (index == 0) accent else if (index % 2 == 0) 0xFFF1F5F9.toInt() else Color.WHITE
+      canvas.drawRect(0f, top, width, top + rowHeight, paint)
+      var offset = 0f
+      row.take(ratios.size).forEachIndexed { column, value ->
+        val colWidth = ratios[column] * width
+        val x = if (urdu) width - offset - colWidth else offset
+        val font = font(if (column == 0) 10f else 9f, pageWidth,
+          if (index == 0) Color.WHITE else 0xFF142335.toInt(), index == 0)
+        val layout = fit(value, font, (colWidth - padding * 2).toInt().coerceAtLeast(1), (rowHeight - padding).toInt(), urdu)
+        val saved = canvas.save()
+        canvas.clipRect(x, top, x + colWidth, top + rowHeight)
+        canvas.translate(x + padding, top + ((rowHeight - layout.height) / 2).coerceAtLeast(0f))
+        layout.draw(canvas)
+        canvas.restoreToCount(saved)
+        offset += colWidth
+      }
+    }
+  }
+}

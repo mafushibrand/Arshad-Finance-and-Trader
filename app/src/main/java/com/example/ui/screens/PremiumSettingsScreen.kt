@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -60,7 +62,7 @@ fun SettingsScreen(
     "access" -> w("Account & access", "اکاؤنٹ اور رسائی")
     else -> w("Settings", "ترتیبات")
   }
-  PremiumPage(title, uiState.businessProfile.businessName, Icons.Default.Settings, modifier) {
+  key(section) { PremiumPage(title, uiState.businessProfile.businessName, Icons.Default.Settings, modifier) {
     if (section.isNotEmpty()) {
       item {
         TextButton(onClick = { section = if (section == "details") "" else "details" }) {
@@ -73,18 +75,18 @@ fun SettingsScreen(
     when (section) {
       "" -> {
         item { SettingsSectionHeading(w("Business", "کاروبار")) }
-        item { ListTile(w("Business profile", "کاروبار کی تفصیل"), w("Logo, contacts and invoice branding", "لوگو، رابطہ اور بل کی برانڈنگ"), Icons.Default.Badge, click = onOpenShopProfile) }
-        item { ListTile(w("Business Builder", "کاروباری سیٹ اپ"), w("Industry, currency and modules", "کاروبار، کرنسی اور فیچرز"), Icons.Default.Storefront, click = onOpenBusinessBuilder) }
-        item { ListTile(w("Accounts & wallets", "اکاؤنٹس اور والٹس"), w("Balances, payments and transfers", "بیلنس، ادائیگیاں اور منتقلی"), Icons.Default.AccountBalanceWallet, click = onOpenAccounts) }
+        item { SettingsRow(w("Business profile", "کاروبار کی تفصیل"), w("Logo, contacts and invoice branding", "لوگو، رابطہ اور بل کی برانڈنگ"), Icons.Default.Badge, click = onOpenShopProfile) }
+        item { SettingsRow(w("Business Builder", "کاروباری سیٹ اپ"), w("Industry, currency and modules", "کاروبار، کرنسی اور فیچرز"), Icons.Default.Storefront, click = onOpenBusinessBuilder) }
+        item { SettingsRow(w("Accounts & wallets", "اکاؤنٹس اور والٹس"), w("Balances, payments and transfers", "بیلنس، ادائیگیاں اور منتقلی"), Icons.Default.AccountBalanceWallet, click = onOpenAccounts) }
         item { SettingsSectionHeading(w("Preferences", "ترجیحات")) }
-        item { ListTile(w("Language", "زبان"), if (uiState.appLanguage == AppLanguage.URDU) "اردو" else "English", Icons.Default.Language, click = onToggleLanguage) }
-        item { ListTile(w("Features", "فیچرز"), w("Choose the modules available to your business", "اپنے کاروبار کے لیے فیچرز منتخب کریں"), Icons.Default.ToggleOn, click = onOpenFeatureToggles) }
-        item { ListTile(w("Detailed settings", "تفصیلی ترتیبات"), w("Tax, inventory, data and account access", "ٹیکس، اسٹاک، ڈیٹا اور اکاؤنٹ کی رسائی"), Icons.Default.Tune, click = { section = "details" }) }
+        item { SettingsRow(w("Language", "زبان"), if (uiState.appLanguage == AppLanguage.URDU) "اردو" else "English", Icons.Default.Language, click = onToggleLanguage) }
+        item { SettingsRow(w("Features", "فیچرز"), w("Choose the modules available to your business", "اپنے کاروبار کے لیے فیچرز منتخب کریں"), Icons.Default.ToggleOn, click = onOpenFeatureToggles) }
+        item { SettingsRow(w("Detailed settings", "تفصیلی ترتیبات"), w("Tax, inventory, data and account access", "ٹیکس، اسٹاک، ڈیٹا اور اکاؤنٹ کی رسائی"), Icons.Default.Tune, click = { section = "details" }) }
       }
       "details" -> {
-        item { ListTile(w("Tax & payment approvals", "ٹیکس اور ادائیگی کی منظوری"), w("Sales tax, statements and payment receipts", "سیلز ٹیکس، رپورٹیں اور ادائیگی کی رسیدیں"), Icons.Default.ReceiptLong, click = { section = "tax" }) }
-        item { ListTile(w("Inventory & data", "اسٹاک اور ڈیٹا"), w("Catalog, import, export and backup", "کیٹلاگ، امپورٹ، ایکسپورٹ اور بیک اپ"), Icons.Default.Inventory, click = { section = "stock" }) }
-        item { ListTile(w("Account & access", "اکاؤنٹ اور رسائی"), w("Staff, business mode and sign-in", "اسٹاف، کاروباری موڈ اور سائن اِن"), Icons.Default.AdminPanelSettings, click = { section = "access" }) }
+        item { SettingsRow(w("Tax & payment approvals", "ٹیکس اور ادائیگی کی منظوری"), w("Sales tax, statements and payment receipts", "سیلز ٹیکس، رپورٹیں اور ادائیگی کی رسیدیں"), Icons.Default.ReceiptLong, click = { section = "tax" }) }
+        item { SettingsRow(w("Inventory & data", "اسٹاک اور ڈیٹا"), w("Catalog, import, export and backup", "کیٹلاگ، امپورٹ، ایکسپورٹ اور بیک اپ"), Icons.Default.Inventory, click = { section = "stock" }) }
+        item { SettingsRow(w("Account & access", "اکاؤنٹ اور رسائی"), w("Staff, business mode and sign-in", "اسٹاف، کاروباری موڈ اور سائن اِن"), Icons.Default.AdminPanelSettings, click = { section = "access" }) }
         item { Text(w("App version", "ایپ ورژن") + " " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
       }
       "tax" -> {
@@ -99,33 +101,33 @@ fun SettingsScreen(
             }
           }
         }
-        item { ListTile(w("FBR tax statement", "ایف بی آر ٹیکس رپورٹ"), w("Review sales tax and product details", "سیلز ٹیکس اور مصنوعات کی تفصیل"), Icons.Default.ReceiptLong, click = onOpenFbrTaxReport) }
+        item { SettingsRow(w("FBR tax statement", "ایف بی آر ٹیکس رپورٹ"), w("Review sales tax and product details", "سیلز ٹیکس اور مصنوعات کی تفصیل"), Icons.Default.ReceiptLong, click = onOpenFbrTaxReport) }
         if (uiState.features.onlinePayments) item {
-          ListTile(w("Payment receipt approvals", "ادائیگی کی رسیدوں کی منظوری"),
+          SettingsRow(w("Payment receipt approvals", "ادائیگی کی رسیدوں کی منظوری"),
             w("${uiState.pendingScreenshotInvoices.size} awaiting review", "${uiState.pendingScreenshotInvoices.size} منظوری کی منتظر"), Icons.Default.Image, click = onOpenPendingScreenshots)
         }
-        item { ListTile(w("Customer payment details", "گاہکوں کے لیے ادائیگی کی معلومات"), w("Bank and wallet details shown on receipts", "رسیدوں پر دکھائی جانے والی بینک اور والٹ تفصیل"), Icons.Default.AccountBalance, click = onOpenShopAccounts) }
+        item { SettingsRow(w("Customer payment details", "گاہکوں کے لیے ادائیگی کی معلومات"), w("Bank and wallet details shown on receipts", "رسیدوں پر دکھائی جانے والی بینک اور والٹ تفصیل"), Icons.Default.AccountBalance, click = onOpenShopAccounts) }
       }
       "stock" -> {
         item { SettingsSectionHeading(w("Inventory", "اسٹاک")) }
-        item { ListTile(w("Industry catalog", "کاروباری کیٹلاگ"), w("Browse products for your industry", "اپنے کاروبار کی مصنوعات دیکھیں"), Icons.Default.Category, click = onOpenIndustryCatalog) }
-        item { ListTile(w("Import stock", "اسٹاک امپورٹ"), w("Review an inventory file before importing", "امپورٹ سے پہلے فائل دیکھیں"), Icons.Default.FileUpload, click = onImportStock) }
-        item { ListTile(w("Export stock", "اسٹاک ایکسپورٹ"), w("Save a copy of your inventory", "اپنے اسٹاک کی نقل محفوظ کریں"), Icons.Default.FileDownload, click = onExportStock) }
+        item { SettingsRow(w("Industry catalog", "کاروباری کیٹلاگ"), w("Browse products for your industry", "اپنے کاروبار کی مصنوعات دیکھیں"), Icons.Default.Category, click = onOpenIndustryCatalog) }
+        item { SettingsRow(w("Import stock", "اسٹاک امپورٹ"), w("Review an inventory file before importing", "امپورٹ سے پہلے فائل دیکھیں"), Icons.Default.FileUpload, click = onImportStock) }
+        item { SettingsRow(w("Export stock", "اسٹاک ایکسپورٹ"), w("Save a copy of your inventory", "اپنے اسٹاک کی نقل محفوظ کریں"), Icons.Default.FileDownload, click = onExportStock) }
         item { SettingsSectionHeading(w("Local data", "لوکل ڈیٹا")) }
-        item { ListTile(w("Backup & restore", "بیک اپ اور بحالی"), w("Create or restore an encrypted backup", "محفوظ بیک اپ بنائیں یا بحال کریں"), Icons.Default.Backup, click = onOpenBackup) }
-        item { ListTile(w("Load demo data", "نمونہ ڈیٹا شامل کریں"), w("Add sample products and transactions", "نمونہ مصنوعات اور لین دین شامل کریں"), Icons.Default.Refresh, click = onLoadDemoData) }
+        item { SettingsRow(w("Backup & restore", "بیک اپ اور بحالی"), w("Create or restore an encrypted backup", "محفوظ بیک اپ بنائیں یا بحال کریں"), Icons.Default.Backup, click = onOpenBackup) }
+        item { SettingsRow(w("Load demo data", "نمونہ ڈیٹا شامل کریں"), w("Add sample products and transactions", "نمونہ مصنوعات اور لین دین شامل کریں"), Icons.Default.Refresh, click = onLoadDemoData) }
         item { TextButton(onClick = { confirmReset = true }) { Text(w("Reset local data", "لوکل ڈیٹا حذف کریں"), color = MaterialTheme.colorScheme.error) } }
       }
       "access" -> {
-        item { ListTile(w("Staff & permissions", "اسٹاف اور اختیارات"), w("Manage employee access", "ملازمین کی رسائی کا انتظام"), Icons.Default.AdminPanelSettings, click = onOpenEmployeePermissions) }
-        item { ListTile(w("Switch role", "کردار تبدیل کریں"), "", Icons.Default.Person, click = onSwitchRole) }
-        item { ListTile(w("Business mode", "کاروباری موڈ"), w("Retail, services or personal khata", "دکان، سروسز یا ذاتی کھاتہ"), Icons.Default.Storefront, click = onOpenModeSelection) }
-        item { ListTile(w("Plans & access", "پلان اور رسائی"), "", Icons.Default.Lock, click = onOpenTrialActivation) }
-        item { ListTile(w("Cloud account", "کلاؤڈ اکاؤنٹ"), "", Icons.Default.Cloud, click = onOpenAuthDialog) }
+        item { SettingsRow(w("Staff & permissions", "اسٹاف اور اختیارات"), w("Manage employee access", "ملازمین کی رسائی کا انتظام"), Icons.Default.AdminPanelSettings, click = onOpenEmployeePermissions) }
+        item { SettingsRow(w("Switch role", "کردار تبدیل کریں"), "", Icons.Default.Person, click = onSwitchRole) }
+        item { SettingsRow(w("Business mode", "کاروباری موڈ"), w("Retail, services or personal khata", "دکان، سروسز یا ذاتی کھاتہ"), Icons.Default.Storefront, click = onOpenModeSelection) }
+        item { SettingsRow(w("Plans & access", "پلان اور رسائی"), "", Icons.Default.Lock, click = onOpenTrialActivation) }
+        item { SettingsRow(w("Cloud account", "کلاؤڈ اکاؤنٹ"), "", Icons.Default.Cloud, click = onOpenAuthDialog) }
         item { OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text(w("Sign out", "لاگ آؤٹ")) } }
       }
     }
-  }
+  } }
 
   if (confirmReset) AlertDialog(
     onDismissRequest = { confirmReset = false },
@@ -144,4 +146,25 @@ fun SettingsScreen(
 private fun SettingsSectionHeading(label: String) {
   Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
     modifier = Modifier.padding(top = 6.dp))
+}
+
+@Composable
+private fun SettingsRow(title: String, subtitle: String, icon: ImageVector, click: () -> Unit) {
+  Surface(
+    modifier = Modifier.fillMaxWidth().clickable(onClick = click),
+    color = MaterialTheme.colorScheme.surface,
+    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+  ) {
+    Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+      verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Icon(Icons.Default.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
 }

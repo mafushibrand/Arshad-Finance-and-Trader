@@ -178,9 +178,7 @@ object BusinessUtils {
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
       paint.textSize = 12f
       paint.color = Color.rgb(100, 116, 139)
-      val invoiceRef = transaction.transactionRef.ifBlank { "INV-${transaction.id.toString().takeLast(6).uppercase()}" }
-      canvas.drawText("Invoice #: $invoiceRef", 380f, 175f, paint)
-      canvas.drawText("Date: $dateFormatted", 380f, 195f, paint)
+      canvas.drawText(dateFormatted, 365f, 192f, paint)
 
       // Details Table
       var currentY = 240f
@@ -204,7 +202,8 @@ object BusinessUtils {
       drawRow("Item / Particulars:", transaction.title, isBold = true)
       drawRow("Category:", "${transaction.icon} ${transaction.category}")
       drawRow("Payment Account:", transaction.accountName)
-      drawRow("Payment Method:", transaction.paymentMethod)
+      ReceiptDisplay.paymentMethod(transaction).takeIf(String::isNotBlank)?.let { drawRow("Payment method:", it) }
+      ReceiptDisplay.reference(transaction).takeIf(String::isNotBlank)?.let { drawRow("Reference:", it) }
       if (transaction.note.isNotBlank()) {
         drawRow("Remarks / Note:", transaction.note)
       }

@@ -95,7 +95,8 @@ internal object StudioReferenceAnalyzer {
       ?: if(totalSamples>0 && darkSamples*2>totalSamples) "midnight" else "minimal"
     val ratio=bitmap.width.toFloat()/bitmap.height.toFloat()
     val layout=when {
-      leftInk > rightInk * 2 && leftInk > totalSamples / 10 -> "split"
+      leftInk > rightInk * 1.65f && leftInk > totalSamples / 14 -> "split"
+      rightInk > leftInk * 1.65f && rightInk > totalSamples / 14 -> "right"
       topInk > totalSamples / 7 -> "bold"
       ratio >= 1.35f -> "split"
       darkSamples < totalSamples / 20 && samples.isEmpty() -> "minimal"

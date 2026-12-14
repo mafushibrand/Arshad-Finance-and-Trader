@@ -136,6 +136,8 @@ jobs:
           path: |
             ${{ env.PROJECT_DIR }}/app/build/reports/tests/
             ${{ env.PROJECT_DIR }}/app/build/test-results/
+            ${{ env.PROJECT_DIR }}/app/build/reports/studio-qa/
+            ${{ env.PROJECT_DIR }}/build/reports/studio-qa/
           if-no-files-found: ignore
           retention-days: 14
 

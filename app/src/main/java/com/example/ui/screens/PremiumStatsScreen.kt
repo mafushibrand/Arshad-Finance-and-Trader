@@ -32,6 +32,7 @@ import java.util.Date
 import java.util.Locale
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
   uiState: FinanceUiState,
@@ -53,13 +54,44 @@ fun StatsScreen(
   val days = periods[periodIndex.coerceIn(periods.indices)]
   val periodLabels = listOf(uiState.word("All time", "شروع سے"), uiState.word("7 days", "۷ دن"), uiState.word("30 days", "۳۰ دن"), uiState.word("90 days", "۹۰ دن"))
   val now = System.currentTimeMillis()
-  val start = ReportDateRangeSpec.cutoff(now, days)
-  val sales = uiState.invoices.filter { it.dateMillis in start..now }
-  val transactions = uiState.transactions.filter { it.dateMillis in start..now }
+  var customStart by rememberSaveable { mutableStateOf<Long?>(null) }
+  var customEnd by rememberSaveable { mutableStateOf<Long?>(null) }
+  var dateDialog by remember { mutableStateOf(false) }
+  val custom = customStart?.let { first -> customEnd?.let { last -> ReportDateRangeSpec.calendarRange(first, last) } }
+  val period = custom ?: ReportDateRangeSpec.cutoff(now, days)..now
+  val start = period.first
+  val sales = uiState.invoices.filter { it.dateMillis in period }
+  val transactions = uiState.transactions.filter { it.dateMillis in period }
+  if (dateDialog) {
+    val range = rememberDateRangePickerState(initialSelectedStartDateMillis = customStart, initialSelectedEndDateMillis = customEnd)
+    DatePickerDialog(onDismissRequest = { dateDialog = false }, confirmButton = {
+      TextButton(onClick = {
+        customStart = range.selectedStartDateMillis
+        customEnd = range.selectedEndDateMillis
+        dateDialog = false
+      }, enabled = range.selectedStartDateMillis != null && range.selectedEndDateMillis != null) {
+        Text(uiState.word("Apply", "لگائیں"))
+      }
+    }, dismissButton = {
+      TextButton(onClick = { dateDialog = false }) { Text(uiState.word("Cancel", "منسوخ")) }
+    }) { DateRangePicker(state = range, modifier = Modifier.heightIn(max = 500.dp)) }
+  }
   val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
   val expense = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
   PremiumPage(uiState.word("Reports", "حساب اور رپورٹس"), uiState.businessProfile.businessName, Icons.Default.Insights, modifier) {
-    item { FilterRow(periodLabels, periodIndex) { periodIndex = it } }
+    item {
+      FilterRow(periodLabels + uiState.word("Custom", "مخصوص"), if (custom == null) periodIndex else periodLabels.size) {
+        if (it == periodLabels.size) dateDialog = true else {
+          customStart = null
+          customEnd = null
+          periodIndex = it
+        }
+      }
+      if (custom != null) {
+        val format = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+        Text("${format.format(Date(period.first))} – ${format.format(Date(period.last))}", style = MaterialTheme.typography.bodySmall)
+      }
+    }
     item {
       val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
       val reportRows = buildList {
@@ -86,8 +118,8 @@ fun StatsScreen(
       Metric(uiState.word("Net cash flow", "کیش کا خالص بہاؤ"), uiState.money(income - expense), Peach, Modifier.weight(1f))
     } }
     item {
-      val chartStart=if(days==0) minOf(sales.minOfOrNull { it.dateMillis } ?: (now-7L*86400000L),now-7L*86400000L) else maxOf(start,now-days.toLong()*86400000L)
-      val chartEnd=(now+1L).coerceAtLeast(chartStart+86400000L)
+      val chartStart=if(custom != null) start else if(days==0) minOf(sales.minOfOrNull { it.dateMillis } ?: (now-7L*86400000L),now-7L*86400000L) else maxOf(start,now-days.toLong()*86400000L)
+      val chartEnd=(period.last+1L).coerceAtLeast(chartStart+1L)
       val bucketSpan=((chartEnd-chartStart+6L)/7L).coerceAtLeast(1L)
       val chartBuckets=(0..6).map { index ->
         val from=chartStart+bucketSpan*index
@@ -112,7 +144,7 @@ fun StatsScreen(
       }
     }
     item { ListTile(uiState.word("Outstanding khata", "کھاتے کی بقایا رقم"), uiState.word("Customer receivables", "گاہکوں سے وصول طلب"), Icons.Default.PeopleAlt, uiState.money(uiState.totalActiveUdhar), Peach) }
-    item { BusinessReportDetails(uiState, days) }
+    item { BusinessReportDetails(uiState, period) }
     item { Text(uiState.word("Recent transactions", "حالیہ لین دین"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)) }
     items(transactions.take(30), key = { it.id }) { tx -> ListTile(tx.title, "${tx.category} • ${tx.accountName}", if (tx.type == TransactionType.EXPENSE) Icons.Default.NorthEast else Icons.Default.SouthWest, uiState.money(tx.amount), click = { onTransactionClick(tx) }) }
     item { AdvancedButton(uiState) { advanced = true } }

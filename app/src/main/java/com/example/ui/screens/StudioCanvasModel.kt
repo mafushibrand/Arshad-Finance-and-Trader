@@ -31,8 +31,9 @@ data class StudioElement(
     val visible: Boolean = true
 ) {
     fun normalized(): StudioElement {
-        val w = width.coerceIn(MIN_ELEMENT_SIZE, 1f)
-        val h = height.coerceIn(MIN_ELEMENT_SIZE, 1f)
+        val minimum = if (kind == StudioElementKind.SHAPE) .002f else MIN_ELEMENT_SIZE
+        val w = width.coerceIn(minimum, 1f)
+        val h = height.coerceIn(minimum, 1f)
         val left = x.coerceIn(0f, 1f - w)
         val top = y.coerceIn(0f, 1f - h)
         return copy(

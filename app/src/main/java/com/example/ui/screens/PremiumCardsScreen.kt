@@ -61,17 +61,41 @@ fun CardsScreen(
   }
   val groupNames = listOf(uiState.word("Cash", "نقد"), uiState.word("Mobile wallets", "موبائل والٹس"),
     uiState.word("Bank accounts", "بینک اکاؤنٹس"), uiState.word("Other accounts", "دیگر اکاؤنٹس"))
+  var accountGroup by rememberSaveable { mutableIntStateOf(-1) }
   val groupIcons = listOf(Icons.Default.Payments, Icons.Default.PhoneAndroid, Icons.Default.AccountBalance, Icons.Default.CreditCard)
   PremiumPage(uiState.word("Accounts & wallets", "اکاؤنٹس اور والٹس"), uiState.businessProfile.businessName, Icons.Default.AccountBalanceWallet,
     modifier, uiState.word("Add account", "نیا اکاؤنٹ"), onAddAccountClick) {
-    item { Metric(uiState.word("Total balance", "کل بیلنس"), uiState.money(uiState.accounts.sumOf { it.balance })) }
+    item {
+      OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(uiState.word("Total balance", "کل بیلنس"), style = MaterialTheme.typography.labelLarge)
+          Text(uiState.money(uiState.accounts.sumOf { it.balance }), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+          if (uiState.accounts.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilledTonalButton(onClick = { onReceiveClick(null) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) {
+              Text(uiState.word("Receive", "وصول"))
+            }
+            if (uiState.features.expenses) OutlinedButton(onClick = { onSendClick(null) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) {
+              Text(uiState.word("Pay", "ادائیگی"))
+            }
+            if (uiState.accounts.size > 1) OutlinedButton(onClick = { onTransferClick(null) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) {
+              Text(uiState.word("Transfer", "منتقلی"))
+            }
+          }
+        }
+      }
+    }
+    if (groups.isNotEmpty()) item {
+      val available = listOf(-1) + groups.keys.sorted()
+      FilterRow(available.map { if (it == -1) uiState.word("All", "تمام") else groupNames[it] },
+        available.indexOf(accountGroup).coerceAtLeast(0)) { accountGroup = available[it] }
+    }
     if (groups.isEmpty()) item {
       Text(uiState.word("Add a cash, wallet or bank account to record payments.", "ادائیگیاں درج کرنے کے لیے نقد، والٹ یا بینک اکاؤنٹ شامل کریں۔"))
       PremiumButton(uiState.word("Add account", "نیا اکاؤنٹ شامل کریں"), onAddAccountClick)
     }
     groupNames.forEachIndexed { index, label ->
       val accounts = groups[index].orEmpty()
-      if (accounts.isNotEmpty()) {
+      if (accounts.isNotEmpty() && (accountGroup == -1 || accountGroup !in groups || accountGroup == index)) {
         item {
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
