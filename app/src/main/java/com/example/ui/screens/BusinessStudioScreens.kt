@@ -23,6 +23,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -158,16 +159,25 @@ object StudioQrPayload {
 }
 
 data class StudioLine(val description:String="",val quantity:String="1",val rate:String="0") {
-  fun total()=(quantity.toDoubleOrNull()?:0.0)*(rate.toDoubleOrNull()?:0.0)
+  // Treat invalid, negative and non-finite user input as zero. A negative line
+  // must never reduce the value of otherwise valid invoice items.
+  fun total():Double {
+    val qty=quantity.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+    val price=rate.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+    return (qty*price).takeIf { it.isFinite() } ?: 0.0
+  }
 }
 data class StudioTotals(val subtotal:Double,val discount:Double,val taxable:Double,val tax:Double,val grandTotal:Double)
 object StudioDocumentMath {
   fun calculate(lines:List<StudioLine>,discountAmount:Double,taxRatePercent:Double):StudioTotals {
-    val subtotal=lines.sumOf { it.total() }.coerceAtLeast(0.0)
-    val discount=discountAmount.coerceIn(0.0,subtotal)
+    val subtotal=lines.sumOf { it.total() }.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+    val safeDiscount=discountAmount.takeIf { it.isFinite() } ?: 0.0
+    val discount=safeDiscount.coerceIn(0.0,subtotal)
     val taxable=(subtotal-discount).coerceAtLeast(0.0)
-    val tax=taxable*(taxRatePercent.coerceAtLeast(0.0))/100.0
-    return StudioTotals(subtotal,discount,taxable,tax,taxable+tax)
+    val safeTaxRate=taxRatePercent.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+    val tax=(taxable*safeTaxRate/100.0).takeIf { it.isFinite() } ?: 0.0
+    val grandTotal=(taxable+tax).takeIf { it.isFinite() } ?: taxable
+    return StudioTotals(subtotal,discount,taxable,tax,grandTotal)
   }
 }
 object StudioDocumentNumber {
@@ -248,6 +258,8 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
   var aiLayout by rememberSaveable { mutableStateOf("editorial") }
   var aiDesignDescription by rememberSaveable { mutableStateOf("") }
   var draftTitle by rememberSaveable { mutableStateOf("") }
+  var cardEmail by rememberSaveable { mutableStateOf("") }
+  var cardWebsite by rememberSaveable { mutableStateOf("") }
   val lines=remember { mutableStateListOf(StudioLine()) }
   val parsedDiscount=discount.toDoubleOrNull()?.takeIf{it.isFinite()} ?: 0.0
   val parsedTaxRate=taxRate.toDoubleOrNull()?.takeIf{it.isFinite()} ?: 0.0
@@ -284,7 +296,7 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
   val savedDesigns=remember { mutableStateListOf<String>().apply { runCatching { val arr=JSONArray(studioPrefs.getString("drafts","[]"));for(i in 0 until arr.length())add(arr.getString(i)) } } }
   fun persistDesigns(){studioPrefs.edit().putString("drafts",JSONArray(savedDesigns).toString()).apply()}
   var editingDraftIndex by rememberSaveable { mutableStateOf(-1) }
-  fun loadDesign(raw:String,index:Int){runCatching { val obj=JSONObject(raw);kind=obj.optString("kind","INVOICE");number=obj.optString("number",number);customer=obj.optString("customer","");phone=obj.optString("phone","");address=obj.optString("address","");advance=obj.optString("advance","0");note=obj.optString("note","");discount=obj.optString("discount","0");taxRate=obj.optString("taxRate",(if(profile.isFbrTaxEnabled)profile.fbrTaxRatePercent else 0.0).toString());validityDays=obj.optString("validityDays","15");quotationTerms=obj.optString("quotationTerms",quotationTerms);billDueDate=obj.optString("billDueDate","");letterheadFooter=obj.optString("letterheadFooter","");designId=obj.optString("theme","emerald");designPrompt=obj.optString("designPrompt","");aiLayout=obj.optString("aiLayout","editorial");aiDesignDescription=obj.optString("aiDescription","");aiPreviewVisible=aiDesignDescription.isNotBlank();editingDraftIndex=index;lines.clear();val arr=obj.optJSONArray("lines")?:JSONArray();for(i in 0 until arr.length()){val line=arr.getJSONObject(i);lines.add(StudioLine(line.optString("description"),line.optString("quantity","1"),line.optString("rate","0")))}} }
+  fun loadDesign(raw:String,index:Int){runCatching { val obj=JSONObject(raw);kind=obj.optString("kind","INVOICE");number=obj.optString("number",number);customer=obj.optString("customer","");phone=obj.optString("phone","");address=obj.optString("address","");advance=obj.optString("advance","0");note=obj.optString("note","");discount=obj.optString("discount","0");taxRate=obj.optString("taxRate",(if(profile.isFbrTaxEnabled)profile.fbrTaxRatePercent else 0.0).toString());validityDays=obj.optString("validityDays","15");quotationTerms=obj.optString("quotationTerms",quotationTerms);billDueDate=obj.optString("billDueDate","");letterheadFooter=obj.optString("letterheadFooter","");designId=obj.optString("theme","emerald");designPrompt=obj.optString("designPrompt","");aiLayout=obj.optString("aiLayout","editorial");aiDesignDescription=obj.optString("aiDescription","");aiPreviewVisible=aiDesignDescription.isNotBlank();studioSampleImageUri=obj.optString("sampleImageUri","");cardEmail=obj.optString("cardEmail","");cardWebsite=obj.optString("cardWebsite","");val savedPdfUri=obj.optString("samplePdfUri","");if(savedPdfUri.isBlank()){studioSamplePdfUri="";studioSamplePdfPages=0;studioSamplePdfPreview=null}else{runCatching{persistStudioSamplePdf(context,Uri.parse(savedPdfUri))}.onSuccess{reference->studioSamplePdfUri=reference.uri;studioSamplePdfPages=reference.pageCount;studioSamplePdfPreview=reference.firstPage}.onFailure{studioSamplePdfUri="";studioSamplePdfPages=0;studioSamplePdfPreview=null}};editingDraftIndex=index;lines.clear();val arr=obj.optJSONArray("lines")?:JSONArray();for(i in 0 until arr.length()){val line=arr.getJSONObject(i);lines.add(StudioLine(line.optString("description"),line.optString("quantity","1"),line.optString("rate","0")))}} }
   // Wait for Compose to place the newly-created preview before requesting scroll.
   // The old immediate request could run against the previous layout and leave the
   // generated card below the viewport, which looked like the Generate button did nothing.
@@ -309,7 +321,7 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     TextButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null);Spacer(Modifier.width(6.dp));Text(w("Back to More","مزید پر واپس"))}
     Text(w("Business Document Studio","کاروباری دستاویزات"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
     Text(w("Create invoices, quotations, bills and letterheads","انوائس، کوٹیشن، بل اور لیٹر ہیڈ بنائیں"),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
       listOf("INVOICE","QUOTATION","BILL","LETTERHEAD","BUSINESS_CARD").forEach { t->FilterChip(selected=kind==t,onClick={kind=t;number=StudioDocumentNumber.create(profile.invoicePrefix,t,SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date()));aiPreviewVisible=true;aiDesignDescription=w("Selected editable ${t.replace("_"," ")} design","منتخب کردہ قابلِ ترمیم ڈیزائن")},label={Text(w(t.replace("_"," "),when(t){"INVOICE"->"انوائس";"QUOTATION"->"کوٹیشن";"LETTERHEAD"->"لیٹر ہیڈ";"BUSINESS_CARD"->"بزنس کارڈ";else->"بل"}))}) }
     }
     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(16.dp)) {
@@ -394,7 +406,7 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
         kind=kind,number=number,customer=customer,note=note,lines=lines.toList(),
         total=total,advance=paid,due=due,currency=state.currencySymbol,urdu=urdu,
         discount=totals.discount,tax=totals.tax,validityDays=validityDays,terms=quotationTerms,
-        owner=profile.ownerName,phone=profile.phone,address=profile.address,tagline=profile.tagline,
+        owner=profile.ownerName,phone=profile.phone,address=profile.address,tagline=profile.tagline,email=cardEmail,website=cardWebsite,
         logoUri=profile.logoImageUri,primaryBrandColor=profile.brandPrimaryColorHex,accentBrandColor=profile.brandAccentColorHex,
         billPaymentStatus=billPaymentStatus,billDueDate=billDueDate,letterheadFooter=letterheadFooter
       )
@@ -404,26 +416,43 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
       OutlinedButton(onClick={
         val name=draftTitle.ifBlank{customer.ifBlank{kind+" "+number}}
-        val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("aiDescription",aiDesignDescription)
+        val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("aiDescription",aiDesignDescription).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri).put("cardEmail",cardEmail).put("cardWebsite",cardWebsite)
         val arr=JSONArray();lines.forEach{arr.put(JSONObject().put("description",it.description).put("quantity",it.quantity).put("rate",it.rate))};obj.put("lines",arr)
         if(editingDraftIndex in savedDesigns.indices) savedDesigns[editingDraftIndex]=obj.toString() else savedDesigns.add(obj.toString());persistDesigns();draftTitle="";editingDraftIndex=-1
         Toast.makeText(context,w("Design saved on this device","ڈیزائن اس ڈیوائس میں محفوظ ہو گیا"),Toast.LENGTH_SHORT).show()
       },modifier=Modifier.weight(1f)){Text(w("Save design","ڈیزائن محفوظ کریں"))}
-      TextButton(onClick={savedDesigns.clear();persistDesigns()}){Text(w("Clear saved","محفوظ ڈیزائن صاف کریں"))}
+      TextButton(onClick={
+        savedDesigns.clear()
+        editingDraftIndex=-1
+        persistDesigns()
+      }){Text(w("Clear saved","محفوظ ڈیزائن صاف کریں"))}
     }
     if(savedDesigns.isNotEmpty()) Card { Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
       Text(w("Saved designs • tap to reopen and edit","محفوظ ڈیزائن • دوبارہ کھولنے اور ترمیم کے لیے منتخب کریں"),fontWeight=FontWeight.Bold)
       savedDesigns.forEachIndexed { index,raw -> val label=runCatching{JSONObject(raw).optString("name","Saved design")}.getOrDefault("Saved design")
-        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){TextButton(onClick={loadDesign(raw,index);draftTitle=label},modifier=Modifier.weight(1f)){Text(label)};TextButton(onClick={
-          val copy=JSONObject(raw).put("name",label+" (Copy)").put("number",StudioDocumentNumber.create(profile.invoicePrefix,JSONObject(raw).optString("kind","INVOICE"),SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date())))
-          savedDesigns.add(copy.toString());persistDesigns()
-          Toast.makeText(context,w("Design duplicated","ڈیزائن کی نقل محفوظ ہو گئی"),Toast.LENGTH_SHORT).show()
-        }) { Text(w("Duplicate","نقل")) };IconButton(onClick={savedDesigns.removeAt(index);persistDesigns()}){Icon(Icons.Default.Delete,w("Delete saved design","محفوظ ڈیزائن حذف کریں"))}}
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+          TextButton(onClick={loadDesign(raw,index);draftTitle=label},modifier=Modifier.weight(1f)){Text(label)}
+          TextButton(onClick={
+            val copy=JSONObject(raw).put("name",label+" (Copy)").put("number",StudioDocumentNumber.create(profile.invoicePrefix,JSONObject(raw).optString("kind","INVOICE"),SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date())))
+            savedDesigns.add(copy.toString());persistDesigns()
+            Toast.makeText(context,w("Design duplicated","ڈیزائن کی نقل محفوظ ہو گئی"),Toast.LENGTH_SHORT).show()
+          }) { Text(w("Duplicate","نقل")) }
+          IconButton(onClick={
+            savedDesigns.removeAt(index)
+            if(editingDraftIndex==index) editingDraftIndex=-1
+            else if(editingDraftIndex>index) editingDraftIndex-=1
+            persistDesigns()
+          }){Icon(Icons.Default.Delete,w("Delete saved design","محفوظ ڈیزائن حذف کریں"))}
+        }
       }
     } }
     OutlinedTextField(value=profile.businessName,onValueChange={},readOnly=true,label={Text(w("Shop / Business name","دکان / کاروبار کا نام"))},modifier=Modifier.fillMaxWidth())
     OutlinedTextField(value=profile.phone,onValueChange={},readOnly=true,label={Text(w("Contact number","رابطہ نمبر"))},modifier=Modifier.fillMaxWidth())
     OutlinedTextField(value=profile.address,onValueChange={},readOnly=true,label={Text(w("Business address","کاروباری پتہ"))},modifier=Modifier.fillMaxWidth())
+    if(kind=="BUSINESS_CARD") {
+      OutlinedTextField(value=cardEmail,onValueChange={cardEmail=it},label={Text(w("Business email","کاروباری ای میل"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+      OutlinedTextField(value=cardWebsite,onValueChange={cardWebsite=it},label={Text(w("Website / social link","ویب سائٹ / سوشل لنک"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+    }
     OutlinedTextField(value=number,onValueChange={number=it},label={Text(w("Document number","دستاویز نمبر"))},modifier=Modifier.fillMaxWidth())
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") Text(w("Customer details","گاہک کی تفصیل"),fontWeight=FontWeight.Bold)
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") OutlinedTextField(value=customer,onValueChange={customer=it},label={Text(w("Customer name","گاہک کا نام"))},modifier=Modifier.fillMaxWidth())
@@ -461,9 +490,12 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
         OutlinedTextField(value=validityDays,onValueChange={validityDays=it},label={Text(w("Quotation validity (days)","کوٹیشن کی مدت (دن)"))},modifier=Modifier.fillMaxWidth())
         OutlinedTextField(value=quotationTerms,onValueChange={quotationTerms=it},label={Text(w("Terms and conditions","شرائط و ضوابط"))},modifier=Modifier.fillMaxWidth(),minLines=2)
         OutlinedButton(onClick={
+          // Conversion creates a new invoice draft; keep the saved quotation intact.
           kind="INVOICE"
           number=StudioDocumentNumber.create(profile.invoicePrefix,"INVOICE",SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date()))
-          aiDesignDescription=w("Quotation converted to invoice • review details before sharing","کوٹیشن انوائس میں تبدیل ہو گئی • شیئر کرنے سے پہلے تفصیل دیکھ لیں")
+          editingDraftIndex=-1
+          draftTitle=""
+          aiDesignDescription=w("Quotation converted to a new invoice • original quotation remains saved","کوٹیشن سے نئی انوائس بن گئی • اصل کوٹیشن محفوظ رہے گی")
           aiPreviewVisible=true
         },modifier=Modifier.fillMaxWidth()) { Text(w("Convert quotation to invoice","کوٹیشن کو انوائس میں تبدیل کریں")) }
       }
@@ -486,11 +518,11 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
       }
     }
     Button(onClick={
-      if(kind=="BUSINESS_CARD") StudioRenderer.shareBusinessCard(context,profile.businessName,profile.ownerName,profile.phone,profile.address,profile.tagline,"","",profile.logoImageUri.takeIf{it.isNotBlank()}?.let(Uri::parse),null,urdu,designId,themeOverride=StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex))
+      if(kind=="BUSINESS_CARD") StudioRenderer.shareBusinessCard(context,profile.businessName,profile.ownerName,profile.phone,profile.address,profile.tagline,cardEmail,cardWebsite,profile.logoImageUri.takeIf{it.isNotBlank()}?.let(Uri::parse),null,urdu,designId,themeOverride=StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex))
       else if(number.isBlank()||(kind!="LETTERHEAD"&&lines.none { it.description.isNotBlank() })) Toast.makeText(context,w("Enter document number and at least one item","دستاویز نمبر اور کم از کم ایک آئٹم درج کریں"),Toast.LENGTH_LONG).show()
       else StudioRenderer.shareDocument(context,profile.businessName,profile.phone,profile.address,kind,number,customer,phone,address,lines.toList(),paid,note,state.currencySymbol,urdu,designId,parsedDiscount,parsedTaxRate,validityDays,quotationTerms,StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex),profile.logoImageUri,billPaymentStatus,billDueDate,letterheadFooter,aiLayout)
     },modifier=Modifier.fillMaxWidth().height(54.dp)){Icon(Icons.Default.ReceiptLong,null);Spacer(Modifier.width(8.dp));Text(if(kind=="BUSINESS_CARD")w("Generate two-sided business card","دو طرفہ بزنس کارڈ بنائیں") else w("Generate and share document","دستاویز بنائیں اور شیئر کریں"))}
-    if(kind=="BUSINESS_CARD") OutlinedButton(onClick={StudioRenderer.shareBusinessCard(context,profile.businessName,profile.ownerName,profile.phone,profile.address,profile.tagline,"","",profile.logoImageUri.takeIf{it.isNotBlank()}?.let(Uri::parse),null,urdu,designId,asPng=true,themeOverride=StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex))},modifier=Modifier.fillMaxWidth()){Text(w("Export front and back PNG","سامنے اور پیچھے کی PNG بنائیں"))}
+    if(kind=="BUSINESS_CARD") OutlinedButton(onClick={StudioRenderer.shareBusinessCard(context,profile.businessName,profile.ownerName,profile.phone,profile.address,profile.tagline,cardEmail,cardWebsite,profile.logoImageUri.takeIf{it.isNotBlank()}?.let(Uri::parse),null,urdu,designId,asPng=true,themeOverride=StudioThemes.withBranding(designId,profile.brandPrimaryColorHex,profile.brandAccentColorHex))},modifier=Modifier.fillMaxWidth()){Text(w("Export front and back PNG","سامنے اور پیچھے کی PNG بنائیں"))}
   }
 }
 
@@ -505,12 +537,12 @@ private fun studioPreviewQr(payload:String):Bitmap? = runCatching {
 private fun StudioGeneratedPreview(
   themeId:String,layout:String,description:String,business:String,kind:String,number:String,
   customer:String,note:String,lines:List<StudioLine>,total:Double,advance:Double,due:Double,currency:String,urdu:Boolean,
-  discount:Double,tax:Double,validityDays:String,terms:String,owner:String,phone:String,address:String,tagline:String,
+  email:String,website:String,discount:Double,tax:Double,validityDays:String,terms:String,owner:String,phone:String,address:String,tagline:String,
   logoUri:String,primaryBrandColor:Long,accentBrandColor:Long,
   billPaymentStatus:String,billDueDate:String,letterheadFooter:String
 ) {
   val theme=StudioThemes.withBranding(themeId,primaryBrandColor,accentBrandColor)
-  val qrPreview=remember(business,owner,phone,address) { studioPreviewQr(StudioQrPayload.create(business,owner,phone,address,"","")) }
+  val qrPreview=remember(business,owner,phone,address,email,website) { studioPreviewQr(StudioQrPayload.create(business,owner,phone,address,email,website)) }
   val title=when(kind){"BUSINESS_CARD"->if(urdu)"بزنس کارڈ" else "BUSINESS CARD";"QUOTATION"->if(urdu)"کوٹیشن" else "QUOTATION";"BILL"->if(urdu)"بل" else "BILL";"LETTERHEAD"->if(urdu)"لیٹر ہیڈ" else "LETTERHEAD";else->if(urdu)"انوائس" else "INVOICE"}
   Card(Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -533,7 +565,10 @@ private fun StudioGeneratedPreview(
         Card(shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(theme.accent))) {
           Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(if(urdu)"پچھلا رخ • QR رابطہ" else "BACK • QR CONTACT",color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold)
-            Text(address,color=androidx.compose.ui.graphics.Color.White)
+            Text("☎  "+phone,color=androidx.compose.ui.graphics.Color.White)
+            Text("⌖  "+address,color=androidx.compose.ui.graphics.Color.White)
+            if(email.isNotBlank()) Text("✉  "+email,color=androidx.compose.ui.graphics.Color.White)
+            if(website.isNotBlank()) Text("↗  "+website,color=androidx.compose.ui.graphics.Color.White)
             if(qrPreview!=null) ComposeImage(bitmap=qrPreview.asImageBitmap(),contentDescription=if(urdu)"رابطہ محفوظ کرنے کا QR کوڈ" else "Scan to save business contact",modifier=Modifier.size(116.dp))
             Text(if(urdu)"اسکین کر کے رابطہ محفوظ کریں" else "Scan to save this business contact",color=androidx.compose.ui.graphics.Color.White)
           }
@@ -607,6 +642,10 @@ private fun StudioGeneratedPreview(
 internal object BusinessCardCopySpec {
   fun contactLines(phone:String,address:String,email:String,website:String,tagline:String):List<String> =
     listOf(phone,address,email,website,tagline).filter { it.isNotBlank() }
+
+  fun contactRows(phone:String,address:String,email:String,website:String,tagline:String):List<Pair<String,String>> =
+    listOf("☎" to phone,"⌖" to address,"✉" to email,"↗" to website,"◆" to tagline)
+      .filter { it.second.isNotBlank() }
 }
 
 internal object BusinessCardExportSpec {
@@ -625,6 +664,11 @@ internal object BusinessCardPreviewSpec {
   const val MIN_HEIGHT_DP = 142
   const val QR_SIZE_DP = 44
   const val CONTACT_MAX_LINES = 2
+}
+
+internal object StudioCardBackgroundSpec {
+  val styles = listOf("geometric", "diagonal", "ornamental", "clean")
+  fun isValid(style:String) = style in styles
 }
 
 @Composable
@@ -649,6 +693,7 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
     Text(w("Business Card Maker","بزنس کارڈ میکر"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
     Text(w("Create a polished Urdu or English business card","اردو یا انگریزی میں خوبصورت کاروباری کارڈ بنائیں"),color=MaterialTheme.colorScheme.onSurfaceVariant)
     var cardDesignId by remember { mutableStateOf("midnight") }
+    var cardBackgroundStyle by remember { mutableStateOf("geometric") }
     Text(w("Premium card styles","پریمیم کارڈ ڈیزائن"),fontWeight=FontWeight.Bold)
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth()) {
       StudioThemes.all.take(3).forEach { theme -> FilterChip(selected=cardDesignId==theme.id,onClick={cardDesignId=theme.id},label={Text(w(theme.label,theme.urduLabel))}) }
@@ -657,12 +702,21 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
       StudioThemes.all.drop(3).forEach { theme -> FilterChip(selected=cardDesignId==theme.id,onClick={cardDesignId=theme.id},label={Text(w(theme.label,theme.urduLabel))}) }
       OutlinedButton(onClick={cardDesignId=StudioThemes.suggest(name+" "+tagline)}) { Text(w("Smart pick","اسمارٹ انتخاب")) }
     }
+    Text(w("Choose artwork / background","آرٹ ورک / بیک گراؤنڈ منتخب کریں"),fontWeight=FontWeight.Bold)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+      listOf("geometric" to w("Geometric","جیومیٹرک"),"diagonal" to w("Diagonal","ترچھی لائنیں"),"ornamental" to w("Ornamental","آرائشی"),"clean" to w("Clean","سادہ")).forEach { (style,label) ->
+        FilterChip(selected=cardBackgroundStyle==style,onClick={cardBackgroundStyle=style},label={Text(label)})
+      }
+    }
     val activeCardTheme=StudioThemes.get(cardDesignId)
     val cardQrPreview=remember(name,owner,phone,address,email,website) {
       studioPreviewQr(StudioQrPayload.create(name,owner,phone,address,email,website))
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-      Card(Modifier.weight(1f).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(activeCardTheme.start))) {
+    // Keep the existing front/back card artwork intact. On narrow phones the
+    // two previews retain a readable 240dp canvas and can be swiped horizontally
+    // instead of being squeezed into half-width cards.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+      Card(Modifier.width(240.dp).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(activeCardTheme.start))) {
         Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
           Text("FRONT",color=androidx.compose.ui.graphics.Color.White.copy(alpha=.75f),style=MaterialTheme.typography.labelSmall)
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -677,7 +731,7 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
             }
         }
       }
-      Card(Modifier.weight(1f).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFFF7F5F0))) {
+      Card(Modifier.width(240.dp).heightIn(min=BusinessCardPreviewSpec.MIN_HEIGHT_DP.dp),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFFF7F5F0))) {
         Row(Modifier.fillMaxSize().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
           Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text("BACK",color=androidx.compose.ui.graphics.Color(activeCardTheme.accent),style=MaterialTheme.typography.labelSmall)
@@ -719,11 +773,11 @@ fun BusinessCardMakerScreen(state:FinanceUiState,onBack:()->Unit) {
     }
     Button(onClick={
       if(name.isBlank()||phone.isBlank()) Toast.makeText(context,w("Business name and contact are required","کاروبار کا نام اور رابطہ ضروری ہیں"),Toast.LENGTH_LONG).show()
-      else StudioRenderer.shareBusinessCard(context,name,owner,phone,address,tagline,email,website,logo,photo,urdu,cardDesignId)
+      else StudioRenderer.shareBusinessCard(context,name,owner,phone,address,tagline,email,website,logo,photo,urdu,cardDesignId,backgroundStyle=cardBackgroundStyle)
     },modifier=Modifier.fillMaxWidth().height(54.dp)){Icon(Icons.Default.Business,null);Spacer(Modifier.width(8.dp));Text(w("Generate two-sided PDF","دو طرفہ PDF بنائیں"))}
     OutlinedButton(onClick={
       if(name.isBlank()||phone.isBlank()) Toast.makeText(context,w("Business name and contact are required","کاروبار کا نام اور رابطہ ضروری ہیں"),Toast.LENGTH_LONG).show()
-      else StudioRenderer.shareBusinessCard(context,name,owner,phone,address,tagline,email,website,logo,photo,urdu,cardDesignId,asPng=true)
+      else StudioRenderer.shareBusinessCard(context,name,owner,phone,address,tagline,email,website,logo,photo,urdu,cardDesignId,asPng=true,backgroundStyle=cardBackgroundStyle)
     },modifier=Modifier.fillMaxWidth().height(50.dp)){Text(w("Export front + back as PNG images","سامنے اور پیچھے کی PNG تصاویر بنائیں"))}
   }
 }
@@ -1105,13 +1159,14 @@ private object StudioRenderer {
     y+=84f
     pageBreaks.add(y.toInt())
     lines.forEachIndexed { i,item ->
-      val qty=item.quantity.toDoubleOrNull()?:0.0
-      val rate=item.rate.toDoubleOrNull()?:0.0
+      val qty=item.quantity.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+      val rate=item.rate.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+      val safeLineTotal=(qty*rate).takeIf { it.isFinite() } ?: 0.0
       val numberHeight=layout(c,(i+1).toString(),text,numberX+8f,y,StudioDocumentTableSpec.NUMBER_WIDTH-16,urdu)
       val descriptionHeight=layout(c,item.description,text,descriptionX+8f,y,StudioDocumentTableSpec.DESCRIPTION_WIDTH-16,urdu)
-      val quantityHeight=layout(c,item.quantity,muted,quantityX+6f,y,StudioDocumentTableSpec.QUANTITY_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
+      val quantityHeight=layout(c,qty.toString(),muted,quantityX+6f,y,StudioDocumentTableSpec.QUANTITY_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
       val rateHeight=layout(c,studioMoney(rate,currency),muted,rateX+6f,y,StudioDocumentTableSpec.RATE_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
-      val totalHeight=layout(c,studioMoney(qty*rate,currency),bold,totalX+6f,y,StudioDocumentTableSpec.TOTAL_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
+      val totalHeight=layout(c,studioMoney(safeLineTotal,currency),bold,totalX+6f,y,StudioDocumentTableSpec.TOTAL_WIDTH-12,urdu,Layout.Alignment.ALIGN_OPPOSITE)
       val rowHeight=maxOf(54,numberHeight,descriptionHeight,quantityHeight,rateHeight,totalHeight)
       y+=rowHeight+22
       c.drawLine(tableLeft,y-12f,tableRight,y-12f,line)
@@ -1136,32 +1191,73 @@ private object StudioRenderer {
     }
     shareDocumentPdf(context,bmp,"Business_"+kind,shop+" • "+number,(y+100f).toInt().coerceIn(1,height),pageBreaks)
   }
-  fun shareBusinessCard(context:Context,name:String,owner:String,phone:String,address:String,tagline:String,email:String,website:String,logoUri:Uri?,photoUri:Uri?,urdu:Boolean,themeId:String,asPng:Boolean=false,themeOverride:StudioTheme?=null) {
+
+  private fun drawCardArtwork(canvas:Canvas,width:Int,height:Int,theme:StudioTheme,backgroundStyle:String) {
+    val accent=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=theme.accent;style=Paint.Style.STROKE;strokeWidth=7f;alpha=150 }
+    val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=theme.accent;alpha=42 }
+    when(backgroundStyle) {
+      "diagonal" -> {
+        var x=-height.toFloat()
+        while(x<width+height) { canvas.drawLine(x,0f,x+height.toFloat(),height.toFloat(),accent);x+=82f }
+      }
+      "ornamental" -> {
+        for(i in 0..5) {
+          val inset=i*34f
+          canvas.drawArc(RectF(width-430f+inset,-250f+inset,width+70f-inset,250f-inset),30f,300f,false,accent)
+          canvas.drawCircle(width-155f,130f,18f+i*20f,accent)
+        }
+      }
+      "clean" -> {
+        canvas.drawRect(0f,0f,width.toFloat(),18f,fill)
+        canvas.drawRect(0f,height-18f,width.toFloat(),height.toFloat(),fill)
+      }
+      else -> {
+        for(row in 0..9) for(col in 0..16) {
+          val x=col*104f+30f
+          val y=row*100f+20f
+          canvas.drawCircle(x,y,5f,fill)
+          if((row+col)%3==0) canvas.drawCircle(x,y,18f,accent)
+        }
+        val path=android.graphics.Path().apply { moveTo(width*.68f,0f);lineTo(width.toFloat(),0f);lineTo(width.toFloat(),height*.42f);close() }
+        canvas.drawPath(path,fill)
+      }
+    }
+  }
+  fun shareBusinessCard(context:Context,name:String,owner:String,phone:String,address:String,tagline:String,email:String,website:String,logoUri:Uri?,photoUri:Uri?,urdu:Boolean,themeId:String,asPng:Boolean=false,themeOverride:StudioTheme?=null,backgroundStyle:String="geometric") {
     val theme=themeOverride ?: StudioThemes.get(themeId)
     val width=1600;val height=900;val bmp=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val c=Canvas(bmp)
     val bg=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(0f,0f,width.toFloat(),height.toFloat(),intArrayOf(theme.start,theme.end),null,Shader.TileMode.CLAMP)}
     c.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg)
     val panel=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.WHITE};c.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
+    c.save();c.clipPath(android.graphics.Path().apply{addRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,android.graphics.Path.Direction.CW)});drawCardArtwork(c,width,height,theme,backgroundStyle);c.restore()
     val accent=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=theme.accent};c.drawRoundRect(RectF(40f,40f,570f,height-40f),44f,44f,accent);c.drawRect(520f,40f,570f,height-40f,accent)
     val photo=image(context,photoUri);if(photo!=null){c.drawBitmap(photo,null,RectF(95f,145f,515f,700f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));photo.recycle()}
     val logo=image(context,logoUri);if(logo!=null){c.drawBitmap(logo,null,RectF(650f,110f,810f,270f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));logo.recycle()}
     val white=paint(48f,AColor.WHITE,true);val dark=paint(58f,theme.accent,true);val mid=paint(32f,AColor.rgb(60,78,83));val small=paint(28f,AColor.rgb(90,105,110))
     layout(c,if(owner.isBlank())name else owner,white,90f,760f,430,urdu)
     layout(c,name,dark,860f,150f,650,urdu);layout(c,tagline,mid,860f,260f,650,urdu)
-    var y=390f
-    listOf(phone,address,email,website).filter{it.isNotBlank()}.forEach { v->layout(c,v,small,860f,y,650,urdu);y+=75}
+    // Contact details use visible pictogram labels, not plain unstructured text.
+    var y=380f
+    listOf("☎" to phone,"⌖" to address,"✉" to email,"↗" to website).filter{it.second.isNotBlank()}.forEach { (glyph,value)->
+      val iconPaint=paint(34f,theme.accent,true)
+      layout(c,glyph,iconPaint,860f,y,52,urdu)
+      layout(c,value,small,930f,y+2f,570,urdu,maxLines=2)
+      y+=92f
+    }
     val divider=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=AColor.rgb(220,228,230);strokeWidth=2f}
     val back=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val bc=Canvas(back)
     bc.drawRect(0f,0f,width.toFloat(),height.toFloat(),bg);bc.drawRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,panel)
+    bc.save();bc.clipPath(android.graphics.Path().apply{addRoundRect(RectF(40f,40f,width-40f,height-40f),44f,44f,android.graphics.Path.Direction.CW)});drawCardArtwork(bc,width,height,theme,backgroundStyle);bc.restore()
     bc.drawRoundRect(RectF(40f,40f,width-40f,170f),44f,44f,accent);bc.drawRect(40f,125f,width-40f,170f,accent)
     layout(bc,if(urdu)"رابطہ اور کاروباری معلومات" else "CONTACT & BUSINESS DETAILS",white,95f,75f,width-190,urdu)
     layout(bc,name,dark,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),205f,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
     var by=BusinessCardExportSpec.DETAILS_TOP.toFloat()
-    BusinessCardCopySpec.contactLines(phone,address,email,website,tagline).forEach { value ->
-      val rowHeight=layout(bc,value,mid,BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by,BusinessCardExportSpec.DETAILS_WIDTH,urdu)
-      by+=maxOf(62,rowHeight+22).toFloat()
+    BusinessCardCopySpec.contactRows(phone,address,email,website,tagline).forEach { (glyph,value) ->
+      layout(bc,glyph,paint(34f,theme.accent,true),BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by-2f,48,urdu)
+      val rowHeight=layout(bc,value,mid,(BusinessCardExportSpec.DETAILS_LEFT+58).toFloat(),by,BusinessCardExportSpec.DETAILS_WIDTH-58,urdu,maxLines=2)
+      by+=maxOf(68,rowHeight+26).toFloat()
       bc.drawLine(
-        BusinessCardExportSpec.DETAILS_LEFT.toFloat(),by-10f,
+        (BusinessCardExportSpec.DETAILS_LEFT+58).toFloat(),by-10f,
         BusinessCardExportSpec.detailsRight().toFloat(),by-10f,divider
       )
     }

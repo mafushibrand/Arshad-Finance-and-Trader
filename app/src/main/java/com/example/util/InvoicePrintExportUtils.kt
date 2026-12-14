@@ -222,28 +222,35 @@ object InvoicePrintExportUtils {
       val userNote = if (invoice.note.isNotBlank()) "• Note: ${invoice.note}" else "• شکریہ! آپ کے تعاون کا بہت شکریہ۔"
       canvas.drawText(userNote, 46f, currentY + 62f, paint)
 
-      // 6b. Payment Receiving Bank & Wallet Info Box
-      val paymentBoxY = currentY + 74f
-      paint.color = Color.rgb(240, 253, 244) // Mint/Green soft
-      canvas.drawRoundRect(36f, paymentBoxY, 559f, paymentBoxY + 46f, 8f, 8f, paint)
-      paint.color = Color.rgb(187, 247, 208)
-      paint.style = Paint.Style.STROKE
-      paint.strokeWidth = 1f
-      canvas.drawRoundRect(36f, paymentBoxY, 559f, paymentBoxY + 46f, 8f, 8f, paint)
-      paint.style = Paint.Style.FILL
-
-      paint.color = Color.rgb(22, 101, 52)
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-      paint.textSize = 10f
-      canvas.drawText("PAYMENT RECEIVING ACCOUNTS / ادائیگی بذریعہ آنلائن والٹ و بینک:", 46f, paymentBoxY + 16f, paint)
-
-      paint.color = Color.rgb(15, 23, 42)
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-      paint.textSize = 9.5f
-      val walletLine = "JazzCash: ${businessProfile.jazzCashNumber.ifBlank { "0302-7761415" }}  |  Easypaisa: ${businessProfile.easyPaisaNumber.ifBlank { "0345-9876543" }}  |  SadaPay: ${businessProfile.sadaPayNumber.ifBlank { "0302-7761415" }}"
-      canvas.drawText(walletLine, 46f, paymentBoxY + 30f, paint)
-      val bankLine = "${businessProfile.bankName.ifBlank { "Meezan Bank" }}: ${businessProfile.bankIban.ifBlank { "PK89 MEZN 0001 0203 0405 0607" }} (${businessProfile.bankAccountTitle.ifBlank { businessProfile.businessName }})"
-      canvas.drawText(bankLine, 46f, paymentBoxY + 42f, paint)
+      // 6b. Show only payment destinations actually configured by this business.
+      val receivingLines = listOf(
+        businessProfile.jazzCashNumber.takeIf { it.isNotBlank() }?.let { "JazzCash: $it" },
+        businessProfile.easyPaisaNumber.takeIf { it.isNotBlank() }?.let { "Easypaisa: $it" },
+        businessProfile.sadaPayNumber.takeIf { it.isNotBlank() }?.let { "SadaPay: $it" },
+        listOf(businessProfile.bankName, businessProfile.bankIban, businessProfile.bankAccountTitle)
+          .filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.joinToString(" | ")
+      ).filterNotNull()
+      if (receivingLines.isNotEmpty()) {
+        val paymentBoxY = currentY + 74f
+        val paymentBoxHeight = 24f + receivingLines.size * 13f
+        paint.color = Color.rgb(240, 253, 244)
+        canvas.drawRoundRect(36f, paymentBoxY, 559f, paymentBoxY + paymentBoxHeight, 8f, 8f, paint)
+        paint.color = Color.rgb(187, 247, 208)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1f
+        canvas.drawRoundRect(36f, paymentBoxY, 559f, paymentBoxY + paymentBoxHeight, 8f, 8f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(22, 101, 52)
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        paint.textSize = 10f
+        canvas.drawText("PAYMENT RECEIVING ACCOUNTS / ادائیگی کے ذرائع:", 46f, paymentBoxY + 15f, paint)
+        paint.color = Color.rgb(15, 23, 42)
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        paint.textSize = 9.5f
+        receivingLines.forEachIndexed { index, line ->
+          canvas.drawText(line.take(92), 46f, paymentBoxY + 29f + index * 13f, paint)
+        }
+      }
 
       // Signatures
       val signY = 740f
