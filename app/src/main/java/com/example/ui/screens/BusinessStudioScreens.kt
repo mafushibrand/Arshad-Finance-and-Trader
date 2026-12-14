@@ -95,6 +95,50 @@ object StudioThemes {
 }
 
 data class StudioDesignPlan(val themeId:String,val kind:String,val layout:String,val summary:String)
+
+/** Extracts a restrained palette and page composition from an uploaded visual reference.
+ * This is local reference analysis, not cloud/vision AI generation.
+ */
+internal data class StudioReferenceStyle(val themeId:String,val layout:String,val artworkStyle:String)
+internal object StudioReferenceAnalyzer {
+  fun analyze(bitmap:Bitmap):StudioReferenceStyle {
+    if(bitmap.width<=0 || bitmap.height<=0) return StudioReferenceStyle("minimal","editorial","clean")
+    val counts=mutableMapOf("royal" to 0,"emerald" to 0,"rose" to 0,"sunset" to 0,"midnight" to 0)
+    var darkSamples=0
+    var totalSamples=0
+    val stepX=(bitmap.width/48).coerceAtLeast(1)
+    val stepY=(bitmap.height/48).coerceAtLeast(1)
+    val hsv=FloatArray(3)
+    for(y in 0 until bitmap.height step stepY) for(x in 0 until bitmap.width step stepX) {
+      val pixel=bitmap.getPixel(x,y)
+      if(android.graphics.Color.alpha(pixel)<128) continue
+      android.graphics.Color.colorToHSV(pixel,hsv)
+      totalSamples++
+      if(hsv[2]<0.32f) darkSamples++
+      if(hsv[1]<0.24f) continue
+      val hue=hsv[0]
+      val key=when {
+        hue>=190f && hue<265f -> "royal"
+        hue>=75f && hue<170f -> "emerald"
+        hue>=285f || hue<18f -> "rose"
+        hue>=18f && hue<75f -> "sunset"
+        hue>=265f && hue<285f -> "midnight"
+        else -> null
+      }
+      if(key!=null) counts[key]=(counts[key]?:0)+1
+    }
+    val dominant=counts.maxByOrNull { it.value }?.takeIf { it.value>0 }?.key
+      ?: if(totalSamples>0 && darkSamples*2>totalSamples) "midnight" else "minimal"
+    val ratio=bitmap.width.toFloat()/bitmap.height.toFloat()
+    val layout=when {
+      ratio>=1.35f -> "split"
+      ratio<=0.72f -> "classic"
+      else -> "editorial"
+    }
+    val artwork=if(totalSamples>0 && darkSamples*2>totalSamples) "diagonal" else "clean"
+    return StudioReferenceStyle(dominant,layout,artwork)
+  }
+}
 object StudioPromptEngine {
   fun create(prompt:String,businessName:String):StudioDesignPlan {
     val value=(prompt+" "+businessName).lowercase(Locale.ROOT).replace("-", " ")
@@ -314,9 +358,21 @@ fun BusinessDocumentStudioScreen(state:FinanceUiState,onBack:()->Unit) {
     if(prompt.isBlank()) { Toast.makeText(context,w("Describe the design first","پہلے مطلوبہ ڈیزائن کی تفصیل لکھیں"),Toast.LENGTH_SHORT).show(); return }
     designPrompt=prompt
     val plan=StudioPromptEngine.create(prompt,profile.businessName+" "+profile.tagline)
-    designId=plan.themeId;kind=plan.kind
+    val referenceBitmap=runCatching {
+      if(studioSampleImageUri.isNotBlank()) BitmapFactory.decodeFile(Uri.parse(studioSampleImageUri).path)
+      else studioSamplePdfPreview
+    }.getOrNull()
+    val referenceStyle=referenceBitmap?.let { StudioReferenceAnalyzer.analyze(it) }
+    if(referenceBitmap!=null && referenceBitmap!==studioSamplePdfPreview) referenceBitmap.recycle()
+    designId=referenceStyle?.themeId ?: plan.themeId
+    kind=plan.kind
     number=StudioDocumentNumber.create(profile.invoicePrefix,plan.kind,SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date()))
-    aiLayout=plan.layout;aiDesignDescription=plan.summary;aiPreviewVisible=true
+    aiLayout=referenceStyle?.layout ?: plan.layout
+    if(referenceStyle!=null) documentArtworkStyle=referenceStyle.artworkStyle
+    aiDesignDescription=if(referenceStyle!=null)
+      plan.summary+" • Uploaded reference palette and composition applied"
+    else plan.summary
+    aiPreviewVisible=true
   }
 
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
