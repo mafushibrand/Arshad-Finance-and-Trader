@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Transaction
@@ -71,7 +73,7 @@ fun LegacyStatsScreen(
     modifier = modifier
       .fillMaxSize()
       .padding(horizontal = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp)
+    verticalArrangement = Arrangement.spacedBy(12.dp)
   ) {
     // 1. Stats Header
     item {
@@ -373,18 +375,87 @@ fun LegacyStatsScreen(
       )
     }
 
-    val topExpenses = expenseTransactions.sortedByDescending { it.amount }.take(4)
+    val topExpenses = expenseTransactions
+      .filter { it.amount.isFinite() && it.amount > 0.0 }
+      .sortedWith(compareByDescending<Transaction> { it.amount }.thenByDescending { it.dateMillis })
+      .take(4)
     items(topExpenses, key = { it.id }) { tx ->
-      TransactionItemCard(
+      TopExpenseTransactionRow(
         transaction = tx,
         currencySymbol = uiState.currencySymbol,
-        onClick = { onTransactionClick(tx) },
-        appLanguage = uiState.appLanguage
+        onClick = { onTransactionClick(tx) }
       )
     }
 
     item {
       Spacer(modifier = Modifier.height(16.dp))
+    }
+  }
+}
+
+
+@Composable
+private fun TopExpenseTransactionRow(
+  transaction: Transaction,
+  currencySymbol: String,
+  onClick: () -> Unit
+) {
+  val dateLabel = java.text.SimpleDateFormat("dd MMM yyyy", Locale.US)
+    .format(java.util.Date(transaction.dateMillis))
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(16.dp))
+      .background(MaterialTheme.colorScheme.surface)
+      .clickable(onClick = onClick)
+      .padding(horizontal = 12.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Box(
+      modifier = Modifier
+        .size(40.dp)
+        .clip(CircleShape)
+        .background(ExpenseRedContainer),
+      contentAlignment = Alignment.Center
+    ) {
+      Text(
+        text = transaction.icon.ifBlank { "↗" },
+        fontSize = 18.sp
+      )
+    }
+    Spacer(Modifier.width(10.dp))
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+      Text(
+        text = transaction.title.ifBlank { transaction.category.ifBlank { "Expense" } },
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+      )
+      Text(
+        text = listOf(transaction.category, transaction.accountName)
+          .filter { it.isNotBlank() }.joinToString(" • "),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+      )
+    }
+    Spacer(Modifier.width(8.dp))
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+      Text(
+        text = String.format(Locale.US, "%s%,.2f", currencySymbol, transaction.amount),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = ExpenseRed,
+        maxLines = 1
+      )
+      Text(
+        text = dateLabel,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1
+      )
     }
   }
 }
