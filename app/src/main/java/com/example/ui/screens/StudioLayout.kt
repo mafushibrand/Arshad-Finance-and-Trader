@@ -34,7 +34,7 @@ internal object StudioLayouts {
   private const val PAPER = 0xFFFFFFFF
   private const val A4_WIDTH = 1240
   private const val A4_HEIGHT = 1754
-  const val TABLE_ROWS = 9
+  const val TABLE_ROWS = 8
 
   private fun tint(color: Int) = Color.rgb(
     (Color.red(color) + 255 * 8) / 9,
@@ -65,9 +65,18 @@ internal object StudioLayouts {
       val ink = if (darkFront) Color.WHITE else INK.toInt()
       val muted = if (darkFront) 0xFFE1EBF4.toInt() else MUTED.toInt()
       shape("front-rule", x, .47f, .12f, .012f, if (darkFront) Color.WHITE else theme.accent)
-      asset("front-mark", logo, x, .10f, .23f, .19f)
+      val panelLeft = if (right) .745f else .025f
+      if (split && photo.isBlank() && logo.isNotBlank()) {
+        asset("front-mark", logo, panelLeft, .28f, .23f, .44f)
+      } else {
+        asset("front-mark", logo, x, .10f, .23f, .19f)
+      }
       if (photo.isNotBlank()) {
-        asset("portrait", photo, if (split && !right) .035f else .74f, .23f, .21f, .49f)
+        asset("portrait", photo, if (split) panelLeft else .74f, .23f, .21f, .49f)
+      }
+      if (split && photo.isBlank() && logo.isBlank()) {
+        val initials = name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull() }.joinToString("")
+        text("front-monogram", initials, panelLeft + .046f, .41f, .145f, .20f, 33f, Color.WHITE, bold = true)
       }
       text("business-name", name, x, .30f, w, .16f, 25f, ink, bold = true)
       if (owner.isNotBlank() && !name.trim().equals(owner.trim(), ignoreCase = true)) {
@@ -149,23 +158,31 @@ internal object StudioLayouts {
         val inset = if (c.kind == StudioCanvasKind.QUOTATION) .02f else 0f
         text("customer", c.customer, left + inset, .294f, wide * .52f, .085f, 11f, INK.toInt(), StudioElementKind.CONTACT)
         text("details", c.details, right - wide * .38f, .294f, wide * .36f, .085f, 10f, MUTED.toInt())
+        val tableHeight = .038f * rows.size
         elements.add(StudioElement("items", StudioElementKind.TABLE, x = left, y = .405f, width = wide,
-          height = .365f, fontSize = 10f, zIndex = elements.size))
+          height = tableHeight, fontSize = 10f, zIndex = elements.size))
         if (index == last) {
-          shape("totals-panel", right - wide * .46f, .786f, wide * .46f, .147f, tint(theme.start))
-          val summary = buildList {
+          val summaryY = .435f + tableHeight
+          val summaryX = right - wide * .46f
+          val totalsLabels = buildList {
             add(w("Subtotal", "ذیلی کل") to studioMoney(c.totals.subtotal, c.currency))
             if (c.totals.discount != 0.0) add(w("Discount", "رعایت") to studioMoney(c.totals.discount, c.currency))
             if (c.totals.tax != 0.0) add(w("Tax", "ٹیکس") to studioMoney(c.totals.tax, c.currency))
-            add(w("Total", "کل رقم") to studioMoney(c.totals.grandTotal, c.currency))
-            if (c.kind != StudioCanvasKind.QUOTATION) {
-              add(w("Received", "وصول شدہ") to studioMoney(c.paid, c.currency))
-              add(w("Balance", "بقایا") to studioMoney(c.due, c.currency))
-            }
-          }.joinToString("\n") { (label, value) -> "$label  $value" }
-          text("totals", summary, right - wide * .43f, .80f, wide * .405f, .125f, 10f, INK.toInt(), StudioElementKind.TOTALS)
+          }
+          val breakdownHeight = totalsLabels.size * .020f
+          val totalY = summaryY + breakdownHeight + .008f
+          shape("totals-panel", summaryX, summaryY, wide * .46f, breakdownHeight + .092f, tint(theme.start))
+          text("totals", totalsLabels.joinToString("\n") { (label, value) -> "$label  $value" },
+            summaryX + .012f, summaryY + .006f, wide * .41f, breakdownHeight, 9f, MUTED.toInt(), StudioElementKind.TOTALS)
+          text("grand-total", w("Total", "کل رقم") + "  " + studioMoney(c.totals.grandTotal, c.currency),
+            summaryX + .012f, totalY, wide * .41f, .032f, 13f, theme.start, StudioElementKind.TOTALS, bold = true)
+          if (c.kind != StudioCanvasKind.QUOTATION) {
+            val payment = w("Received", "وصول شدہ") + "  " + studioMoney(c.paid, c.currency) + "\n" +
+              w("Balance", "بقایا") + "  " + studioMoney(c.due, c.currency)
+            text("balance", payment, summaryX + .012f, totalY + .037f, wide * .41f, .044f, 9f, INK.toInt(), StudioElementKind.TOTALS)
+          }
           text("footer", listOf(inlineNote, c.footer).filter(String::isNotBlank).joinToString("\n"),
-            left, .80f, wide * .45f, .12f, 10f, MUTED.toInt())
+            left, summaryY + .01f, wide * .45f, .12f, 10f, MUTED.toInt())
         }
       }.page(rows)
     }

@@ -129,7 +129,7 @@ internal object StudioLayoutDrawing {
 
   private fun table(canvas: Canvas, rows: List<List<String>>, width: Float, height: Float, accent: Int, pageWidth: Int, urdu: Boolean) {
     val ratios = listOf(.46f, .12f, .20f, .22f)
-    val rowHeight = height / (StudioLayouts.TABLE_ROWS + 1)
+    val rowHeight = height / rows.size.coerceAtLeast(1)
     val padding = width * .012f
     val paint = Paint()
     rows.forEachIndexed { index, row ->
