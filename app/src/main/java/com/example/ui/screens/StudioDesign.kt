@@ -293,4 +293,3 @@ internal object StudioCardBackgroundSpec {
   val styles = listOf("geometric", "diagonal", "ornamental", "clean")
   fun isValid(style:String) = style in styles
 }
-
