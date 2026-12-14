@@ -650,6 +650,7 @@ private fun StudioGeneratedPreview(
           if(letterheadFooter.isNotBlank()) Text(letterheadFooter,fontWeight=FontWeight.SemiBold,color=androidx.compose.ui.graphics.Color(theme.accent))
         }
       }
+      if(kind!="BUSINESS_CARD") Text((if(urdu)"پس منظر: " else "Background: ")+documentArtworkStyle,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
       Text(if(kind=="BUSINESS_CARD") (if(urdu)"آرٹ ورک: " else "Artwork: ")+cardBackgroundStyle else if(layout=="minimal")if(urdu)"سادہ اور صاف لے آؤٹ" else "Clean minimal layout" else if(layout=="bold")if(urdu)"نمایاں جدید لے آؤٹ" else "Bold modern layout" else if(urdu)"پریمیم ایڈیٹوریل لے آؤٹ" else "Premium editorial layout",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
