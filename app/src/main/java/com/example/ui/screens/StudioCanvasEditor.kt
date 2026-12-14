@@ -2,7 +2,10 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -16,6 +19,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +44,7 @@ internal fun StudioCanvasEditor(
   val page = remember(sheet, raw) { StudioLayoutEdits.apply(sheet, raw) }
   var selectedId by rememberSaveable(pageKey) { mutableStateOf("") }
   var dragging by remember { mutableStateOf<StudioElement?>(null) }
+  var showLayers by remember { mutableStateOf(false) }
   val selection = page.document.elements.firstOrNull { it.id == selectedId && it.visible }
   val shown = dragging ?: selection
   val context = LocalContext.current
@@ -76,23 +81,30 @@ internal fun StudioCanvasEditor(
             }
           }
           .pointerInput(pageKey) {
-            detectDragGestures(
-              onDragStart = { point ->
-                val x = point.x / size.width.coerceAtLeast(1)
-                val y = point.y / size.height.coerceAtLeast(1)
-                dragging = currentSelection?.takeIf { studioContains(it, x, y, ratio) }
-                  ?: studioHit(currentPage.document, x, y)
-                dragging?.let { selectedId = it.id }
-              },
-              onDragCancel = { dragging = null },
-              onDragEnd = {
-                dragging?.let(currentCommit)
+            awaitEachGesture {
+              val down = awaitFirstDown(requireUnconsumed = false)
+              val w = size.width.coerceAtLeast(1)
+              val h = size.height.coerceAtLeast(1)
+              val x = down.position.x / w
+              val y = down.position.y / h
+              val hit = currentSelection?.takeIf { studioContains(it, x, y, ratio) }
+                ?: studioHit(currentPage.document, x, y)
+                ?: return@awaitEachGesture
+              val start = awaitTouchSlopOrCancellation(down.id) { change, delta ->
+                dragging = hit.moveBy(delta.x / w, delta.y / h)
+                change.consume()
+              } ?: return@awaitEachGesture
+              selectedId = hit.id
+              try {
+                val finished = drag(start.id) { change ->
+                  val delta = change.positionChange()
+                  dragging = dragging?.moveBy(delta.x / w, delta.y / h)
+                  change.consume()
+                }
+                if (finished) dragging?.let(currentCommit)
+              } finally {
                 dragging = null
               }
-            ) { change, delta ->
-              val element = dragging ?: return@detectDragGestures
-              change.consume()
-              dragging = element.moveBy(delta.x / size.width.coerceAtLeast(1), delta.y / size.height.coerceAtLeast(1))
             }
           }
       ) {
@@ -115,6 +127,29 @@ internal fun StudioCanvasEditor(
     }
   }
 
+  Box {
+    TextButton(onClick = { showLayers = true }) { Text(w("Layers", "حصے")) }
+    DropdownMenu(expanded = showLayers, onDismissRequest = { showLayers = false }) {
+      page.document.elements.asReversed().forEach { element ->
+        val label = when (element.kind) {
+          StudioElementKind.TABLE -> w("Item table", "آئٹم ٹیبل")
+          StudioElementKind.TOTALS -> w("Totals", "مجموعی رقم")
+          StudioElementKind.SHAPE -> w("Decoration", "آرائش")
+          StudioElementKind.QR -> "QR"
+          StudioElementKind.LOGO, StudioElementKind.IMAGE -> w("Image", "تصویر")
+          else -> element.text.lineSequence().firstOrNull().orEmpty().take(36)
+        }
+        DropdownMenuItem(
+          text = { Text(if (element.visible) label else "$label • " + w("Hidden", "چھپا ہوا")) },
+          onClick = {
+            showLayers = false
+            if (!element.visible) change(element.copy(visible = true), "visible")
+            selectedId = element.id
+          }
+        )
+      }
+    }
+  }
   if (selection == null) {
     Text(w("Tap a block to edit it. Drag it to move.", "ترمیم کے لیے کسی حصے کو دبائیں اور منتقل کرنے کے لیے کھینچیں۔"),
       style = MaterialTheme.typography.bodySmall)

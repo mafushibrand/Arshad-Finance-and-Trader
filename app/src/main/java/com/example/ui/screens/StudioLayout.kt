@@ -109,7 +109,7 @@ internal object StudioLayouts {
         if (strong) shape("header-panel", 0f, 0f, 1f, .18f, theme.start)
         else if (style == "split" || style == "right") {
           shape("side-panel", if (style == "split") 0f else .93f, 0f, .07f, 1f, tint(theme.start))
-        } else shape("top-line", left, .045f, wide, .005f, theme.accent)
+        } else if (style != "minimal") shape("top-line", left, .045f, wide, .005f, theme.accent)
         val ink = if (strong) Color.WHITE else INK.toInt()
         val muted = if (strong) 0xFFE5EEF6.toInt() else MUTED.toInt()
         val logoWidth = if (c.logo.isBlank()) 0f else .095f

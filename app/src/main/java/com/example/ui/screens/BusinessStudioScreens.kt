@@ -54,7 +54,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   fun w(en:String,ur:String)=if(urdu)ur else en
   val profile=state.businessProfile
   var kind by rememberSaveable(initialKind) { mutableStateOf(initialKind) }
-  var designId by rememberSaveable { mutableStateOf("emerald") }
+  var designId by rememberSaveable { mutableStateOf("brand") }
   var number by rememberSaveable { mutableStateOf(StudioDocumentNumber.create(profile.invoicePrefix,"INV",SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date()))) }
   var customer by rememberSaveable { mutableStateOf("") }
   var phone by rememberSaveable { mutableStateOf("") }
@@ -122,10 +122,13 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   var loadingReference by remember { mutableStateOf(false) }
   val selectedTheme = if (referencePrimary != 0 && referenceAccent != 0) {
     StudioThemes.get(designId).copy(start = referencePrimary, end = referenceAccent, accent = referenceAccent)
-  } else StudioThemes.withBranding(designId, profile.brandPrimaryColorHex, profile.brandAccentColorHex)
+  } else if (designId == "brand") {
+    StudioThemes.withBranding("emerald", profile.brandPrimaryColorHex, profile.brandAccentColorHex)
+  } else StudioThemes.get(designId)
   var studioSampleImageUri by rememberSaveable { mutableStateOf("") }
   var studioSamplePdfUri by rememberSaveable { mutableStateOf("") }
   var studioSamplePdfPages by rememberSaveable { mutableIntStateOf(0) }
+  var studioSamplePdfPage by rememberSaveable { mutableIntStateOf(0) }
   var studioSamplePdfPreview by remember { mutableStateOf<Bitmap?>(null) }
   fun reflowCanvas() {
     canvasEdits.keys.filter { it.startsWith("$kind-") }.forEach { key ->
@@ -153,6 +156,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         studioSampleImageUri = ""
         studioSamplePdfUri = reference.uri
         studioSamplePdfPages = reference.pageCount
+        studioSamplePdfPage = 0
         studioSamplePdfPreview = reference.firstPage
         applyReference(style)
       } catch (failure: java.util.concurrent.CancellationException) {
@@ -194,16 +198,39 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       }
     }
   }
-  LaunchedEffect(studioSamplePdfUri) {
+  LaunchedEffect(studioSamplePdfUri, studioSamplePdfPage) {
     if (studioSamplePdfUri.isNotBlank() && studioSamplePdfPreview == null) {
       val reference = withContext(Dispatchers.IO) {
-        try { readStudioSamplePdf(File(requireNotNull(Uri.parse(studioSamplePdfUri).path))) }
+        try { readStudioSamplePdf(File(requireNotNull(Uri.parse(studioSamplePdfUri).path)), studioSamplePdfPage) }
         catch (failure: Exception) { null }
       }
       studioSamplePdfPages = reference?.pageCount ?: 0
       studioSamplePdfPreview = reference?.firstPage
     }
   }
+  fun useReferencePage(index: Int) {
+    val path = Uri.parse(studioSamplePdfUri).path ?: return
+    studioScope.launch {
+      loadingReference = true
+      try {
+        val (page, style) = withContext(Dispatchers.IO) {
+          val page = readStudioSamplePdf(File(path), index)
+          page to StudioReferenceAnalyzer.analyze(page.firstPage)
+        }
+        studioSamplePdfPreview = page.firstPage
+        studioSamplePdfPages = page.pageCount
+        studioSamplePdfPage = index
+        applyReference(style)
+      } catch (failure: java.util.concurrent.CancellationException) {
+        throw failure
+      } catch (failure: Exception) {
+        Toast.makeText(context, w("Could not open this page", "یہ صفحہ نہیں کھل سکا"), Toast.LENGTH_LONG).show()
+      } finally {
+        loadingReference = false
+      }
+    }
+  }
+
   fun importCardImage(picked: Uri?, update: (String) -> Unit) {
     if (picked != null) studioScope.launch {
       try {
@@ -244,7 +271,9 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     referenceAccent = obj.optInt("referenceAccent")
     studioSampleImageUri = obj.optString("sampleImageUri")
     val pdfUri = obj.optString("samplePdfUri")
-    if (pdfUri != studioSamplePdfUri) {
+    val pageIndex = obj.optInt("samplePdfPage", 0)
+    if (pdfUri != studioSamplePdfUri || pageIndex != studioSamplePdfPage) {
+      studioSamplePdfPage = pageIndex
       studioSamplePdfPreview = null
       studioSamplePdfPages = 0
       studioSamplePdfUri = pdfUri
@@ -341,7 +370,11 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     }
     }
     if (studioTab == "DESIGN" && showTemplateControls) {
-    Text(w("Palette", "رنگ"), fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Text(w("Palette", "رنگ"), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+      FilterChip(selected = designId == "brand", onClick = { designId = "brand"; referencePrimary = 0; referenceAccent = 0 },
+        label = { Text(w("Business colors", "کاروباری رنگ")) })
+    }
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
       StudioThemes.all.take(3).forEach { theme -> FilterChip(selected=designId==theme.id,onClick={designId=theme.id; referencePrimary=0; referenceAccent=0},label={Text(w(theme.label,theme.urduLabel))}) }
     }
@@ -381,16 +414,24 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         if(studioSamplePdfPreview != null) {
           Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-              Text(w("PDF reference • $studioSamplePdfPages pages • first page preview","PDF نمونہ • $studioSamplePdfPages صفحات • پہلے صفحے کا پیش منظر"),fontWeight=FontWeight.SemiBold)
-              ComposeImage(bitmap=studioSamplePdfPreview!!.asImageBitmap(),contentDescription=w("First page of uploaded PDF","اپ لوڈ کردہ PDF کا پہلا صفحہ"),modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
+              Text(w("PDF reference", "PDF نمونہ") + "  ${studioSamplePdfPage + 1} / $studioSamplePdfPages", fontWeight = FontWeight.SemiBold)
+              ComposeImage(bitmap=studioSamplePdfPreview!!.asImageBitmap(),contentDescription=w("Selected PDF page", "منتخب PDF صفحہ"),modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
+              if (studioSamplePdfPages > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { useReferencePage(studioSamplePdfPage - 1) }, enabled = !loadingReference && studioSamplePdfPage > 0) {
+                  Text(w("Use previous page", "پچھلا صفحہ استعمال کریں"))
+                }
+                OutlinedButton(onClick = { useReferencePage(studioSamplePdfPage + 1) }, enabled = !loadingReference && studioSamplePdfPage + 1 < studioSamplePdfPages) {
+                  Text(w("Use next page", "اگلا صفحہ استعمال کریں"))
+                }
+              }
               TextButton(onClick={studioSamplePdfUri="";studioSamplePdfPages=0;studioSamplePdfPreview=null;referencePrimary=0;referenceAccent=0}) { Text(w("Remove PDF reference","PDF نمونہ ہٹائیں")) }
             }
           }
         }
         Button(onClick = { applyDesignPrompt(designPrompt) }, enabled = designPrompt.isNotBlank() && !loadingReference,
           modifier = Modifier.fillMaxWidth()) { Text(w("Apply prompt", "پرامپٹ لگائیں")) }
-        Text(w("An uploaded image or the first PDF page sets the colors and layout of an editable template on this device.",
-          "اپ لوڈ کی گئی تصویر یا PDF کا پہلا صفحہ اس ڈیوائس پر قابلِ ترمیم ٹیمپلیٹ کے رنگ اور ترتیب طے کرتا ہے۔"),
+        Text(w("An image or selected PDF page supplies colors and layout for the editable canvas.",
+          "تصویر یا منتخب PDF صفحے سے قابلِ ترمیم کینوس کے رنگ اور ترتیب بنتے ہیں۔"),
           style = MaterialTheme.typography.bodySmall)
         if (loadingReference) LinearProgressIndicator(Modifier.fillMaxWidth())
       }
@@ -401,7 +442,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
       OutlinedButton(onClick={
         val name=draftTitle.ifBlank{customer.ifBlank{kind+" "+number}}
-        val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("referencePrimary",referencePrimary).put("referenceAccent",referenceAccent).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri) .put("cardEmail",cardEmail).put("cardWebsite",cardWebsite) .put("cardName", cardName).put("cardOwner", cardOwner).put("cardPhone", cardPhone).put("cardAddress", cardAddress)
+        val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("referencePrimary",referencePrimary).put("referenceAccent",referenceAccent).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri).put("samplePdfPage",studioSamplePdfPage) .put("cardEmail",cardEmail).put("cardWebsite",cardWebsite) .put("cardName", cardName).put("cardOwner", cardOwner).put("cardPhone", cardPhone).put("cardAddress", cardAddress)
           .put("cardTagline", cardTagline).put("cardLogo", cardLogo).put("cardPhoto", cardPhoto)
           .put("canvasEdits", JSONObject(canvasEdits.filterKeys { it.startsWith("$kind-") }))
         val arr=JSONArray();lines.forEach{arr.put(JSONObject().put("description",it.description).put("quantity",it.quantity).put("rate",it.rate))};obj.put("lines",arr)
