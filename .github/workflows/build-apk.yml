@@ -40,6 +40,7 @@ jobs:
           mkdir -p "$PROJECT_DIR/app/src/main/java/com/example/ui/screens"
           mkdir -p "$PROJECT_DIR/app/src/test/java/com/example/ui/screens"
           cp "$GITHUB_WORKSPACE/app/src/main/java/com/example/ui/screens/StudioCanvasModel.kt" "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/StudioCanvasModel.kt"
+          cp "$GITHUB_WORKSPACE/app/src/main/java/com/example/ui/screens/StudioCanvasEditor.kt" "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/StudioCanvasEditor.kt"
           cp "$GITHUB_WORKSPACE/app/src/test/java/com/example/ui/screens/StudioCanvasModelTest.kt" "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioCanvasModelTest.kt"
           echo "Synced editable canvas model and regression tests into the extracted build project."
 
