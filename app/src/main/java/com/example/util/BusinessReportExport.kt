@@ -73,35 +73,125 @@ object BusinessReportExport {
     val pdf = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
-    val margin = 38f
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF173D39.toInt(); textSize = 20f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF087B68.toInt(); textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF24323A.toInt(); textSize = 9f }
-    val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2E8F0.toInt(); strokeWidth = 1f }
-    var pageNumber = 0
-    var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, ++pageNumber).create())
-    var canvas = page.canvas
-    var y = 52f
-    canvas.drawText(title, margin, y, titlePaint); y += 23f
-    canvas.drawText(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()), margin, y, bodyPaint); y += 25f
-    rows.forEachIndexed { index, row ->
-      if (y > pageHeight - 48f) {
-        pdf.finishPage(page)
-        page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, ++pageNumber).create())
-        canvas = page.canvas
-        y = 48f
-      }
-      val paint = if (index == 0) headerPaint else bodyPaint
-      val text = row.joinToString("   •   ")
-      val maxChars = 105
-      text.chunked(maxChars).forEach { part ->
-        canvas.drawText(part, margin, y, paint)
-        y += if (index == 0) 19f else 16f
-      }
-      canvas.drawLine(margin, y - 5f, pageWidth - margin, y - 5f, linePaint)
-      y += 4f
+    val margin = 32f
+    val contentWidth = pageWidth - margin * 2f
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = 0xFF173D39.toInt()
+      textSize = 19f
+      typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
-    pdf.finishPage(page)
+    val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF64748B.toInt(); textSize = 8.5f }
+    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = 0xFFFFFFFF.toInt()
+      textSize = 8.5f
+      typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF24323A.toInt(); textSize = 8f }
+    val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF087B68.toInt() }
+    val alternateFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F6F5.toInt() }
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDCE5E3.toInt(); strokeWidth = 0.7f }
+    val columns = rows.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
+    val columnWidth = contentWidth / columns.toFloat()
+    val headers = rows.firstOrNull().orEmpty()
+    val dataRows = rows.drop(1)
+    var pageNumber = 0
+    var page: PdfDocument.Page? = null
+    var canvas: android.graphics.Canvas? = null
+    var y = 0f
+
+    fun wrapCell(value: String, paint: Paint, maxWidth: Float): List<String> {
+      var remaining = value.replace("\r", " ").replace("\n", " ").trim()
+      if (remaining.isBlank()) return listOf("")
+      val result = mutableListOf<String>()
+      while (remaining.isNotEmpty() && result.size < 4) {
+        val count = paint.breakText(remaining, true, maxWidth, null).coerceAtLeast(1)
+        var end = count.coerceAtMost(remaining.length)
+        if (end < remaining.length) {
+          val space = remaining.lastIndexOf(' ', end - 1)
+          if (space > 0) end = space
+        }
+        result += remaining.substring(0, end).trim()
+        remaining = remaining.substring(end).trimStart()
+      }
+      if (remaining.isNotEmpty() && result.isNotEmpty()) {
+        result[result.lastIndex] = result.last() + "…"
+      }
+      return result.ifEmpty { listOf("") }
+    }
+
+    fun drawTableHeader() {
+      val c = canvas ?: return
+      if (headers.isEmpty()) return
+      val rowTop = y
+      c.drawRoundRect(margin, rowTop, pageWidth - margin, rowTop + 28f, 5f, 5f, headerFill)
+      headers.forEachIndexed { index, value ->
+        val x = margin + index * columnWidth + 6f
+        wrapCell(value, headerPaint, columnWidth - 12f).take(2).forEachIndexed { line, text ->
+          c.drawText(text, x, rowTop + 11f + line * 9f, headerPaint)
+        }
+      }
+      y += 34f
+    }
+
+    fun beginPage() {
+      pageNumber += 1
+      page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+      canvas = page!!.canvas
+      val c = canvas!!
+      c.drawColor(0xFFFFFFFF.toInt())
+      c.drawText(title.take(72), margin, 34f, titlePaint)
+      c.drawText(
+        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()),
+        margin, 51f, metaPaint
+      )
+      c.drawLine(margin, 62f, pageWidth - margin, 62f, borderPaint)
+      y = 76f
+      drawTableHeader()
+    }
+
+    fun finishPage() {
+      val currentPage = page ?: return
+      val c = canvas ?: return
+      c.drawLine(margin, pageHeight - 34f, pageWidth - margin, pageHeight - 34f, borderPaint)
+      c.drawText("Arshad Finance • Page $pageNumber", margin, pageHeight - 20f, metaPaint)
+      pdf.finishPage(currentPage)
+      page = null
+      canvas = null
+    }
+
+    beginPage()
+    if (dataRows.isEmpty()) {
+      canvas!!.drawText("No records available for this report.", margin, y + 12f, bodyPaint)
+      y += 28f
+    } else {
+      dataRows.forEachIndexed { rowIndex, row ->
+        val cells = (0 until columns).map { row.getOrNull(it).orEmpty() }
+        val wrapped = cells.map { wrapCell(it, bodyPaint, columnWidth - 12f) }
+        val lineCount = wrapped.maxOfOrNull { it.size } ?: 1
+        val rowHeight = maxOf(24f, lineCount * 10f + 12f)
+        if (y + rowHeight > pageHeight - 48f) {
+          finishPage()
+          beginPage()
+        }
+        val c = canvas!!
+        if (rowIndex % 2 == 1) {
+          c.drawRect(margin, y, pageWidth - margin, y + rowHeight, alternateFill)
+        }
+        wrapped.forEachIndexed { column, lines ->
+          val x = margin + column * columnWidth + 6f
+          lines.forEachIndexed { line, text ->
+            c.drawText(text, x, y + 13f + line * 10f, bodyPaint)
+          }
+          if (column > 0) {
+            val dividerX = margin + column * columnWidth
+            c.drawLine(dividerX, y, dividerX, y + rowHeight, borderPaint)
+          }
+        }
+        y += rowHeight
+        c.drawLine(margin, y, pageWidth - margin, y, borderPaint)
+      }
+    }
+    finishPage()
     val file = File(context.cacheDir, ReportExportFormat.fileName(title, "pdf"))
     file.outputStream().use { pdf.writeTo(it) }
     pdf.close()
