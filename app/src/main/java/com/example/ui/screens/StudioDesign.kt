@@ -102,7 +102,8 @@ internal object StudioReferenceAnalyzer {
       else -> "classic"
     }
     val artwork=if(totalSamples>0 && darkSamples*2>totalSamples) "diagonal" else "clean"
-    val color = samples[dominant]?.second ?: return StudioReferenceStyle(dominant, layout, artwork)
+    val color = samples[dominant]?.second
+      ?: return StudioReferenceStyle(dominant, layout, artwork, 0xFF333333.toInt(), 0xFF666666.toInt())
     AColor.colorToHSV(color, hsv)
     hsv[2] = hsv[2].coerceAtMost(0.43f)
     val primary = AColor.HSVToColor(hsv)

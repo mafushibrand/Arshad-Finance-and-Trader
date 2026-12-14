@@ -179,7 +179,7 @@ internal object StudioRenderer {
     }
   }
 
-private fun renderLetterhead(context:Context,shop:String,shopPhone:String,shopAddress:String,number:String,body:String,urdu:Boolean,theme:StudioTheme,logoUri:String,customFooter:String="",layoutStyle:String="editorial",artworkStyle:String="geometric"): Bitmap {
+private fun renderLetterhead(context:Context,shop:String,shopPhone:String,shopAddress:String,number:String,body:String,urdu:Boolean,theme:StudioTheme,logoUri:String,customFooter:String="",layoutStyle:String="editorial",artworkStyle:String="geometric"): List<Bitmap> {
     // A4 portrait canvas at 150 dpi. Keep the page grid independent from the
     // preview card so the exported PDF is a proper stationery page.
     val width=1240
@@ -232,11 +232,10 @@ private fun renderLetterhead(context:Context,shop:String,shopPhone:String,shopAd
     val headerText=if(darkHeader)theme.start else AColor.WHITE
     val logo=image(context,logoUri.takeIf{it.isNotBlank()}?.let(Uri::parse))
     val hasLogo=logo!=null
-    val textX=if(hasLogo)286f else if(layoutStyle=="split")430f else margin
+    val textX=when { layoutStyle=="split" -> 430f; hasLogo -> 286f; else -> margin }
     val textWidth=(width-textX-margin).toInt().coerceAtLeast(300)
 
     if(logo!=null) {
-      val logoBox=RectF(78f,92f,238f,252f)
       c.drawRoundRect(RectF(68f,82f,248f,262f),24f,24f,
         Paint(Paint.ANTI_ALIAS_FLAG).apply{color=if(darkHeader)AColor.WHITE else 0x22FFFFFF})
       val scale=minOf(144f/logo.width,144f/logo.height)
@@ -250,11 +249,11 @@ private fun renderLetterhead(context:Context,shop:String,shopPhone:String,shopAd
     val businessPaint=paint(48f,headerText,true)
     val contactPaint=paint(25f,if(darkHeader)0xFF53616A.toInt() else 0xFFF0F4F5.toInt())
     val businessName=shop.ifBlank{if(urdu)"آپ کا کاروبار" else "YOUR BUSINESS"}
-    val nameHeight=layout(c,businessName,businessPaint,textX,104f,textWidth,urdu)
+    val nameHeight=layout(c,businessName,businessPaint,textX,104f,textWidth,urdu,maxLines=2)
     val contact=listOf(shopPhone,shopAddress).filter{it.isNotBlank()}.joinToString("   •   ")
     if(contact.isNotBlank()) {
       val contactY=(104f+nameHeight+24f).coerceAtLeast(205f)
-      layout(c,contact,contactPaint,textX,contactY,textWidth,urdu)
+      layout(c,contact,contactPaint,textX,contactY,textWidth,urdu,maxLines=2)
     }
     if(layoutStyle=="minimal" || layoutStyle=="classic") {
       c.drawLine(margin,386f,width-margin,386f,accent)
@@ -267,55 +266,50 @@ private fun renderLetterhead(context:Context,shop:String,shopPhone:String,shopAd
     layout(c,meta,metaPaint,margin,414f,width-(margin*2).toInt(),urdu)
     c.drawLine(margin,472f,width-margin,472f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFE1E6E9.toInt();strokeWidth=2f})
 
-    val bodyTop=520f
-    val footerTop=1600f
-    if(body.isNotBlank()) {
-      // Measure first, then reduce the font only when needed to keep the
-      // complete message inside the printable A4 writing area.
-      var bodySize=35f
-      var bodyPaint=paint(bodySize,0xFF28343A.toInt())
-      var measured=StaticLayout.Builder.obtain(body.trim(),0,body.trim().length,bodyPaint,(width-(margin*2).toInt()))
-        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-        .setTextDirection(if(urdu)android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL else android.text.TextDirectionHeuristics.LTR)
-        .setIncludePad(true).setLineSpacing(8f,1.12f)
-        .setMaxLines(LetterheadPageSpec.BODY_MAX_LINES)
-        .setEllipsize(android.text.TextUtils.TruncateAt.END).build()
-      while(measured.height>footerTop.toInt()-bodyTop.toInt()-70 && bodySize>22f) {
-        bodySize-=2f
-        bodyPaint=paint(bodySize,0xFF28343A.toInt())
-        measured=StaticLayout.Builder.obtain(body.trim(),0,body.trim().length,bodyPaint,(width-(margin*2).toInt()))
-          .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-          .setTextDirection(if(urdu)android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL else android.text.TextDirectionHeuristics.LTR)
-          .setIncludePad(true).setLineSpacing(6f,1.08f)
-          .setMaxLines(LetterheadPageSpec.BODY_MAX_LINES)
-          .setEllipsize(android.text.TextUtils.TruncateAt.END).build()
-      }
-      c.save()
-      c.clipRect(margin,bodyTop,width-margin,footerTop-70f)
-      c.translate(margin,bodyTop)
-      measured.draw(c)
-      c.restore()
-    } else {
-      // A reusable blank letterhead has a generous writing area and subtle
-      // guides, not an empty page with a large artificial title.
-      val guide=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEFF2F3.toInt();strokeWidth=2f}
-      var y=650f
-      while(y<footerTop-90f) { c.drawLine(margin,y,width-margin,y,guide);y+=142f }
-    }
-
-    // Footer is pinned to the same baseline on every design, with enough
-    // contrast and padding for print and WhatsApp sharing.
+    val bodyTop = 520f
+    val footerTop = 1600f
     c.drawRect(0f,footerTop,width.toFloat(),height.toFloat(),pale)
     c.drawRect(0f,footerTop,width.toFloat(),footerTop+7f,accent)
     val footerLine=listOf(customFooter,shopPhone,shopAddress).filter{it.isNotBlank()}.joinToString("   •   ")
 
-    val footerPaint=paint(22f,0xFF56636B.toInt())
-    layout(c,footerLine,footerPaint,margin,footerTop+52f,width-(margin*2).toInt(),urdu)
-    return bmp
+    val footerPaint = paint(22f, 0xFF56636B.toInt())
+    val textAreaWidth = width - (margin * 2).toInt()
+    layout(c, footerLine, footerPaint, margin, footerTop + 40f, textAreaWidth, urdu, maxLines = 3)
+
+    if (body.isBlank()) return listOf(bmp)
+    val bodyPaint = paint(35f, 0xFF28343A.toInt())
+    val measured = StaticLayout.Builder.obtain(body, 0, body.length, bodyPaint, textAreaWidth)
+      .setTextDirection(if (urdu) android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL else android.text.TextDirectionHeuristics.LTR)
+      .setIncludePad(true)
+      .setLineSpacing(8f, 1.12f)
+      .build()
+    val bodyHeight = (footerTop - bodyTop - 60f).toInt()
+    val pages = mutableListOf<Bitmap>()
+    var firstLine = 0
+    try {
+      while (firstLine < measured.lineCount) {
+        val top = measured.getLineTop(firstLine)
+        val lastLine = minOf(measured.getLineForVertical(top + bodyHeight), measured.lineCount - 1)
+        val endLine = if (measured.getLineBottom(lastLine) <= top + bodyHeight) lastLine + 1 else maxOf(firstLine + 1, lastLine)
+        val bottom = measured.getLineTop(endLine)
+        val page = checkNotNull(bmp.copy(Bitmap.Config.ARGB_8888, true))
+        pages.add(page)
+        Canvas(page).apply {
+          clipRect(margin, bodyTop, width - margin, bodyTop + bottom - top)
+          translate(margin, bodyTop - top)
+          measured.draw(this)
+        }
+        firstLine = endLine
+      }
+      return pages
+    } finally {
+      bmp.recycle()
+    }
   }
+
   fun renderDocument(context:Context,shop:String,shopPhone:String,shopAddress:String,kind:String,number:String,customer:String,customerPhone:String,customerAddress:String,lines:List<StudioLine>,advance:Double,note:String,currency:String,urdu:Boolean,themeId:String,discountAmount:Double,taxRatePercent:Double,validityDays:String,terms:String,themeOverride:StudioTheme?=null,logoUri:String="",billPaymentStatus:String="UNPAID",billDueDate:String="",letterheadFooter:String="",layoutStyle:String="editorial",artworkStyle:String="geometric"): List<Bitmap> {
     val theme=themeOverride ?: StudioThemes.get(themeId)
-    if (kind == "LETTERHEAD") return listOf(renderLetterhead(context,shop,shopPhone,shopAddress,number,note,urdu,theme,logoUri,letterheadFooter,layoutStyle,artworkStyle))
+    if (kind == "LETTERHEAD") return renderLetterhead(context,shop,shopPhone,shopAddress,number,note,urdu,theme,logoUri,letterheadFooter,layoutStyle,artworkStyle)
     val totals=StudioDocumentMath.calculate(lines,discountAmount,taxRatePercent);val total=totals.grandTotal;val due=StudioMath.due(total,advance);val width=1200;val height=1600+lines.size*175+note.length*3+terms.length*3
     val bmp=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val c=Canvas(bmp);c.drawColor(AColor.WHITE)
     val header=Paint(Paint.ANTI_ALIAS_FLAG).apply {shader=LinearGradient(0f,0f,width.toFloat(),280f,intArrayOf(theme.start,theme.end),null,Shader.TileMode.CLAMP)}
