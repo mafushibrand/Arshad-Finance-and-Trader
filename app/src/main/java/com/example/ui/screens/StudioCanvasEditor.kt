@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -16,7 +17,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import android.graphics.Bitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -38,6 +42,7 @@ fun StudioCanvasEditor(
     phone: String,
     address: String,
     logoUri: String,
+    qrBitmap: Bitmap?,
     urdu: Boolean
 ) {
     val context = LocalContext.current
@@ -103,6 +108,7 @@ fun StudioCanvasEditor(
                     Modifier.offset(x = pageWidth * element.x, y = pageHeight * element.y)
                         .width(pageWidth * element.width)
                         .height(pageHeight * element.height)
+                        .graphicsLayer { rotationZ = element.rotation }
                         .then(if (isSelected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)) else Modifier)
                         .clickable { selectedId = element.id }
                         .pointerInput(element.id, pageWidth, pageHeight) {
@@ -124,8 +130,14 @@ fun StudioCanvasEditor(
                                     if (logoUri.isNotBlank()) AsyncImage(model = logoUri, contentDescription = "Business logo", modifier = Modifier.fillMaxSize())
                                     else Text("LOGO", color = Color(element.color.toInt()), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
-                                StudioElementKind.QR -> Box(Modifier.fillMaxSize().background(Color.White).border(1.dp, Color.DarkGray), contentAlignment = Alignment.Center) {
-                                    Text("QR", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                                StudioElementKind.QR -> {
+                                    if (qrBitmap != null) {
+                                        Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = if (urdu) "رابطہ محفوظ کرنے کا QR کوڈ" else "Scan to save business contact", modifier = Modifier.fillMaxSize())
+                                    } else {
+                                        Box(Modifier.fillMaxSize().background(Color.White).border(1.dp, Color.DarkGray), contentAlignment = Alignment.Center) {
+                                            Text("QR", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                    }
                                 }
                                 StudioElementKind.CONTACT -> Text(
                                     text = when (element.id) {
