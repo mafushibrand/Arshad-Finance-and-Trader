@@ -5,11 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,6 +90,7 @@ fun ShopAccountsDialog(
     Card(
       modifier = Modifier
         .fillMaxWidth()
+        .heightIn(max = 720.dp)
         .clip(RoundedCornerShape(24.dp))
         .testTag("shop_accounts_dialog"),
       colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -358,39 +361,64 @@ fun ShopAccountsDialog(
         Spacer(modifier = Modifier.height(8.dp))
 
         initialCustomSlots.forEachIndexed { index, slot ->
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+          BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
           ) {
-            OutlinedTextField(
-              value = slot.first,
-              onValueChange = { newTitle ->
-                initialCustomSlots[index] = Pair(newTitle, slot.second)
-              },
-              label = { Text("Account Name") },
-              placeholder = { Text("e.g. HBL / JazzCash 2") },
-              textStyle = InputFieldStyles.textStyle,
-              colors = InputFieldStyles.colors(),
-              modifier = Modifier.weight(1f),
-              singleLine = true
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            OutlinedTextField(
-              value = slot.second,
-              onValueChange = { newVal ->
-                initialCustomSlots[index] = Pair(slot.first, newVal)
-              },
-              label = { Text("Number / IBAN") },
-              placeholder = { Text("03001234567") },
-              textStyle = InputFieldStyles.textStyle,
-              colors = InputFieldStyles.colors(),
-              modifier = Modifier.weight(1.2f),
-              singleLine = true
-            )
-            IconButton(onClick = { initialCustomSlots.removeAt(index) }) {
-              Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
+            if (maxWidth < 420.dp) {
+              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                  value = slot.first,
+                  onValueChange = { newTitle -> initialCustomSlots[index] = Pair(newTitle, slot.second) },
+                  label = { Text("Account Name") },
+                  placeholder = { Text("e.g. HBL / JazzCash 2") },
+                  textStyle = InputFieldStyles.textStyle,
+                  colors = InputFieldStyles.colors(),
+                  modifier = Modifier.fillMaxWidth(),
+                  singleLine = true
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  OutlinedTextField(
+                    value = slot.second,
+                    onValueChange = { newVal -> initialCustomSlots[index] = Pair(slot.first, newVal) },
+                    label = { Text("Number / IBAN") },
+                    placeholder = { Text("03001234567") },
+                    textStyle = InputFieldStyles.textStyle,
+                    colors = InputFieldStyles.colors(),
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                  )
+                  IconButton(onClick = { initialCustomSlots.removeAt(index) }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
+                  }
+                }
+              }
+            } else {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                  value = slot.first,
+                  onValueChange = { newTitle -> initialCustomSlots[index] = Pair(newTitle, slot.second) },
+                  label = { Text("Account Name") },
+                  placeholder = { Text("e.g. HBL / JazzCash 2") },
+                  textStyle = InputFieldStyles.textStyle,
+                  colors = InputFieldStyles.colors(),
+                  modifier = Modifier.weight(1f),
+                  singleLine = true
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                OutlinedTextField(
+                  value = slot.second,
+                  onValueChange = { newVal -> initialCustomSlots[index] = Pair(slot.first, newVal) },
+                  label = { Text("Number / IBAN") },
+                  placeholder = { Text("03001234567") },
+                  textStyle = InputFieldStyles.textStyle,
+                  colors = InputFieldStyles.colors(),
+                  modifier = Modifier.weight(1.2f),
+                  singleLine = true
+                )
+                IconButton(onClick = { initialCustomSlots.removeAt(index) }) {
+                  Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
+                }
+              }
             }
           }
         }

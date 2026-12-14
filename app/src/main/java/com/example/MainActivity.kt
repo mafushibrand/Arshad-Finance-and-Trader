@@ -103,7 +103,7 @@ fun FinanceApp(
   val layoutDir = if (uiState.appLanguage == AppLanguage.URDU) LayoutDirection.Rtl else LayoutDirection.Ltr
   androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { viewModel.refreshSubscription(); onPauseOrDispose { } }
   if(uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode &&
-    (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess)) {
+    (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess) && uiState.selectedTab != FinanceTab.DEVELOPER_CONSOLE) {
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
       if(uiState.selectedTab==FinanceTab.THEME) {
         com.example.ui.screens.ThemeSettingsScreen(uiState,selectedTheme,onThemeSelected) { viewModel.selectTab(FinanceTab.HOME) }
@@ -116,7 +116,8 @@ fun FinanceApp(
         {viewModel.selectTab(FinanceTab.THEME)},
         {id,name,phone,photo,description,done->viewModel.personalUpdateContact(id,name,phone,photo,description,done)},
         {id,done->viewModel.personalDeleteContact(id,done)},
-        {viewModel.selectTab(FinanceTab.TRANSLATOR)})
+        {viewModel.selectTab(FinanceTab.TRANSLATOR)},
+        {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)})
       if(uiState.showTrialLockDialog) com.example.ui.dialogs.SubscriptionDialog(uiState.subscriptionState,uiState.appLanguage,
         {viewModel.closeTrialLockDialog()}, {uri,done->viewModel.importEntitlement(uri,done)},
         {viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA);viewModel.closeTrialLockDialog()},
@@ -322,6 +323,19 @@ fun FinanceApp(
         FinanceTab.HOME_SLIDERS -> { com.example.ui.screens.HomeSliderManagerScreen(uiState) }
         FinanceTab.DOCUMENT_STUDIO -> { com.example.ui.screens.BusinessDocumentStudioScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.BUSINESS_CARD_STUDIO -> { com.example.ui.screens.BusinessCardMakerScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
+        FinanceTab.DEVELOPER_CONSOLE -> {
+          com.example.ui.screens.DeveloperConsoleScreen(
+            state = uiState.subscriptionState,
+            language = uiState.appLanguage,
+            ownerPinConfigured = viewModel.ownerPinConfigured(),
+            validateOwnerPin = { pin -> viewModel.validateOwnerPin(pin) },
+            onSetDeveloperAccess = { enabled -> viewModel.setDeveloperAccess(enabled) },
+            onUpdatePricing = { monthly, yearly -> viewModel.updateDeveloperPricing(monthly, yearly) },
+            onSaveMerchant = { title, contact, jazz, iban -> viewModel.updateDeveloperMerchant(title, contact, jazz, iban) },
+            onUsePersonalKhata = { viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA) },
+            onBack = { viewModel.selectTab(FinanceTab.HOME) }
+          )
+        }
         FinanceTab.THEME -> { com.example.ui.screens.ThemeSettingsScreen(uiState,selectedTheme,onThemeSelected) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.TRANSLATOR -> { com.example.ui.screens.TranslationCenterScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.SETTINGS -> {

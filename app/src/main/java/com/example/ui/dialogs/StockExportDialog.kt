@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -94,6 +95,10 @@ fun StockExportDialog(
     Surface(
       modifier = Modifier
         .fillMaxWidth(0.95f)
+        // Keep the export sheet inside the available screen height. Its content
+        // remains scrollable, so the format and download actions never fall
+        // below the visible dialog on shorter phones or with large font sizes.
+        .heightIn(max = 720.dp)
         .clip(RoundedCornerShape(24.dp))
         .testTag("stock_export_dialog"),
       color = MaterialTheme.colorScheme.surface
