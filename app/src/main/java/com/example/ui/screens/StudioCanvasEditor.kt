@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,7 +38,7 @@ fun StudioCanvasEditor(
     logoUri: String,
     urdu: Boolean
 ) {
-    val context = LocalContext.current
+    val context = LocalContext.current\n    val density = LocalDensity.current
     val canvasKind = remember(kind) {
         when (kind) {
             "BUSINESS_CARD" -> StudioCanvasKind.BUSINESS_CARD
@@ -89,7 +89,7 @@ fun StudioCanvasEditor(
         BoxWithConstraints(
             Modifier.fillMaxWidth().aspectRatio(aspect.coerceIn(.5f, 2.2f))
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(document.backgroundColor))
+                .background(Color(document.backgroundColor.toInt()))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
         ) {
             val pageWidth = maxWidth
@@ -104,7 +104,7 @@ fun StudioCanvasEditor(
                         .pointerInput(element.id, pageWidth, pageHeight) {
                             detectDragGestures { change, drag ->
                                 change.consume()
-                                updateElement(element.moveBy(drag.x / size.width.coerceAtLeast(1), drag.y / size.height.coerceAtLeast(1)))
+                                updateElement(element.moveBy(drag.x / with(density) { pageWidth.toPx() }.coerceAtLeast(1f), drag.y / with(density) { pageHeight.toPx() }.coerceAtLeast(1f)))
                                 selectedId = element.id
                             }
                         }
@@ -118,7 +118,7 @@ fun StudioCanvasEditor(
                             when (element.kind) {
                                 StudioElementKind.LOGO -> {
                                     if (logoUri.isNotBlank()) AsyncImage(model = logoUri, contentDescription = "Business logo", modifier = Modifier.fillMaxSize())
-                                    else Text("LOGO", color = Color(element.color), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    else Text("LOGO", color = Color(element.color.toInt()), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                                 StudioElementKind.QR -> Box(Modifier.fillMaxSize().background(Color.White).border(1.dp, Color.DarkGray), contentAlignment = Alignment.Center) {
                                     Text("QR", color = Color.Black, fontWeight = FontWeight.ExtraBold)
