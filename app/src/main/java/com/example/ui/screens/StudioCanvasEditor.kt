@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -101,6 +102,7 @@ fun StudioCanvasEditor(
                         .width(pageWidth * element.width)
                         .height(pageHeight * element.height)
                         .then(if (isSelected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)) else Modifier)
+                        .clickable { selectedId = element.id }
                         .pointerInput(element.id, pageWidth, pageHeight) {
                             detectDragGestures { change, drag ->
                                 change.consume()
@@ -158,12 +160,17 @@ fun StudioCanvasEditor(
 
         Text(if (urdu) "کسی عنصر کو منتخب کریں، پھر اسے کینوس پر کھینچ کر منتقل کریں۔" else "Select an element, then drag it on the canvas to reposition it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0xFFFFFFFFL, 0xFFF4F0E8L, 0xFF102D2AL, 0xFF172033L).forEach { color ->
+                FilterChip(selected = document.backgroundColor == color, onClick = { document = document.copy(backgroundColor = color) }, label = { Text(if (color == 0xFFFFFFFFL) "White" else if (color == 0xFFF4F0E8L) "Ivory" else if (color == 0xFF102D2AL) "Dark" else "Navy") })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
                 val id = "text-${System.currentTimeMillis()}"
                 val element = StudioElement(id, StudioElementKind.TEXT, if (urdu) "نیا متن" else "New text", x=.12f, y=.78f, width=.55f, height=.10f, zIndex=(document.elements.maxOfOrNull { it.zIndex } ?: 0)+1, color=0xFF172033)
                 document = document.add(element); selectedId = id
             }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text(if (urdu) "متن" else "Text") }
-            OutlinedButton(onClick = { selected?.let { document = document.duplicate(it.id, "copy-${System.currentTimeMillis()}") } }, enabled = selected != null, modifier = Modifier.weight(1f)) { Icon(Icons.Default.ContentCopy, null); Text(if (urdu) "نقل" else "Duplicate") }
+            OutlinedButton(onClick = { selected?.let { val id = "copy-${System.currentTimeMillis()}"; document = document.duplicate(it.id, id); selectedId = id } }, enabled = selected != null, modifier = Modifier.weight(1f)) { Icon(Icons.Default.ContentCopy, null); Text(if (urdu) "نقل" else "Duplicate") }
             OutlinedButton(onClick = { selected?.let { document = document.remove(it.id); selectedId = document.elements.firstOrNull()?.id.orEmpty() } }, enabled = selected != null, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Delete, null); Text(if (urdu) "حذف" else "Delete") }
         }
         if (selected != null) {
