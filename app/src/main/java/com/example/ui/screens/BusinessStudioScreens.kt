@@ -564,6 +564,7 @@ private fun StudioGeneratedPreview(
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
       Text(if(urdu)"ڈیزائن کا پیش نظارہ" else "Design preview",fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
       Text(description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+      StudioCanvasEditor(kind=kind,business=business,owner=owner,phone=phone,address=address,logoUri=logoUri,qrBitmap=qrPreview,urdu=urdu)
       if(kind!="BUSINESS_CARD" && logoUri.isNotBlank()) {
         AsyncImage(model=logoUri,contentDescription=if(urdu)"کاروباری لوگو" else "Business logo",modifier=Modifier.size(52.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
       }
