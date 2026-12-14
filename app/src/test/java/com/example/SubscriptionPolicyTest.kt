@@ -78,4 +78,12 @@ class SubscriptionPolicyTest {
     assertEquals(350,configured.yearlyPricePkr/12)
   }
 
+
+  @Test fun developerAccessCanBeClearedForLogoutAndProcessRestart() {
+    val temporary = SubscriptionState(developerAccess = true)
+    assertTrue(temporary.hasBusinessAccess)
+    val cleared = SubscriptionPolicy.clearDeveloperAccess(temporary)
+    assertFalse(cleared.developerAccess)
+    assertFalse(cleared.hasBusinessAccess)
+  }
 }
