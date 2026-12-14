@@ -18,7 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,7 +40,8 @@ fun StudioCanvasEditor(
     logoUri: String,
     urdu: Boolean
 ) {
-    val context = LocalContext.current\n    val density = LocalDensity.current
+    val context = LocalContext.current
+    val density = LocalDensity.current
     val canvasKind = remember(kind) {
         when (kind) {
             "BUSINESS_CARD" -> StudioCanvasKind.BUSINESS_CARD
