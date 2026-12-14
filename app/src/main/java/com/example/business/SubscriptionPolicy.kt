@@ -15,6 +15,8 @@ object SubscriptionPolicy {
   const val YEAR_SAVING = 600
   const val YEAR_DISCOUNT = "16.67%"
   private const val PUBLIC_KEY = "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxURvFpR++2yLLrtm12gmFHpOmG+Xzc2HthW/yKso59OjAVootDVNRs9v+UaL65d1wlu4Hyfi6Q5ofzF41inLENVjD5xJNPohtFEdZ4HxLHTHKRHjjFWxIDshGdmtYMPO9mho0M0P33A9KzOxB1R6eGf1NV+NTwtF/kJMnjW4X3lUi+aqOAWKxMoAeB6J90HJ7ovo32X89dZ80593jF9IdYORzGFURcPLW3kWdg4K5JiRkeTMUY3Bipl7N3oKzvdTgrMDp8d8do5CgQeME476gNhpBcHUFE/1OSEz3n4qbMwo1997SNZcPMyo3FUJICjTQ51Dpa/gYOrmcVtB/v9XFfHJWM48xrU0TH9xa8qKBnOlsOK4zlipyp3mPwKYBjHUrQ507PShr9Lw/nxBf2kqX9Gd26HH0v1cTvrIZKAassfOBeBbiUcKsrj6icqdK2tWRXpFELFj5/vSik2QNwKgjeWrvW2FWJWMye+f5w4ZBONwY8hTBy60ebEQQK2x69sFAgMBAAE="
+  fun clearDeveloperAccess(s: SubscriptionState): SubscriptionState = s.copy(developerAccess = false)
+
   fun allowed(s: SubscriptionState, now: Long): Boolean {
     if (s.developerAccess) return true
     if (s.isSimulatedLocked || s.clockBlocked || now + 300_000L < s.lastSeenMillis) return false
