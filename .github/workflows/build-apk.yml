@@ -33,6 +33,16 @@ jobs:
           echo "Project root: $PROJECT_DIR"
           grep -RInE 'compileSdk|targetSdk|distributionUrl' "$PROJECT_DIR" --include='*.gradle.kts' --include='gradle-wrapper.properties' --include='libs.versions.toml' || true
 
+      - name: Overlay canonical maintained Kotlin sources and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Keep the legacy archive for build metadata/resources, but compile the
+          # maintained repository source instead of silently building stale screens.
+          cp -a "$GITHUB_WORKSPACE/app/src/main/java/." "$PROJECT_DIR/app/src/main/java/"
+          cp -a "$GITHUB_WORKSPACE/app/src/test/." "$PROJECT_DIR/app/src/test/"
+          echo "Canonical repository Kotlin sources and tests are now in the APK project."
+
       - name: Sync editable canvas model and tests into APK source tree
         shell: bash
         run: |
