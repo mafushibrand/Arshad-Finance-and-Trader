@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.61-final-source.zip" app/src app/build.gradle.kts app/proguard-rules.pro build.gradle.kts settings.gradle.kts gradle.properties gradle
+          zip -qr "$GITHUB_WORKSPACE/ArshadFinance-4.9.61-final-source.zip" app/src app/build.gradle.kts app/proguard-rules.pro build.gradle.kts settings.gradle.kts gradle.properties gradle .env.example
 
       - name: Upload maintained Android source
         uses: actions/upload-artifact@v4

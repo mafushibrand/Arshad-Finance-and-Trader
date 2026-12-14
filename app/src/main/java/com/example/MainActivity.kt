@@ -343,6 +343,7 @@ fun FinanceApp(
             uiState = uiState,
             onOpenShopProfile = { viewModel.openShopProfileDialog() },
             onOpenShopAccounts = { viewModel.openShopAccountsDialog() },
+            onOpenAccounts = { viewModel.selectTab(FinanceTab.ACCOUNTS) },
             onAddAccountClick = { viewModel.openAddAccountDialog() },
             onOpenIndustryCatalog = { viewModel.openIndustryCatalogDialog() },
             onLoadDemoData = { viewModel.loadPakistaniBusinessDemo() },
