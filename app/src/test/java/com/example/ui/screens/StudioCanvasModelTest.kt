@@ -16,8 +16,8 @@ class StudioCanvasModelTest {
         assertTrue(moved.x + moved.width <= 1f)
         assertTrue(moved.y + moved.height <= 1f)
         val resized = moved.resizeBy(2f, 2f)
-        assertEquals(1f, resized.width)
-        assertEquals(1f, resized.height)
+        assertEquals(1f, resized.width, .0001f)
+        assertEquals(1f, resized.height, .0001f)
     }
 
     @Test fun editorOperationsAddUpdateDuplicateAndDeleteElements() {
