@@ -33,6 +33,17 @@ jobs:
           echo "Project root: $PROJECT_DIR"
           grep -RInE 'compileSdk|targetSdk|distributionUrl' "$PROJECT_DIR" --include='*.gradle.kts' --include='gradle-wrapper.properties' --include='libs.versions.toml' || true
 
+      - name: Sync editable canvas model and tests into APK source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/example/ui/screens"
+          mkdir -p "$PROJECT_DIR/app/src/test/java/com/example/ui/screens"
+          cp "$GITHUB_WORKSPACE/app/src/main/java/com/example/ui/screens/StudioCanvasModel.kt" "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/StudioCanvasModel.kt"
+          cp "$GITHUB_WORKSPACE/app/src/main/java/com/example/ui/screens/StudioCanvasEditor.kt" "$PROJECT_DIR/app/src/main/java/com/example/ui/screens/StudioCanvasEditor.kt"
+          cp "$GITHUB_WORKSPACE/app/src/test/java/com/example/ui/screens/StudioCanvasModelTest.kt" "$PROJECT_DIR/app/src/test/java/com/example/ui/screens/StudioCanvasModelTest.kt"
+          echo "Synced editable canvas model and regression tests into the extracted build project."
+
       - name: Archive extracted source for complete catalogue implementation
         shell: bash
         run: |
