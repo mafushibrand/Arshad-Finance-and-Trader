@@ -100,7 +100,7 @@ object BusinessReportExport {
     var y = 0f
 
     fun wrapCell(value: String, paint: Paint, maxWidth: Float): List<String> {
-      var remaining = value.replace("\\r", " ").replace("\\n", " ").trim()
+      var remaining = value.replace("\r", " ").replace("\n", " ").trim()
       if (remaining.isBlank()) return listOf("")
       val result = mutableListOf<String>()
       while (remaining.isNotEmpty() && result.size < 4) {
