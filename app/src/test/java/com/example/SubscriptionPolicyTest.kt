@@ -65,4 +65,17 @@ class SubscriptionPolicyTest {
     assertEquals(600,SubscriptionPolicy.MONTHLY*12-SubscriptionPolicy.YEARLY)
     assertEquals("16.67%",SubscriptionPolicy.YEAR_DISCOUNT)
   }
+  @Test fun ownerDeveloperAccessUnlocksOnlyWhenExplicitlyEnabled() {
+    val expired=SubscriptionState(trialStartedMillis=now-31*SubscriptionPolicy.DAY)
+    assertFalse(SubscriptionPolicy.allowed(expired,now))
+    assertTrue(SubscriptionPolicy.allowed(expired.copy(developerAccess=true),now))
+    assertFalse(SubscriptionPolicy.allowed(expired.copy(developerAccess=false),now))
+  }
+  @Test fun ownerConfiguredPlanPricesAreStoredOnSubscriptionState() {
+    val configured=SubscriptionState(monthlyPricePkr=450,yearlyPricePkr=4200)
+    assertEquals(450,configured.monthlyPricePkr)
+    assertEquals(4200,configured.yearlyPricePkr)
+    assertEquals(350,configured.yearlyPricePkr/12)
+  }
+
 }

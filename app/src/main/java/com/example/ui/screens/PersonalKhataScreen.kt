@@ -53,7 +53,8 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
   onTheme:()->Unit = {},
   updateContact:(String,String,String,String,String,(String?)->Unit)->Unit = {_,_,_,_,_,done->done("Update unavailable")},
   deleteContact:(String,(String?)->Unit)->Unit = {_,done->done("Delete unavailable")},
-  onTranslator:()->Unit = {}) {
+  onTranslator:()->Unit = {},
+  onDeveloperConsole:()->Unit = {}) {
   var query by remember {mutableStateOf("")};var newPerson by remember {mutableStateOf(false)};var openedPersonId by remember {mutableStateOf("")}
   var selected by remember {mutableStateOf("")};var direction by remember {mutableStateOf("GAVE")}
   var name by remember {mutableStateOf("")};var phone by remember {mutableStateOf("")};var description by remember {mutableStateOf("")}
@@ -86,8 +87,9 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
       }}
       item {Card {Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(if(state.appMode!=com.example.data.model.AppMode.PERSONAL_KHATA && !state.subscriptionState.hasBusinessAccess)state.word("Business access expired","کاروباری رسائی ختم ہو گئی") else state.word("Need a shop?","دکان کے لیے چاہیے؟"),style=MaterialTheme.typography.titleLarge)
-        Text(if(state.subscriptionState.clockBlocked)state.word("Correct your phone date to restore business access.","کاروباری رسائی کے لیے فون کی تاریخ درست کریں۔") else state.word("30 days free, then Rs. 300/month or Rs. 3,000/year. Personal Khata is free.","۳۰ دن مفت، پھر ۳۰۰ روپے ماہانہ یا ۳۰۰۰ روپے سالانہ۔ ذاتی کھاتہ مفت ہے۔"))
+        Text(if(state.subscriptionState.clockBlocked)state.word("Correct your phone date to restore business access.","کاروباری رسائی کے لیے فون کی تاریخ درست کریں۔") else state.word("30 days free, then Rs. ${state.subscriptionState.monthlyPricePkr}/month or Rs. ${state.subscriptionState.yearlyPricePkr}/year. Personal Khata is free.","۳۰ دن مفت، پھر ماہانہ ${state.subscriptionState.monthlyPricePkr} روپے یا سالانہ ${state.subscriptionState.yearlyPricePkr} روپے۔ ذاتی کھاتہ مفت ہے۔"))
         Button(onClick=onBusiness,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp).testTag("personal_business_upgrade")){Text(state.word("Plans & payment / Start shop","پلان اور ادائیگی / دکان شروع کریں"))}
+        TextButton(onClick=onDeveloperConsole,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Icon(Icons.Default.AdminPanelSettings,null);Text(state.word("Owner / Developer Console","مالک / ڈیولپر کنسول"))}
       }}}
       if(openedPerson!=null) {
         val ledgerEntries=state.businessRecords.filter { it.kind=="PERSONAL_ENTRY" && it.party==openedPerson.id && !it.archived }

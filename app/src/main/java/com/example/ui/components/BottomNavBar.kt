@@ -48,7 +48,7 @@ fun BottomNavBar(
     if (!personal && features.roznamcha) NavBarChoice(if (urdu) "روزنامچہ" else "Roznamcha", Icons.Default.MenuBook,
       selectedTab == FinanceTab.ROZNAMCHA, "nav_tab_roznamcha") { onTabSelected(FinanceTab.ROZNAMCHA) }
     NavBarChoice(if (urdu) "مزید" else "More", Icons.Default.MoreHoriz,
-      selectedTab in listOf(FinanceTab.SETTINGS, FinanceTab.REPORTS, FinanceTab.PLANNER, FinanceTab.PURCHASES, FinanceTab.OPERATIONS, FinanceTab.HOME_SLIDERS, FinanceTab.THEME, FinanceTab.TRANSLATOR, FinanceTab.DOCUMENT_STUDIO, FinanceTab.BUSINESS_CARD_STUDIO) || (!personal && selectedTab == FinanceTab.ACCOUNTS),
+      selectedTab in listOf(FinanceTab.SETTINGS, FinanceTab.REPORTS, FinanceTab.PLANNER, FinanceTab.PURCHASES, FinanceTab.OPERATIONS, FinanceTab.HOME_SLIDERS, FinanceTab.THEME, FinanceTab.TRANSLATOR, FinanceTab.DOCUMENT_STUDIO, FinanceTab.BUSINESS_CARD_STUDIO, FinanceTab.DEVELOPER_CONSOLE) || (!personal && selectedTab == FinanceTab.ACCOUNTS),
       "nav_finance") { sheet = "finance" }
   }
   if (sheet.isNotEmpty()) {
@@ -74,6 +74,7 @@ fun BottomNavBar(
           MenuDestination("Home sliders & demo", "ہوم سلائیڈرز اور ڈیمو", Icons.Default.ViewCarousel, FinanceTab.HOME_SLIDERS, "nav_home_sliders", urdu) { sheet = ""; onTabSelected(FinanceTab.HOME_SLIDERS) }
           MenuDestination("Invoice, Quotation & Bill", "انوائس، کوٹیشن اور بل", Icons.Default.ReceiptLong, FinanceTab.DOCUMENT_STUDIO, "nav_document_studio", urdu) { sheet = ""; onTabSelected(FinanceTab.DOCUMENT_STUDIO) }
           MenuDestination("Business Card Maker", "بزنس کارڈ میکر", Icons.Default.Business, FinanceTab.BUSINESS_CARD_STUDIO, "nav_business_card_studio", urdu) { sheet = ""; onTabSelected(FinanceTab.BUSINESS_CARD_STUDIO) }
+          MenuDestination("Owner / Developer Console", "مالک / ڈیولپر کنسول", Icons.Default.AdminPanelSettings, FinanceTab.DEVELOPER_CONSOLE, "nav_developer_console", urdu) { sheet = ""; onTabSelected(FinanceTab.DEVELOPER_CONSOLE) }
         }
         Spacer(Modifier.height(24.dp))
       }

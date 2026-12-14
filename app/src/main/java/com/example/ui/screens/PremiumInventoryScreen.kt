@@ -191,6 +191,7 @@ fun InventoryScreen(
   var sortMenuOpen by remember { mutableStateOf(false) }
   var insightsExpanded by rememberSaveable { mutableStateOf(false) }
   var showMovementProductPicker by remember { mutableStateOf(false) }
+  var movementProductSearch by rememberSaveable { mutableStateOf("") }
   val context = LocalContext.current
   val isUrdu = uiState.appLanguage == AppLanguage.URDU
   val products = uiState.inventoryItems.filter { !it.barcode.startsWith("SRV-") }
@@ -286,7 +287,7 @@ runCatching {
     BackHandler { advanced=false }
     val movements=uiState.stockMovements.sortedByDescending { it.createdAt }
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-      TextButton(onClick={advanced=false},modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp)){Icon(Icons.Default.ArrowBack,null);Spacer(Modifier.width(8.dp));Text(uiState.word("Back to stock overview","اسٹاک خلاصے پر واپس"))}
+      if (!showMovementProductPicker) TextButton(onClick={advanced=false;showMovementProductPicker=false},modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp)){Icon(Icons.Default.ArrowBack,null);Spacer(Modifier.width(8.dp));Text(uiState.word("Back to stock overview","اسٹاک خلاصے پر واپس"))}
       PremiumPage(uiState.word("Stock movement history","اسٹاک کی مکمل تاریخ"),uiState.word("Every recorded stock increase, sale, adjustment and removal","اسٹاک میں ہر اضافہ، فروخت، تبدیلی اور اخراج"),Icons.Default.Warehouse,Modifier.weight(1f),
         action=uiState.word("Add movement","اسٹاک موومنٹ شامل کریں"),onAction={showMovementProductPicker=true}) {
         item { OutlinedButton(onClick=onDownloadStockClick,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.FileDownload,null);Spacer(Modifier.width(7.dp));Text(uiState.word("Download stock list","اسٹاک لسٹ ڈاؤن لوڈ کریں"))} }
@@ -312,12 +313,40 @@ runCatching {
           }
         }
       }
-      if(showMovementProductPicker) AlertDialog(onDismissRequest={showMovementProductPicker=false},title={Text(uiState.word("Choose product for stock movement","اسٹاک موومنٹ کے لیے پروڈکٹ منتخب کریں"))},text={
-        Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-          if(products.isEmpty()) Text(uiState.word("Add a product first to record stock movement.","اسٹاک موومنٹ کے لیے پہلے پروڈکٹ شامل کریں۔"))
-          products.forEach { product -> TextButton(onClick={showMovementProductPicker=false;onQuickAdjustClick(product)},modifier=Modifier.fillMaxWidth()) { Text("${product.name} • ${product.currentStock} ${product.unit}") } }
+      if(showMovementProductPicker) {
+        BackHandler { showMovementProductPicker=false }
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+          Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick={showMovementProductPicker=false}) { Icon(Icons.Default.ArrowBack,contentDescription=uiState.word("Back","واپس")) }
+            Column(Modifier.weight(1f)) {
+              Text(uiState.word("Add stock movement","اسٹاک موومنٹ شامل کریں"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+              Text(uiState.word("Choose the product to adjust its stock","اسٹاک تبدیل کرنے کے لیے پروڈکٹ منتخب کریں"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
+          if(products.isEmpty()) {
+            EmptyList(uiState.word("No products available","کوئی پروڈکٹ موجود نہیں"),uiState.word("Add a product before recording a stock movement.","اسٹاک موومنٹ درج کرنے سے پہلے پروڈکٹ شامل کریں۔"),Icons.Default.Inventory2)
+          } else {
+            SearchBox(movementProductSearch,uiState.word("Search product or barcode","پروڈکٹ یا بارکوڈ تلاش کریں")) { movementProductSearch=it }
+            val movementProducts=products.filter { product -> val detail=runCatching { JSONObject(product.detailsJson) }.getOrDefault(JSONObject()); val localizedName=if(isUrdu) detail.optString("nameUrdu",detail.optString("urduName",product.name)) else detail.optString("nameEnglish",product.name); val localizedCategory=if(isUrdu) detail.optString("categoryUrdu",product.category) else detail.optString("categoryEnglish",product.category); movementProductSearch.isBlank() || localizedName.contains(movementProductSearch,true) || product.name.contains(movementProductSearch,true) || product.barcode.contains(movementProductSearch,true) || localizedCategory.contains(movementProductSearch,true) || product.category.contains(movementProductSearch,true) }
+            if(movementProducts.isEmpty()) {
+              EmptyList(uiState.word("No matching products","کوئی متعلقہ پروڈکٹ نہیں"),uiState.word("Try another product name, barcode or category.","دوسرا نام، بارکوڈ یا قسم تلاش کریں۔"),Icons.Default.Search)
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+              items(movementProducts,key={it.id}) { product ->
+                Card(modifier=Modifier.fillMaxWidth().clickable { showMovementProductPicker=false;onQuickAdjustClick(product) },shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
+                  Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primaryContainer) { Icon(Icons.Default.Inventory2,null,Modifier.padding(10.dp),tint=MaterialTheme.colorScheme.primary) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) { val detail=runCatching { JSONObject(product.detailsJson) }.getOrDefault(JSONObject()); val localizedName=if(isUrdu) detail.optString("nameUrdu",detail.optString("urduName",product.name)) else detail.optString("nameEnglish",product.name); val localizedCategory=if(isUrdu) detail.optString("categoryUrdu",product.category) else detail.optString("categoryEnglish",product.category); Text(localizedName.ifBlank { product.name },fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis);Text(localizedCategory.ifBlank { product.category }+" • "+product.barcode,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(horizontalAlignment=Alignment.End) { Text(String.format(Locale.US,"%.2f",product.currentStock),fontWeight=FontWeight.Bold);Text(product.unit,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.primary)
+                  }
+                }
+              }
+            }
+          }
         }
-      },confirmButton={TextButton(onClick={showMovementProductPicker=false}){Text(uiState.word("Close","بند کریں"))}},dismissButton={if(products.isEmpty())TextButton(onClick={showMovementProductPicker=false}){Text(uiState.word("Cancel","منسوخ"))}})
+      }
     }
     return
   }
