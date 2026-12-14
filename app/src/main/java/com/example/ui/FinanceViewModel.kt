@@ -1076,7 +1076,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
   fun logoutUser() {
     ownerVerified=false;_ownerAuthRequired.value=true
-    _subscriptionState.value=_subscriptionState.value.copy(developerAccess=false)
+    _subscriptionState.value=com.example.business.SubscriptionPolicy.clearDeveloperAccess(_subscriptionState.value)
     preferences.write("subscription",_subscriptionState.value)
     _userAccount.value = _userAccount.value.copy(
       isLoggedIn = false,
