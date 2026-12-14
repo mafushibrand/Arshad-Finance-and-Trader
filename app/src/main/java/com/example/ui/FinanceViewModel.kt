@@ -1087,14 +1087,17 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     if(!pin.matches(Regex("[0-9]{4,8}"))) return false
     val p=getApplication<Application>().getSharedPreferences("owner_security",android.content.Context.MODE_PRIVATE)
     val now=System.currentTimeMillis()
-    if(now<p.getLong("blockedUntil",0L))return false
+    val attemptState=OwnerPinAttemptState(p.getInt("failed",0),p.getLong("blockedUntil",0L))
+    if(OwnerPinAttemptPolicy.isLocked(attemptState,now)) return false
     val fresh=!p.contains("pinHash")
     val salt=if(fresh) ByteArray(16).also {java.security.SecureRandom().nextBytes(it)} else android.util.Base64.decode(p.getString("pinSalt", ""),android.util.Base64.DEFAULT)
     val spec=javax.crypto.spec.PBEKeySpec(pin.toCharArray(),salt,120000,256)
     val digest=try {javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded}finally{spec.clearPassword()}
     val valid=fresh || java.security.MessageDigest.isEqual(digest,android.util.Base64.decode(p.getString("pinHash",""),android.util.Base64.DEFAULT))
-    if(valid){val e=p.edit().putInt("failed",0).putLong("blockedUntil",0);if(fresh)e.putString("pinHash",android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP)).putString("pinSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));check(e.commit());ownerVerified=true;_userRole.value=UserRole.OWNER;_ownerAuthRequired.value=false;return true}
-    val failures=p.getInt("failed",0)+1;p.edit().putInt("failed",failures).putLong("blockedUntil",if(failures>=5)now+60_000L else 0).commit();return false
+    val attempt=OwnerPinAttemptPolicy.record(attemptState,valid,now)
+    if(valid){val e=p.edit().putInt("failed",attempt.state.failedAttempts).putLong("blockedUntil",attempt.state.blockedUntilMillis);if(fresh)e.putString("pinHash",android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP)).putString("pinSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));check(e.commit());ownerVerified=true;_userRole.value=UserRole.OWNER;_ownerAuthRequired.value=false;return true}
+    check(p.edit().putInt("failed",attempt.state.failedAttempts).putLong("blockedUntil",attempt.state.blockedUntilMillis).commit())
+    return false
   }
   fun setUserRole(role: UserRole) {
     if(role==UserRole.OWNER && !ownerVerified) return
