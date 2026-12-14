@@ -153,4 +153,7 @@ dependencies {
 }
 
 // Forward recording to the test worker, so screenshots are real artifacts.
-tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach { systemProperty("roborazzi.test.record", "true") }
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+  systemProperty("roborazzi.test.record", "true")
+  systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+}
