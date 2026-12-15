@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import com.example.business.isServiceItem
 import com.example.business.saleUnit
+import com.example.ui.components.studioTypesLabel
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -50,7 +51,8 @@ fun PosCounterScreen(
   onOpenStock: () -> Unit = {},
   onOpenReports: () -> Unit = {},
   onOpenAccounts: () -> Unit = {},
-  onOpenSettings: () -> Unit = {}
+  onOpenSettings: () -> Unit = {},
+  onOpenStudio: (() -> Unit)? = null
 ) {
   var advanced by rememberSaveable { mutableStateOf(false) }
   var showClassic by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +64,7 @@ fun PosCounterScreen(
         LegacyPosCounterScreen(uiState = uiState, onCompleteSale = onCompleteSale, onAddNewProduct = onAddNewProduct, onAddToCart = onAddToCart, onUpdateCartQty = onUpdateCartQty, onClearCart = onClearCart, modifier = Modifier.weight(1f))
       }
     } else {
-      PosToolsDashboard(uiState, onBack={advanced=false}, onAddProduct=onAddNewProduct, onClassic={showClassic=true}, onOpenStock=onOpenStock, onOpenReports=onOpenReports, onOpenAccounts=onOpenAccounts, onOpenSettings=onOpenSettings, onResumeCart=onResumeCart)
+      PosToolsDashboard(uiState, onBack={advanced=false}, onAddProduct=onAddNewProduct, onClassic={showClassic=true}, onOpenStock=onOpenStock, onOpenReports=onOpenReports, onOpenAccounts=onOpenAccounts, onOpenSettings=onOpenSettings, onResumeCart=onResumeCart, onOpenStudio=onOpenStudio)
     }
     return
   }
@@ -128,7 +130,8 @@ private fun PosToolsDashboard(
   onOpenReports: () -> Unit,
   onOpenAccounts: () -> Unit,
   onOpenSettings: () -> Unit,
-  onResumeCart: ((String,(String?)->Unit)->Unit)? = null
+  onResumeCart: ((String,(String?)->Unit)->Unit)? = null,
+  onOpenStudio: (() -> Unit)? = null
 ) {
   var tab by rememberSaveable { mutableIntStateOf(0) }
   var selectedInvoice by remember { mutableStateOf<Invoice?>(null) }
@@ -142,7 +145,7 @@ private fun PosToolsDashboard(
       FilterChip(selected=tab==0,onClick={tab=0},label={Text(state.word("More Tools","مزید ٹولز"))})
       FilterChip(selected=tab==1,onClick={tab=1},label={Text(state.word("Details Views","تفصیلی منظر"))})
     }
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.weight(1f).fillMaxWidth().testTag("pos_more_tools_scroll").verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
       if(tab==0) {
         Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(24.dp)) {
           Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -160,6 +163,8 @@ private fun PosToolsDashboard(
           Metric(state.word("Cart items","کارٹ آئٹمز"),state.cartItemCount.toString(),MaterialTheme.colorScheme.primaryContainer,Modifier.weight(1f))
         }
         Text(state.word("Quick actions","فوری کام"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+        if (onOpenStudio != null) PosToolAction(state.word("Business Studio", "بزنس اسٹوڈیو"),
+          studioTypesLabel(state.appLanguage == AppLanguage.URDU), Icons.Default.ReceiptLong, onOpenStudio)
         PosToolAction(state.word("Add product / service","پروڈکٹ / سروس شامل کریں"),state.word("Create or update your sales catalogue","اپنا سیلز کیٹلاگ بنائیں یا اپ ڈیٹ کریں"),Icons.Default.AddBox,onAddProduct)
         PosToolAction(state.word("Stock & inventory","اسٹاک اور انوینٹری"),state.word("Check stock, movement history and valuation","اسٹاک، موومنٹ ہسٹری اور مالیت دیکھیں"),Icons.Default.Inventory2,onOpenStock)
         PosToolAction(state.word("Business reports","کاروباری رپورٹس"),state.word("Review sales, expenses and performance","فروخت، اخراجات اور کارکردگی دیکھیں"),Icons.Default.Insights,onOpenReports)

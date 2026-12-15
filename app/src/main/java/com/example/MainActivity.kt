@@ -260,7 +260,8 @@ fun FinanceApp(
             onClearCart = { viewModel.clearCart() },
             onHoldCart={name,done->viewModel.holdCart(name,done)},onResumeCart={id,done->viewModel.resumeCart(id,done)},
             onOpenStock={viewModel.selectTab(FinanceTab.STOCK)},onOpenReports={viewModel.selectTab(FinanceTab.REPORTS)},
-            onOpenAccounts={viewModel.selectTab(FinanceTab.ACCOUNTS)},onOpenSettings={viewModel.selectTab(FinanceTab.SETTINGS)}
+            onOpenAccounts={viewModel.selectTab(FinanceTab.ACCOUNTS)},onOpenSettings={viewModel.selectTab(FinanceTab.SETTINGS)},
+            onOpenStudio={viewModel.selectTab(FinanceTab.DOCUMENT_STUDIO)}
           )
         }
 

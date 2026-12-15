@@ -28,7 +28,8 @@ data class StudioElement(
     val fontSize: Float = 14f,
     val color: Long = 0xFF172033,
     val bold: Boolean = false,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val originalColor: Long? = null
 ) {
     fun normalized(): StudioElement {
         val minimum = when {
@@ -110,6 +111,7 @@ data class StudioCanvasDocument(
                     put("color", element.color.toString())
                     put("bold", element.bold)
                     put("visible", element.visible)
+                    element.originalColor?.let { put("originalColor", it.toString()) }
                 })
             }
         })
@@ -136,7 +138,8 @@ data class StudioCanvasDocument(
                         fontSize = item.optDouble("fontSize", 14.0).toFloat(),
                         color = item.optString("color", "4279900692").toLongOrNull() ?: 0xFF172033,
                         bold = item.optBoolean("bold"),
-                        visible = item.optBoolean("visible", true)
+                        visible = item.optBoolean("visible", true),
+                        originalColor = item.optString("originalColor").toLongOrNull()
                     ).normalized()
                 }.getOrNull()
             }

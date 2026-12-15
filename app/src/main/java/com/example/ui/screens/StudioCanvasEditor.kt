@@ -19,6 +19,8 @@ import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +47,9 @@ internal fun StudioCanvasEditor(
   urdu: Boolean,
   onEdit: (String, String) -> Unit,
   requestedPage: Int = 0,
+  history: Map<String, StudioEditTimeline> = emptyMap(),
+  onHistoryStep: (String, Boolean) -> Unit = { _, _ -> },
+  onSave: (() -> Unit)? = null,
   onPreview: () -> Unit
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
@@ -57,6 +62,9 @@ internal fun StudioCanvasEditor(
   var selectedId by rememberSaveable(pageKey) { mutableStateOf("") }
   var dragging by remember { mutableStateOf<StudioElement?>(null) }
   var showLayers by remember { mutableStateOf(false) }
+  var showAdd by remember { mutableStateOf(false) }
+  var hexColor by remember(pageKey) { mutableStateOf<String?>(null) }
+  var replaceAsset by remember(pageKey) { mutableStateOf<String?>(null) }
   var editingText by remember(pageKey) { mutableStateOf<StudioElement?>(null) }
   var textDraft by remember(pageKey) { mutableStateOf("") }
   fun openText(element: StudioElement) {
@@ -78,10 +86,15 @@ internal fun StudioCanvasEditor(
     if (uri != null) scope.launch {
       try {
         val saved = withContext(Dispatchers.IO) { persistStudioSampleImage(context, uri) }
-        val id = java.util.UUID.randomUUID().toString()
-        change(StudioElement(id, StudioElementKind.IMAGE, assetUri = saved, x = .1f, y = .2f, width = .26f, height = .25f,
-          zIndex = (page.document.elements.maxOfOrNull { it.zIndex } ?: 0) + 1))
-        selectedId = id
+        val existing = page.document.elements.firstOrNull { it.id == replaceAsset }
+        replaceAsset = null
+        val element = existing?.copy(assetUri = saved) ?: StudioElement(
+          java.util.UUID.randomUUID().toString(), StudioElementKind.IMAGE, assetUri = saved,
+          x = .1f, y = .2f, width = .26f, height = .25f,
+          zIndex = (page.document.elements.maxOfOrNull { it.zIndex } ?: 0) + 1
+        )
+        change(element, "assetUri")
+        selectedId = element.id
       } catch (error: java.util.concurrent.CancellationException) {
         throw error
       } catch (error: Exception) {
@@ -95,6 +108,20 @@ internal fun StudioCanvasEditor(
   val accent = MaterialTheme.colorScheme.primary
   val ratio = page.document.pageWidth.toFloat() / page.document.pageHeight
 
+  fun applyPendingText() {
+    editingText?.let { change(it.copy(text = textDraft), "text") }
+    editingText = null
+  }
+  val timeline = history[pageKey]
+  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    TextButton(onClick = { editingText = null; onHistoryStep(pageKey, false) }, enabled = timeline?.canUndo == true) {
+      Text(w("Undo", "واپس"))
+    }
+    TextButton(onClick = { editingText = null; onHistoryStep(pageKey, true) }, enabled = timeline?.canRedo == true) {
+      Text(w("Redo", "دوبارہ"))
+    }
+    if (onSave != null) TextButton(onClick = { applyPendingText(); onSave() }) { Text(w("Save", "محفوظ کریں")) }
+  }
   if (base.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     TextButton(onClick = { index = pageIndex - 1 }, enabled = pageIndex > 0) { Text(w("Previous", "پچھلا")) }
     Text(if (page.document.kind == StudioCanvasKind.BUSINESS_CARD) {
@@ -103,14 +130,14 @@ internal fun StudioCanvasEditor(
       textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     TextButton(onClick = { index = pageIndex + 1 }, enabled = pageIndex < base.lastIndex) { Text(w("Next", "اگلا")) }
   }
-  editingText?.let { element ->
+  if (editingText != null) {
     ElevatedCard(Modifier.fillMaxWidth()) {
       Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(textDraft, { textDraft = it }, Modifier.fillMaxWidth().testTag("studio_layer_text"),
           label = { Text(w("Edit selected text", "منتخب متن میں ترمیم")) }, minLines = 1, maxLines = 4)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
           TextButton(onClick = { editingText = null }) { Text(w("Cancel", "منسوخ")) }
-          Button(onClick = { change(element.copy(text = textDraft), "text"); editingText = null }) { Text(w("Apply", "لگائیں")) }
+          Button(onClick = ::applyPendingText) { Text(w("Apply", "لگائیں")) }
         }
       }
     }
@@ -179,17 +206,17 @@ internal fun StudioCanvasEditor(
   Box {
     TextButton(onClick = { showLayers = true }) { Text(w("Layers", "حصے")) }
     DropdownMenu(expanded = showLayers, onDismissRequest = { showLayers = false }) {
-      page.document.elements.asReversed().filter { it.id != REFERENCE_BACKGROUND }.forEach { element ->
+      page.document.elements.asReversed().forEach { element ->
         val label = when (element.kind) {
           StudioElementKind.TABLE -> w("Item table", "آئٹم ٹیبل")
           StudioElementKind.TOTALS -> w("Totals", "مجموعی رقم")
-          StudioElementKind.SHAPE -> w("Decoration", "آرائش")
+          StudioElementKind.SHAPE -> if (element.id.startsWith("eraser-")) w("Erased area", "مٹائی ہوئی جگہ") else w("Decoration", "آرائش")
           StudioElementKind.QR -> "QR"
-          StudioElementKind.LOGO, StudioElementKind.IMAGE -> w("Image", "تصویر")
+          StudioElementKind.LOGO, StudioElementKind.IMAGE -> if (element.id == REFERENCE_BACKGROUND) w("Reference artwork", "نمونے کا آرٹ ورک") else w("Image", "تصویر")
           else -> element.text.lineSequence().firstOrNull().orEmpty().take(36)
         }
         DropdownMenuItem(
-          text = { Text(if (element.visible) label else "$label • " + w("Hidden", "چھپا ہوا")) },
+          text = { Text(if (element.visible) label else "$label • " + w("Removed · tap to restore", "مٹا دیا گیا · بحال کریں")) },
           onClick = {
             showLayers = false
             if (!element.visible) change(element.copy(visible = true), "visible")
@@ -200,16 +227,31 @@ internal fun StudioCanvasEditor(
       }
     }
   }
+  val colorTarget = selection
+  hexColor?.let { entered ->
+    if (colorTarget != null) {
+      val color = entered.trim().removePrefix("#").takeIf { it.length == 6 && it.all { char -> char in "0123456789abcdefABCDEF" } }
+        ?.toLong(16)?.or(0xFF000000L)
+      OutlinedTextField(entered, { hexColor = it.take(8) }, Modifier.fillMaxWidth(),
+        label = { Text(w("Custom color (hex)", "حسب مرضی رنگ (Hex)")) }, singleLine = true)
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton(onClick = { hexColor = null }) { Text(w("Cancel", "منسوخ")) }
+        Button(onClick = { if (color != null) change(colorTarget.copy(color = color), "color"); hexColor = null }, enabled = color != null) {
+          Text(w("Apply color", "رنگ لگائیں"))
+        }
+      }
+    }
+  }
   if (selection == null) {
     Text(w("Tap a block to edit it. Drag it to move.", "ترمیم کے لیے کسی حصے کو دبائیں اور منتقل کرنے کے لیے کھینچیں۔"),
       style = MaterialTheme.typography.bodySmall)
   } else {
     if (selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT)) {
       Text(w("Text size", "متن کا سائز"), style = MaterialTheme.typography.labelMedium)
-      Slider(selection.fontSize.coerceIn(3f, 96f), { change(selection.copy(fontSize = it), "fontSize") }, valueRange = 3f..96f)
+      StudioSizeSlider(selection.fontSize, 3f..96f) { change(selection.copy(fontSize = it), "fontSize") }
     }
-    if (selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT, StudioElementKind.SHAPE)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT, StudioElementKind.SHAPE) && !selection.id.startsWith("eraser-")) {
+      Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(w("Color", "رنگ"), style = MaterialTheme.typography.labelMedium)
         listOf(0xFFFFFFFFL to w("White", "سفید"), 0xFF142335L to w("Navy", "نیوی"),
           0xFF066995L to w("Blue", "نیلا"), 0xFFD6A84BL to w("Gold", "سنہری"),
@@ -220,36 +262,73 @@ internal fun StudioCanvasEditor(
           }
         }
       }
+      Row(Modifier.horizontalScroll(rememberScrollState())) {
+        TextButton(onClick = { hexColor = "#%06X".format(java.util.Locale.ROOT, selection.color and 0xFFFFFFL) }) {
+          Text(w("Custom color", "حسب مرضی رنگ"))
+        }
+        TextButton(onClick = { onEdit(pageKey, StudioLayoutEdits.restoreColor(sheet, raw, selection)) }) {
+          Text(w("Original color", "اصل رنگ"))
+        }
+      }
     }
     Text(w("Width", "چوڑائی"), style = MaterialTheme.typography.labelMedium)
-    Slider(selection.width.coerceIn(.035f, 1f), { change(selection.resizeBy(it - selection.width, 0f), "width", "x") },
-      valueRange = .035f..1f)
+    StudioSizeSlider(selection.width, minOf(.035f, selection.width)..1f) {
+      change(selection.resizeBy(it - selection.width, 0f), "width", "x")
+    }
     Text(w("Height", "اونچائی"), style = MaterialTheme.typography.labelMedium)
-    Slider(selection.height.coerceIn(.035f, 1f), { change(selection.resizeBy(0f, it - selection.height), "height", "y") },
-      valueRange = .035f..1f)
-    Row {
+    StudioSizeSlider(selection.height, minOf(.035f, selection.height)..1f) {
+      change(selection.resizeBy(0f, it - selection.height), "height", "y")
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+      if (selection.id != REFERENCE_BACKGROUND && selection.kind in listOf(StudioElementKind.LOGO, StudioElementKind.IMAGE)) {
+        TextButton(onClick = { replaceAsset = selection.id; imagePicker.launch("image/*") }) { Text(w("Replace image", "تصویر بدلیں")) }
+      }
       TextButton(onClick = { change(selection.rotateBy(15f), "rotation") }) { Text(w("Rotate", "گھمائیں")) }
-      TextButton(onClick = { change(selection.copy(visible = false), "visible"); selectedId = "" }) { Text(w("Hide", "چھپائیں")) }
+      TextButton(onClick = { change(selection.copy(visible = false), "visible"); selectedId = ""; editingText = null; hexColor = null }) {
+        Text(w("Erase layer", "تہہ مٹائیں"))
+      }
     }
   }
-  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    TextButton(onClick = {
-      val added = StudioElement(java.util.UUID.randomUUID().toString(), StudioElementKind.TEXT, w("New text", "نیا متن"),
-        x = .10f, y = .54f, width = .60f, height = .085f, zIndex = (page.document.elements.maxOfOrNull { it.zIndex } ?: 0) + 1)
-      change(added)
-      selectedId = added.id
-    }) { Text(w("Add text", "متن شامل کریں")) }
-    if (page.document.elements.any { it.id == REFERENCE_BACKGROUND }) TextButton(onClick = {
-      val mask = StudioElement("mask-" + java.util.UUID.randomUUID(), StudioElementKind.SHAPE, x = .10f, y = .45f,
-        width = .38f, height = .06f, color = 0xFFFFFFFFL, zIndex = page.document.elements.maxOf { it.zIndex } + 1)
-      change(mask)
-      selectedId = mask.id
-      textDraft = ""
-    }) { Text(w("Replace area", "جگہ بدلیں")) }
-    TextButton(onClick = { onEdit(pageKey, ""); selectedId = "" }, enabled = raw.isNotBlank()) { Text(w("Reset page", "صفحہ بحال کریں")) }
+  fun addElement(elementKind: StudioElementKind, label: String, prefix: String = "") {
+    val added = StudioElement(prefix + java.util.UUID.randomUUID(), elementKind, label,
+      x = .10f, y = .45f, width = if (elementKind == StudioElementKind.TEXT) .45f else .30f, height = .09f,
+      color = if (elementKind == StudioElementKind.SHAPE) (page.accent.toLong() and 0xFFFFFFFFL) else 0xFF142335L,
+      zIndex = (page.document.elements.maxOfOrNull { it.zIndex } ?: 0) + 1)
+    change(added)
+    selectedId = added.id
+    if (elementKind == StudioElementKind.TEXT && prefix.isEmpty()) openText(added)
   }
-  TextButton(onClick = { imagePicker.launch("image/*") }) { Text(w("Add logo or image", "لوگو یا تصویر شامل کریں")) }
-  Button(onClick = onPreview, modifier = Modifier.fillMaxWidth()) { Text(w("Preview & share", "پیش نظارہ اور شیئر")) }
+
+  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    TextButton(onClick = { addElement(StudioElementKind.TEXT, w("New text", "نیا متن")) }) { Text(w("Add text", "متن شامل کریں")) }
+    Box {
+      TextButton(onClick = { showAdd = true }) { Text(w("Add object", "آئٹم شامل کریں")) }
+      DropdownMenu(expanded = showAdd, onDismissRequest = { showAdd = false }) {
+        DropdownMenuItem(text = { Text(w("Logo or image", "لوگو یا تصویر")) }, onClick = {
+          showAdd = false
+          replaceAsset = null
+          imagePicker.launch("image/*")
+        })
+        DropdownMenuItem(text = { Text(w("Shape", "شکل")) }, onClick = { showAdd = false; addElement(StudioElementKind.SHAPE, "", "mask-") })
+        listOf("☎" to w("Phone icon", "فون آئیکن"), "✉" to w("Email icon", "ای میل آئیکن"),
+          "✓" to w("Check icon", "چیک آئیکن"), "★" to w("Star icon", "ستارہ آئیکن")).forEach { (glyph, label) ->
+          DropdownMenuItem(text = { Text("$glyph  $label") }, onClick = { showAdd = false; addElement(StudioElementKind.TEXT, glyph, "icon-") })
+        }
+      }
+    }
+    if (page.document.elements.any { it.id == REFERENCE_BACKGROUND }) TextButton(onClick = {
+      addElement(StudioElementKind.SHAPE, "", "eraser-")
+    }) { Text(w("Erase area", "جگہ مٹائیں")) }
+    TextButton(onClick = { onEdit(pageKey, ""); selectedId = ""; editingText = null }, enabled = raw.isNotBlank()) { Text(w("Reset page", "صفحہ بحال کریں")) }
+  }
+  Button(onClick = { applyPendingText(); onPreview() }, modifier = Modifier.fillMaxWidth()) { Text(w("Preview & share", "پیش نظارہ اور شیئر")) }
+}
+
+@Composable
+private fun StudioSizeSlider(value: Float, range: ClosedFloatingPointRange<Float>, commit: (Float) -> Unit) {
+  var draft by remember(value) { mutableStateOf<Float?>(null) }
+  Slider(value = (draft ?: value).coerceIn(range.start, range.endInclusive),
+    onValueChange = { draft = it }, onValueChangeFinished = { draft?.let(commit); draft = null }, valueRange = range)
 }
 
 internal fun studioPageKey(page: StudioLayoutPage, index: Int): String =
@@ -257,7 +336,7 @@ internal fun studioPageKey(page: StudioLayoutPage, index: Int): String =
 
 private fun studioHit(document: StudioCanvasDocument, x: Float, y: Float): StudioElement? =
   document.elements.asReversed().firstOrNull {
-    it.visible && it.id != REFERENCE_BACKGROUND && (it.kind != StudioElementKind.SHAPE || it.id.startsWith("mask-")) &&
+    it.visible && it.id != REFERENCE_BACKGROUND && (it.kind != StudioElementKind.SHAPE || it.id.startsWith("mask-") || it.id.startsWith("eraser-")) &&
       studioContains(it, x, y, document.pageWidth.toFloat() / document.pageHeight)
   }
 

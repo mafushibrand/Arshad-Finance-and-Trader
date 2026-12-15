@@ -32,10 +32,23 @@ internal object StudioLayoutDrawing {
   fun drawInto(context: Context, canvas: Canvas, page: StudioLayoutPage, urdu: Boolean) {
     val doc = page.document
     canvas.drawColor(doc.backgroundColor.toInt())
-    doc.elements.filter { it.visible }.sortedBy { it.zIndex }.forEach { item ->
+    val artworkErasers = doc.elements.filter { it.visible && it.id.startsWith("eraser-") }
+    doc.elements.filter { it.visible && !it.id.startsWith("eraser-") }.sortedBy { it.zIndex }.forEach { item ->
       val width = doc.pageWidth * item.width
       val height = doc.pageHeight * item.height
       val saved = canvas.save()
+      if (item.id == REFERENCE_BACKGROUND) artworkErasers.forEach { eraser ->
+        val left = doc.pageWidth * eraser.x
+        val top = doc.pageHeight * eraser.y
+        val right = left + doc.pageWidth * eraser.width
+        val bottom = top + doc.pageHeight * eraser.height
+        val path = android.graphics.Path().apply {
+          addRect(left, top, right, bottom, android.graphics.Path.Direction.CW)
+          transform(android.graphics.Matrix().apply { setRotate(eraser.rotation, (left + right) / 2f, (top + bottom) / 2f) })
+        }
+        @Suppress("DEPRECATION")
+        canvas.clipPath(path, android.graphics.Region.Op.DIFFERENCE)
+      }
       canvas.translate(doc.pageWidth * item.x, doc.pageHeight * item.y)
       canvas.rotate(item.rotation, width / 2f, height / 2f)
       canvas.clipRect(0f, 0f, width, height)

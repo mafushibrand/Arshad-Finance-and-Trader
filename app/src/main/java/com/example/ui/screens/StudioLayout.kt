@@ -218,6 +218,17 @@ internal object StudioLayouts {
 }
 
 internal object StudioLayoutEdits {
+  fun restoreColor(page: StudioLayoutPage, json: String, element: StudioElement): String {
+    val edits = JSONObject(json.ifBlank { "{}" })
+    val patch = edits.optJSONObject(element.id)
+    if (patch != null) {
+      patch.remove("color")
+      return edits.toString()
+    }
+    val original = element.originalColor ?: return json
+    return update(page, json, element.copy(color = original), setOf("color"))
+  }
+
   fun reflow(json: String): String {
     val edits = runCatching { JSONObject(json) }.getOrElse { JSONObject() }
     edits.keys().forEach { id ->
@@ -239,6 +250,7 @@ internal object StudioLayoutEdits {
         rotation = edit.optDouble("rotation", item.rotation.toDouble()).toFloat(),
         fontSize = edit.optDouble("fontSize", item.fontSize.toDouble()).toFloat(),
         text = edit.optString("text", item.text),
+        assetUri = edit.optString("assetUri", item.assetUri),
         color = edit.optString("color", item.color.toString()).toLongOrNull() ?: item.color,
         visible = edit.optBoolean("visible", item.visible)
       ).normalized()
@@ -253,7 +265,9 @@ internal object StudioLayoutEdits {
     val edits = runCatching { JSONObject(json) }.getOrElse { JSONObject() }
     if (page.document.elements.none { it.id == updated.id }) {
       val extras = apply(page, json).document.elements.filter { element -> page.document.elements.none { it.id == element.id } }
-      val next = extras.filterNot { it.id == updated.id } + updated.normalized()
+      val existing = extras.firstOrNull { it.id == updated.id }
+      val originalColor = existing?.originalColor ?: existing?.color ?: updated.color
+      val next = extras.filterNot { it.id == updated.id } + updated.copy(originalColor = originalColor).normalized()
       edits.put("_added", page.document.copy(elements = next).toJson())
       return edits.toString()
     }
@@ -261,7 +275,7 @@ internal object StudioLayoutEdits {
     val values = mapOf("x" to updated.x.toDouble(), "y" to updated.y.toDouble(),
       "width" to updated.width.toDouble(), "height" to updated.height.toDouble(),
       "rotation" to updated.rotation.toDouble(), "fontSize" to updated.fontSize.toDouble(),
-      "text" to updated.text, "color" to updated.color.toString(), "visible" to updated.visible)
+      "text" to updated.text, "assetUri" to updated.assetUri, "color" to updated.color.toString(), "visible" to updated.visible)
     fields.forEach { name -> values[name]?.let { edit.put(name, it) } }
     edits.put(updated.id, edit)
     return edits.toString()

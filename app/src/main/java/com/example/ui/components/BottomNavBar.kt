@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -52,12 +54,17 @@ fun BottomNavBar(
       "nav_finance") { sheet = "finance" }
   }
   if (sheet.isNotEmpty()) {
-    ModalBottomSheet(onDismissRequest = { sheet = "" }) {
-      Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+    val isCatalog = sheet == "catalog"
+    ModalBottomSheet(onDismissRequest = { sheet = "" },
+      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+      Column(Modifier.fillMaxWidth().then(if (isCatalog) Modifier else Modifier.fillMaxHeight(.85f))
+        .padding(horizontal = 24.dp, vertical = 12.dp)) {
         Text(if (sheet == "catalog") { if (urdu) "آپ کا کیٹلاگ" else "Your catalog" }
           else { if (urdu) "مزید کاروباری ٹولز" else "More tools" }, style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
-        if (sheet == "catalog") {
+        Column(Modifier.fillMaxWidth().then(if (isCatalog) Modifier else Modifier.weight(1f))
+          .verticalScroll(rememberScrollState()).testTag("more_tools_scroll")) {
+        if (isCatalog) {
           if (features.products) MenuDestination("Products & stock", "پروڈکٹس اور اسٹاک", Icons.Default.Inventory2, FinanceTab.STOCK, "nav_tab_products", urdu) { sheet = ""; onTabSelected(FinanceTab.STOCK) }
           if (features.services) MenuDestination("Services", "سروسز", Icons.Default.Handyman, FinanceTab.SERVICES, "nav_tab_services", urdu) { sheet = ""; onTabSelected(FinanceTab.SERVICES) }
         } else {
@@ -72,11 +79,12 @@ fun BottomNavBar(
           MenuDestination("App theme & colors", "ایپ تھیم اور رنگ", Icons.Default.Palette, FinanceTab.THEME, "nav_app_theme", urdu) { sheet = ""; onTabSelected(FinanceTab.THEME) }
           MenuDestination("Urdu / English translator", "اردو / انگریزی مترجم", Icons.Default.Translate, FinanceTab.TRANSLATOR, "nav_translator", urdu) { sheet = ""; onTabSelected(FinanceTab.TRANSLATOR) }
           MenuDestination("Home sliders & demo", "ہوم سلائیڈرز اور ڈیمو", Icons.Default.ViewCarousel, FinanceTab.HOME_SLIDERS, "nav_home_sliders", urdu) { sheet = ""; onTabSelected(FinanceTab.HOME_SLIDERS) }
-          MenuDestination("Invoice, Quotation & Bill", "انوائس، کوٹیشن اور بل", Icons.Default.ReceiptLong, FinanceTab.DOCUMENT_STUDIO, "nav_document_studio", urdu) { sheet = ""; onTabSelected(FinanceTab.DOCUMENT_STUDIO) }
-          MenuDestination("Business Card Maker", "بزنس کارڈ میکر", Icons.Default.Business, FinanceTab.BUSINESS_CARD_STUDIO, "nav_business_card_studio", urdu) { sheet = ""; onTabSelected(FinanceTab.BUSINESS_CARD_STUDIO) }
+          MenuDestination("Business Studio", "بزنس اسٹوڈیو", Icons.Default.ReceiptLong, FinanceTab.DOCUMENT_STUDIO, "nav_document_studio", urdu,
+            studioTypesLabel(urdu)) { sheet = ""; onTabSelected(FinanceTab.DOCUMENT_STUDIO) }
           MenuDestination("Owner / Developer Console", "مالک / ڈیولپر کنسول", Icons.Default.AdminPanelSettings, FinanceTab.DEVELOPER_CONSOLE, "nav_developer_console", urdu) { sheet = ""; onTabSelected(FinanceTab.DEVELOPER_CONSOLE) }
         }
         Spacer(Modifier.height(24.dp))
+        }
       }
     }
   }
@@ -89,8 +97,18 @@ private fun RowScope.NavBarChoice(label: String, icon: ImageVector, selected: Bo
 }
 
 @Composable
-private fun MenuDestination(en: String, ur: String, icon: ImageVector, tab: FinanceTab, tag: String, urdu: Boolean, click: () -> Unit) {
+private fun MenuDestination(en: String, ur: String, icon: ImageVector, tab: FinanceTab, tag: String, urdu: Boolean,
+  subtitle: String = "", click: () -> Unit) {
   TextButton(onClick = click, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag)) {
-    Icon(icon, null); Spacer(Modifier.width(14.dp)); Text(if (urdu) ur else en, modifier = Modifier.weight(1f))
+    Icon(icon, null)
+    Spacer(Modifier.width(14.dp))
+    Column(Modifier.weight(1f)) {
+      Text(if (urdu) ur else en)
+      if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
   }
 }
+
+internal fun studioTypesLabel(urdu: Boolean): String =
+  if (urdu) "انوائس، کوٹیشن، بل، لیٹر ہیڈ اور بزنس کارڈ"
+  else "Invoice, Quotation, Bills, Letterhead & Business Card"
