@@ -33,10 +33,11 @@ internal fun StudioCanvasEditor(
   edits: Map<String, String>,
   urdu: Boolean,
   onEdit: (String, String) -> Unit,
+  requestedPage: Int = 0,
   onPreview: () -> Unit
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
-  var index by rememberSaveable(base.firstOrNull()?.document?.kind) { mutableIntStateOf(0) }
+  var index by rememberSaveable(base.firstOrNull()?.document?.kind, requestedPage) { mutableIntStateOf(requestedPage) }
   val pageIndex = index.coerceIn(base.indices)
   val sheet = base[pageIndex]
   val pageKey = studioPageKey(sheet, pageIndex)
@@ -45,11 +46,18 @@ internal fun StudioCanvasEditor(
   var selectedId by rememberSaveable(pageKey) { mutableStateOf("") }
   var dragging by remember { mutableStateOf<StudioElement?>(null) }
   var showLayers by remember { mutableStateOf(false) }
+  var editingText by remember(pageKey) { mutableStateOf<StudioElement?>(null) }
+  var textDraft by remember(pageKey) { mutableStateOf("") }
+  fun openText(element: StudioElement) {
+    if (element.kind != StudioElementKind.TEXT && element.kind != StudioElementKind.CONTACT) return
+    textDraft = element.text
+    editingText = element
+  }
   val selection = page.document.elements.firstOrNull { it.id == selectedId && it.visible }
   val shown = dragging ?: selection
   val context = LocalContext.current
   val bitmap by produceState<android.graphics.Bitmap?>(null, page, urdu) {
-    value = withContext(Dispatchers.Default) { StudioLayoutDrawing.draw(context, page, urdu) }
+    value = withContext(Dispatchers.Default) { StudioLayoutDrawing.draw(context, page, urdu, maxSide = 1050) }
   }
   fun change(element: StudioElement, vararg fields: String) {
     onEdit(pageKey, StudioLayoutEdits.update(sheet, raw, element, fields.toSet()))
@@ -77,7 +85,9 @@ internal fun StudioCanvasEditor(
             detectTapGestures { position ->
               val x = position.x / size.width.coerceAtLeast(1)
               val y = position.y / size.height.coerceAtLeast(1)
-              selectedId = studioHit(currentPage.document, x, y)?.id.orEmpty()
+              val hit = studioHit(currentPage.document, x, y)
+              selectedId = hit?.id.orEmpty()
+              hit?.let(::openText)
             }
           }
           .pointerInput(pageKey) {
@@ -130,7 +140,7 @@ internal fun StudioCanvasEditor(
   Box {
     TextButton(onClick = { showLayers = true }) { Text(w("Layers", "حصے")) }
     DropdownMenu(expanded = showLayers, onDismissRequest = { showLayers = false }) {
-      page.document.elements.asReversed().forEach { element ->
+      page.document.elements.asReversed().filter { it.id != REFERENCE_BACKGROUND }.forEach { element ->
         val label = when (element.kind) {
           StudioElementKind.TABLE -> w("Item table", "آئٹم ٹیبل")
           StudioElementKind.TOTALS -> w("Totals", "مجموعی رقم")
@@ -145,10 +155,22 @@ internal fun StudioCanvasEditor(
             showLayers = false
             if (!element.visible) change(element.copy(visible = true), "visible")
             selectedId = element.id
+            if (element.visible) openText(element)
           }
         )
       }
     }
+  }
+  editingText?.let { element ->
+    AlertDialog(onDismissRequest = { editingText = null },
+      title = { Text(w("Edit text", "متن میں ترمیم")) },
+      text = { OutlinedTextField(textDraft, { textDraft = it }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 7) },
+      confirmButton = {
+        TextButton(onClick = { change(element.copy(text = textDraft), "text"); editingText = null }) {
+          Text(w("Apply", "لگائیں"))
+        }
+      },
+      dismissButton = { TextButton(onClick = { editingText = null }) { Text(w("Cancel", "منسوخ")) } })
   }
   if (selection == null) {
     Text(w("Tap a block to edit it. Drag it to move.", "ترمیم کے لیے کسی حصے کو دبائیں اور منتقل کرنے کے لیے کھینچیں۔"),
@@ -158,7 +180,7 @@ internal fun StudioCanvasEditor(
       OutlinedTextField(selection.text, { change(selection.copy(text = it), "text") }, Modifier.fillMaxWidth(),
         label = { Text(w("Selected text", "منتخب متن")) }, maxLines = 5)
       Text(w("Text size", "متن کا سائز"), style = MaterialTheme.typography.labelMedium)
-      Slider(selection.fontSize.coerceIn(6f, 36f), { change(selection.copy(fontSize = it), "fontSize") }, valueRange = 6f..36f)
+      Slider(selection.fontSize.coerceIn(3f, 96f), { change(selection.copy(fontSize = it), "fontSize") }, valueRange = 3f..96f)
     }
     Text(w("Width", "چوڑائی"), style = MaterialTheme.typography.labelMedium)
     Slider(selection.width.coerceIn(.035f, 1f), { change(selection.resizeBy(it - selection.width, 0f), "width", "x") },
@@ -174,21 +196,28 @@ internal fun StudioCanvasEditor(
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     TextButton(onClick = {
       val added = StudioElement(java.util.UUID.randomUUID().toString(), StudioElementKind.TEXT, w("New text", "نیا متن"),
-        x = .10f, y = .54f, width = .60f, height = .085f, zIndex = page.document.elements.size + 20)
+        x = .10f, y = .54f, width = .60f, height = .085f, zIndex = (page.document.elements.maxOfOrNull { it.zIndex } ?: 0) + 1)
       change(added)
       selectedId = added.id
     }) { Text(w("Add text", "متن شامل کریں")) }
+    if (page.document.elements.any { it.id == REFERENCE_BACKGROUND }) TextButton(onClick = {
+      val mask = StudioElement("mask-" + java.util.UUID.randomUUID(), StudioElementKind.SHAPE, x = .10f, y = .45f,
+        width = .38f, height = .06f, color = 0xFFFFFFFFL, zIndex = page.document.elements.maxOf { it.zIndex } + 1)
+      change(mask)
+      selectedId = mask.id
+      textDraft = ""
+    }) { Text(w("Replace area", "جگہ بدلیں")) }
     TextButton(onClick = { onEdit(pageKey, ""); selectedId = "" }, enabled = raw.isNotBlank()) { Text(w("Reset page", "صفحہ بحال کریں")) }
   }
   Button(onClick = onPreview, modifier = Modifier.fillMaxWidth()) { Text(w("Preview & share", "پیش نظارہ اور شیئر")) }
 }
 
 internal fun studioPageKey(page: StudioLayoutPage, index: Int): String =
-  "${page.document.kind.name}-$index"
+  "${page.document.kind.name}-${if (page.document.elements.any { it.id == REFERENCE_BACKGROUND }) "import-" else ""}$index"
 
 private fun studioHit(document: StudioCanvasDocument, x: Float, y: Float): StudioElement? =
   document.elements.asReversed().firstOrNull {
-    it.visible && it.kind != StudioElementKind.SHAPE &&
+    it.visible && it.id != REFERENCE_BACKGROUND && (it.kind != StudioElementKind.SHAPE || it.id.startsWith("mask-")) &&
       studioContains(it, x, y, document.pageWidth.toFloat() / document.pageHeight)
   }
 

@@ -31,7 +31,11 @@ data class StudioElement(
     val visible: Boolean = true
 ) {
     fun normalized(): StudioElement {
-        val minimum = if (kind == StudioElementKind.SHAPE) .002f else MIN_ELEMENT_SIZE
+        val minimum = when {
+            id.startsWith("reference-line-") -> .005f
+            kind == StudioElementKind.SHAPE -> .002f
+            else -> MIN_ELEMENT_SIZE
+        }
         val w = width.coerceIn(minimum, 1f)
         val h = height.coerceIn(minimum, 1f)
         val left = x.coerceIn(0f, 1f - w)
@@ -39,7 +43,7 @@ data class StudioElement(
         return copy(
             x = left, y = top, width = w, height = h,
             rotation = ((rotation % 360f) + 360f) % 360f,
-            fontSize = fontSize.coerceIn(6f, 96f)
+            fontSize = fontSize.coerceIn(if (id.startsWith("reference-line-")) 3f else 6f, 96f)
         )
     }
 

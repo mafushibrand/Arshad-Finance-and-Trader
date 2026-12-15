@@ -45,11 +45,12 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
     }.getOrNull() ?: runCatching { SubscriptionPolicy.merchant(state.merchantConfig) }.getOrNull()
   }
   val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)importFile(uri){error->message=error ?: t("Verified file applied. You can continue.","تصدیق شدہ فائل لگ گئی۔ آپ جاری رکھ سکتے ہیں۔")}}
-  val proofPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->proof=uri}
+  val proofPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){proof=uri;message=""}}
+  val accountConfigured = merchant?.optString(if (method == "JazzCash") "jazzcash" else "meezanIban")?.isNotBlank() == true
   fun share(addon:String="") {
     if(merchant==null){message=t("Receiving account setup is pending. Do not pay yet.","وصولی اکاؤنٹ کا سیٹ اپ باقی ہے۔ ابھی ادائیگی نہ کریں۔");return}
     val selectedAccount=if(method=="JazzCash")merchant.optString("jazzcash") else merchant.optString("meezanIban")
-    if(selectedAccount.isBlank()){message=t("This payment method is not configured. Choose the configured method.","یہ ادائیگی کا طریقہ درج نہیں۔ دستیاب طریقہ منتخب کریں۔");return}
+    if(addon.isEmpty() && selectedAccount.isBlank()){message=t("This payment method is not configured. Choose the configured method.","یہ ادائیگی کا طریقہ درج نہیں۔ دستیاب طریقہ منتخب کریں۔");return}
     if(addon.isEmpty() && (proof==null||reference.isBlank())) {message=t("Choose payment screenshot and enter transaction reference.","ادائیگی کی تصویر منتخب کریں اور ٹرانزیکشن نمبر درج کریں۔");return}
     val text="Arshad Finance • "+(if(addon.isEmpty())"Payment verification" else "Add-on request: $addon")+"\nContact: "+merchant.optString("contact")+"\nPhone ID: "+state.deviceId+"\nPlan: "+plan+"\nAmount: Rs. "+(if(plan=="YEARLY")state.yearlyPricePkr else state.monthlyPricePkr)+"\nMethod: "+method+"\nReference: "+reference
     runCatching {
@@ -79,18 +80,32 @@ fun SubscriptionDialog(state:SubscriptionState,language:AppLanguage,onDismiss:()
           if(account.isNotBlank())OutlinedButton(onClick={clipboard.setText(AnnotatedString(account));message=t("Account copied","اکاؤنٹ کاپی ہو گیا")},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Icon(Icons.Default.ContentCopy,null);Text(t("Copy account number","اکاؤنٹ نمبر کاپی کریں"))}
           Text(t("Only pay to this verified account. Review the name and amount in your banking app.","صرف اس تصدیق شدہ اکاؤنٹ میں ادائیگی کریں۔ بینک ایپ میں نام اور رقم دیکھیں۔"))
         }
-        Text(t("2 • Send payment proof","۲ • ادائیگی کی تصویر بھیجیں"),style=MaterialTheme.typography.titleLarge)
-        BusinessField(reference,t("Transaction reference","ٹرانزیکشن نمبر")){reference=it}
+        HorizontalDivider()
+        Text(t("Payment verification","ادائیگی کی تصدیق"),style=MaterialTheme.typography.titleLarge)
+        if (!accountConfigured) Text(t("Payment verification is available when receiving details are configured.",
+          "وصولی کی تفصیل درج ہونے پر ادائیگی کی تصدیق دستیاب ہوگی۔"), style=MaterialTheme.typography.bodyMedium)
+        if (accountConfigured) {
+        BusinessField(reference,t("Transaction reference","ٹرانزیکشن نمبر")){reference=it;message=""}
         OutlinedButton(onClick={proofPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Icon(Icons.Default.AddPhotoAlternate,null);Text(if(proof==null)t("Choose screenshot","ادائیگی کی تصویر منتخب کریں") else t("Screenshot selected ✓","تصویر منتخب ہو گئی ✓"))}
-        Button(onClick={share()},enabled=merchant!=null,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Icon(Icons.Default.Share,null);Text(t("Send proof for verification","تصدیق کے لیے تصویر بھیجیں"))}
+        Button(onClick={share()},enabled=reference.isNotBlank() && proof != null,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){Icon(Icons.Default.Share,null);Text(t("Send proof for verification","تصدیق کے لیے تصویر بھیجیں"))}
         Text(t("Screenshots do not unlock the app. Access starts after payment is checked and signed activation is issued.","صرف تصویر سے ایپ نہیں کھلتی۔ ادائیگی کی تصدیق کے بعد ایکٹیویشن فائل ملے گی۔"))
-        Text(t("3 • Open activation file","۳ • ایکٹیویشن فائل کھولیں"),style=MaterialTheme.typography.titleLarge)
+        }
+        if(message.isNotBlank()) Text(message,color=MaterialTheme.colorScheme.primary)
+        HorizontalDivider()
+        Text(t("Activate with a verified file","تصدیق شدہ فائل سے ایکٹیویٹ کریں"),style=MaterialTheme.typography.titleLarge)
         Button(onClick={filePicker.launch(arrayOf("*/*"))},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp).testTag("import_signed_activation")){Icon(Icons.Default.VerifiedUser,null);Text(t("Choose activation / setup file","ایکٹیویشن / سیٹ اپ فائل منتخب کریں"))}
         OutlinedButton(onClick={clipboard.setText(AnnotatedString(state.deviceId));message=t("Phone ID copied","فون آئی ڈی کاپی ہو گئی")},modifier=Modifier.fillMaxWidth()){Text(t("Copy phone ID","فون آئی ڈی کاپی کریں"))}
-        Text(t("Optional add-ons • priced separately","اختیاری اضافے • الگ قیمت"),style=MaterialTheme.typography.titleMedium)
-        listOf("Installment plan" to "قسطوں کا پلان","Multi-branch / Multi-outlet" to "کئی برانچیں / دکانیں","Custom reports" to "حسب ضرورت رپورٹس").forEach {(en,u)->OutlinedButton(onClick={share(en)},enabled=merchant!=null,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(t(en,u))}}
-        Text(t("Existing multi-branch workflows remain available during active business access; managed add-ons require an agreed quote.","فعال کاروباری رسائی میں موجود برانچ فیچرز دستیاب ہیں؛ اضافی سیٹ اپ کی قیمت الگ طے ہوگی۔"))
-        if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
+        HorizontalDivider()
+        Text(t("Optional add-ons","اختیاری اضافے"),style=MaterialTheme.typography.titleMedium)
+        val addOns = listOf("Installment plan" to "قسطوں کا پلان", "Multi-branch / Multi-outlet" to "کئی برانچیں / دکانیں", "Custom reports" to "حسب ضرورت رپورٹس")
+        if (merchant != null) {
+          addOns.forEach { (en, urdu) -> OutlinedButton(onClick = { share(en) }, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(t(en,urdu))} }
+        } else {
+          Text(addOns.joinToString(" • ") { (en, urdu) -> t(en, urdu) }, style=MaterialTheme.typography.bodyMedium)
+          Text(t("Requests open when verified contact details are available.", "تصدیق شدہ رابطہ دستیاب ہونے پر درخواست بھیج سکیں گے۔"),
+            style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if(message.isNotBlank()) Text(message,color=MaterialTheme.colorScheme.primary)
       }
     }
   }

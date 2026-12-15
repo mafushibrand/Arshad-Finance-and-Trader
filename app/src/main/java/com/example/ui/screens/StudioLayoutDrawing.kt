@@ -19,10 +19,18 @@ import com.google.zxing.qrcode.QRCodeWriter
 
 /** The editor, PNG and PDF all use the same page drawing. */
 internal object StudioLayoutDrawing {
-  fun draw(context: Context, page: StudioLayoutPage, urdu: Boolean): Bitmap {
+  fun draw(context: Context, page: StudioLayoutPage, urdu: Boolean, maxSide: Int = Int.MAX_VALUE): Bitmap {
     val doc = page.document
-    val bitmap = Bitmap.createBitmap(doc.pageWidth, doc.pageHeight, Bitmap.Config.ARGB_8888)
+    val scale = minOf(1f, maxSide.toFloat() / maxOf(doc.pageWidth, doc.pageHeight))
+    val bitmap = Bitmap.createBitmap((doc.pageWidth * scale).toInt().coerceAtLeast(1), (doc.pageHeight * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+    canvas.scale(scale, scale)
+    drawInto(context, canvas, page, urdu)
+    return bitmap
+  }
+
+  fun drawInto(context: Context, canvas: Canvas, page: StudioLayoutPage, urdu: Boolean) {
+    val doc = page.document
     canvas.drawColor(doc.backgroundColor.toInt())
     doc.elements.filter { it.visible }.sortedBy { it.zIndex }.forEach { item ->
       val width = doc.pageWidth * item.width
@@ -44,7 +52,6 @@ internal object StudioLayoutDrawing {
       }
       canvas.restoreToCount(saved)
     }
-    return bitmap
   }
 
   fun paginateText(text: String, pageWidth: Int, width: Float, height: Float, size: Float, urdu: Boolean): List<String> {

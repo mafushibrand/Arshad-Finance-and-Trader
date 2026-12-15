@@ -99,6 +99,43 @@ internal object StudioRenderer {
     return ArrayList(files.map { FileProvider.getUriForFile(context, context.packageName + ".fileprovider", it) })
   }
 
+  fun writeLayoutExport(context: Context, pages: List<StudioLayoutPage>, name: String, png: Boolean, card: Boolean, urdu: Boolean): ArrayList<Uri> {
+    val dir = File(context.cacheDir, "business-studio").apply { mkdirs() }
+    val prefix = name + "_" + java.util.UUID.randomUUID()
+    val files = if (png) pages.mapIndexed { index, layout ->
+      val bitmap = StudioLayoutDrawing.draw(context, layout, urdu)
+      try {
+        File(dir, "${prefix}_${index + 1}.png").also { file ->
+          file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        }
+      } finally { bitmap.recycle() }
+    } else {
+      val width = if (card) 252 else StudioDocumentPdfSpec.PAGE_WIDTH_POINTS
+      val height = if (card) 144 else StudioDocumentPdfSpec.PAGE_HEIGHT_POINTS
+      val file = File(dir, "$prefix.pdf")
+      val pdf = PdfDocument()
+      try {
+        pages.forEachIndexed { index, layout ->
+          val doc = layout.document
+          val page = pdf.startPage(PdfDocument.PageInfo.Builder(width, height, index + 1).create())
+          val scale = minOf(width.toFloat() / doc.pageWidth, height.toFloat() / doc.pageHeight)
+          val canvas = page.canvas
+          canvas.drawColor(android.graphics.Color.WHITE)
+          canvas.save()
+          canvas.translate((width - doc.pageWidth * scale) / 2f, (height - doc.pageHeight * scale) / 2f)
+          canvas.scale(scale, scale)
+          canvas.clipRect(0, 0, doc.pageWidth, doc.pageHeight)
+          StudioLayoutDrawing.drawInto(context, canvas, layout, urdu)
+          canvas.restore()
+          pdf.finishPage(page)
+        }
+        file.outputStream().use { pdf.writeTo(it) }
+      } finally { pdf.close() }
+      listOf(file)
+    }
+    return ArrayList(files.map { FileProvider.getUriForFile(context, context.packageName + ".fileprovider", it) })
+  }
+
   fun shareExport(context: Context, uris: ArrayList<Uri>, png: Boolean, caption: String) {
     val intent = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
       type = if (png) "image/png" else "application/pdf"

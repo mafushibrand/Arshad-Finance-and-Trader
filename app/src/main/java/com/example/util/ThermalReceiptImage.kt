@@ -227,47 +227,92 @@ object ThermalReceiptImage {
   fun sharePaymentReminder(context:Context,profile:BusinessProfile,partyName:String,amount:Double,currency:String,isUrdu:Boolean,isSupplier:Boolean=false) {
     val date=SimpleDateFormat("dd MMM yyyy",Locale("en","PK")).apply { timeZone=TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
     val caption=PaymentReminderCopy.message(partyName,amount,currency,profile.businessName,profile.phone,date,isUrdu,isSupplier)
-    val width=1080;val height=1320;val bmp=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
-    val canvas=Canvas(bmp);canvas.drawColor(Color.rgb(246,248,251))
-    val brandPrimary=profile.brandPrimaryColorHex.toInt()
-    val brandAccent=profile.brandAccentColorHex.toInt()
-    val header=Paint(Paint.ANTI_ALIAS_FLAG).apply { shader=LinearGradient(0f,0f,width.toFloat(),380f,intArrayOf(brandPrimary,brandAccent),null,Shader.TileMode.CLAMP) }
-    canvas.drawRect(0f,0f,width.toFloat(),390f,header)
-    val white=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE };canvas.drawRoundRect(RectF(52f,300f,width-52f,height-72f),42f,42f,white)
-    val title=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE;textSize=48f;typeface=Typeface.create("sans-serif",Typeface.BOLD) }
-    val brand=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE;textSize=35f;typeface=Typeface.create("sans-serif",Typeface.BOLD) }
-    val sub=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(220,245,240);textSize=27f }
-    val body=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(43,55,60);textSize=34f;typeface=Typeface.create("sans-serif",Typeface.NORMAL) }
-    val label=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(100,116,124);textSize=25f;typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL) }
-    val amountPaint=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=brandPrimary; textSize=64f; typeface=Typeface.create("sans-serif",Typeface.BOLD) }
-    val direction=if(isUrdu) android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL else android.text.TextDirectionHeuristics.LTR
-    fun block(value:String,paint:TextPaint,x:Float,y:Float,w:Int):Int {
-      val l=StaticLayout.Builder.obtain(value,0,value.length,paint,w).setAlignment(Layout.Alignment.ALIGN_NORMAL).setTextDirection(direction).setIncludePad(true).setLineSpacing(10f,1.12f).build()
-      canvas.save();canvas.translate(x,y);l.draw(canvas);canvas.restore();return l.height
-    }
-    var logo:Bitmap?=null
-    if(profile.logoImageUri.isNotBlank()) logo=runCatching { context.contentResolver.openInputStream(Uri.parse(profile.logoImageUri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
-    if(logo!=null) { canvas.drawRoundRect(RectF(66f,60f,190f,184f),24f,24f,white);canvas.drawBitmap(logo!!,null,RectF(78f,72f,178f,172f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));logo!!.recycle() }
-    else canvas.drawRoundRect(RectF(66f,60f,190f,184f),24f,24f,white)
-    canvas.drawText(profile.businessName.take(34),220f,112f,brand)
-    if(profile.phone.isNotBlank()) canvas.drawText(profile.phone,220f,162f,sub)
-    block(if(isSupplier) if(isUrdu) "سپلائر ادائیگی کی یاد دہانی" else "SUPPLIER PAYMENT REMINDER" else if(isUrdu) "ادائیگی کی یاد دہانی" else "PAYMENT REMINDER",title,66f,218f,width-132)
-    val name=partyName.ifBlank { if(isUrdu) "محترم صارف" else "Valued Customer" }
-    block((if(isUrdu) "محترم جناب " else "Respected ")+name,body,100f,360f,width-200)
-    block(if(isSupplier) if(isUrdu) "ہمارے کاروبار کی طرف سے آپ کو درج ذیل رقم ادا کرنا باقی ہے" else "Our business has the following amount payable to you" else if(isUrdu) "ہمارے ریکارڈ کے مطابق درج ذیل رقم آپ کے کھاتے میں واجب الادا ہے" else "According to our records, the following amount is outstanding on your account",label,100f,465f,width-200)
-    val amountBox=RectF(92f,570f,width-92f,760f);val amountBg=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(229,245,240) };canvas.drawRoundRect(amountBox,30f,30f,amountBg)
-    block(if(isSupplier) if(isUrdu) "آپ کو قابلِ ادائیگی رقم" else "PAYABLE TO YOU" else if(isUrdu) "واجب الادا رقم" else "OUTSTANDING AMOUNT",label,130f,600f,width-260)
-    block(String.format(Locale.US,"%s %,.2f",currency,amount),amountPaint,130f,650f,width-260)
-    block(if(isSupplier) if(isUrdu) "براہِ کرم اس قابلِ ادائیگی رقم کی تصدیق فرما دیں۔ اگر ادائیگی ہو چکی ہے تو اس پیغام کو نظر انداز فرمائیں۔" else "Kindly confirm this payable amount. If it has already been settled, please disregard this reminder." else if(isUrdu) "براہِ کرم اپنی سہولت کے مطابق ادائیگی فرما دیں۔ اگر ادائیگی ہو چکی ہے تو اس پیغام کو نظر انداز فرمائیں۔" else "Kindly arrange payment at your convenience. If already paid, please disregard this reminder.",body,100f,815f,width-200)
-    val footer=height-190f;block((if(isUrdu) "تاریخ: " else "Date: ")+date,label,100f,footer-42f,width-200);block(profile.businessName,brand,100f,footer,width-200)
-    if(profile.address.isNotBlank()) block(profile.address,label,100f,footer+54f,width-200)
-    if(profile.phone.isNotBlank()) block((if(isUrdu) "رابطہ: " else "Contact: ")+profile.phone,label,100f,footer+96f,width-200)
+    val bmp = paymentReminderBitmap(context, profile, partyName, amount, currency, date, isUrdu, isSupplier)
     val folder=File(context.cacheDir,"payment-reminders").apply { mkdirs() };val image=File(folder,"Reminder_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
     try { image.outputStream().use { out -> check(bmp.compress(Bitmap.CompressFormat.PNG,100,out)) { "Reminder image creation failed" } } } finally { bmp.recycle() }
     val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",image)
     val send=Intent(Intent.ACTION_SEND).apply { type="image/png";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,caption);clipData=android.content.ClipData.newUri(context.contentResolver,"Payment reminder card",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
     context.startActivity(Intent.createChooser(send,if(isUrdu) "ادائیگی کی یاد دہانی شیئر کریں" else "Share payment reminder").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     Toast.makeText(context,if(isUrdu) "خوبصورت یاددہانی کارڈ تیار ہے" else "Branded reminder card is ready",Toast.LENGTH_SHORT).show()
+  }
+
+  internal fun paymentReminderBitmap(context: Context, profile: BusinessProfile, partyName: String,
+    amount: Double, currency: String, date: String, urdu: Boolean, supplier: Boolean): Bitmap {
+    fun w(en: String, ur: String) = if (urdu) ur else en
+    val width = 1080
+    val inset = 88
+    val textWidth = width - inset * 2
+    val primary = profile.brandPrimaryColorHex.toInt()
+    val darkBrand = Color.rgb(Color.red(primary) * 64 / 100, Color.green(primary) * 64 / 100, Color.blue(primary) * 64 / 100)
+    val ink = Color.rgb(24, 40, 51)
+    val muted = Color.rgb(67, 83, 95)
+    fun text(value: String, size: Float, color: Int, bold: Boolean = false, maxWidth: Int = textWidth): StaticLayout {
+      val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = size
+        this.color = color
+        typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+      }
+      return StaticLayout.Builder.obtain(value, 0, value.length, paint, maxWidth)
+        .setTextDirection(if(urdu) android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL else android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
+        .setIncludePad(true).setLineSpacing(2f, 1.12f).build()
+    }
+    val logo = profile.logoImageUri.takeIf(String::isNotBlank)?.let { raw ->
+      runCatching { context.contentResolver.openInputStream(Uri.parse(raw))?.use {
+        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 })
+      } }.getOrNull()
+    }
+    val title = text(profile.businessName, 44f, Color.WHITE, true, if (logo != null) textWidth - 118 else textWidth)
+    val heading = text(if (supplier) w("Supplier payment reminder", "سپلائر ادائیگی کی یاد دہانی")
+      else w("Payment reminder", "ادائیگی کی یاد دہانی"), 30f, Color.WHITE)
+    val name = partyName.ifBlank { w("Valued customer", "معزز صارف") }
+    val recipient = text(w("Dear $name", "محترم $name"), 38f, ink, true)
+    val dateLine = text(w("Date $date", "تاریخ $date"), 27f, muted)
+    val amountLabel = text(if (supplier) w("Amount payable to you", "آپ کو قابلِ ادائیگی رقم")
+      else w("Outstanding balance", "واجب الادا رقم"), 29f, muted, maxWidth = textWidth - 64)
+    val amountLine = text(String.format(Locale.US, "%s %,.2f",currency,amount), 65f, darkBrand, true, textWidth - 64)
+    val instructions = text(if (supplier)
+      w("Please confirm this amount. If it has already been settled, thank you.", "براہِ کرم اس رقم کی تصدیق کریں۔ اگر ادائیگی ہو چکی ہے تو شکریہ۔")
+      else w("Please arrange payment at your convenience. If you have already paid, thank you.", "براہِ کرم اپنی سہولت کے مطابق ادائیگی کریں۔ اگر ادائیگی ہو چکی ہے تو شکریہ۔"), 34f, ink)
+    val contact = text(listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString("\n"), 28f, muted)
+    val banner = 72 + maxOf(title.height, if (logo == null) 0 else 92) + heading.height + 52
+    val amountHeight = 54 + amountLabel.height + amountLine.height
+    val height = banner + recipient.height + dateLine.height + amountHeight + instructions.height + contact.height + 248
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    canvas.drawColor(Color.WHITE)
+    paint.color = darkBrand
+    canvas.drawRect(0f, 0f, width.toFloat(), banner.toFloat(), paint)
+    fun draw(layout: StaticLayout, x: Float, y: Float) {
+      canvas.save()
+      canvas.translate(x, y)
+      layout.draw(canvas)
+      canvas.restore()
+    }
+    if (logo != null) {
+      val scale = minOf(92f / logo.width, 92f / logo.height)
+      canvas.drawBitmap(logo, null, RectF(inset.toFloat(), 48f, inset + logo.width * scale, 48f + logo.height * scale),
+        Paint(Paint.FILTER_BITMAP_FLAG))
+      logo.recycle()
+    }
+    draw(title, if (logo == null) inset.toFloat() else inset + 118f, 48f)
+    draw(heading, inset.toFloat(), banner - heading.height - 30f)
+    var y = banner + 35f
+    draw(recipient, inset.toFloat(), y)
+    y += recipient.height + 8
+    draw(dateLine, inset.toFloat(), y)
+    y += dateLine.height + 35
+    paint.color = 0xFFF0F5F5.toInt()
+    canvas.drawRoundRect(RectF(inset.toFloat(), y, width - inset.toFloat(), y + amountHeight), 26f, 26f, paint)
+    draw(amountLabel, inset + 32f, y + 20f)
+    draw(amountLine, inset + 32f, y + 25f + amountLabel.height)
+    y += amountHeight + 38
+    draw(instructions, inset.toFloat(), y)
+    y += instructions.height + 47
+    paint.color = 0xFFDCE4E6.toInt()
+    canvas.drawRect(inset.toFloat(), y, width - inset.toFloat(), y + 2, paint)
+    draw(contact, inset.toFloat(), y + 20)
+    return bitmap
   }
 
   fun shareKhataStatement(context: Context, title: String, statement: String, profile:BusinessProfile?=null) {

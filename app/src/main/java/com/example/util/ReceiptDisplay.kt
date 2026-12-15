@@ -12,6 +12,6 @@ internal object ReceiptDisplay {
 
   fun reference(transaction: Transaction): String {
     val reference = transaction.transactionRef.trim()
-    return if (uuid.matches(reference) || reference.startsWith("ROZNAMCHA_PARTY:", ignoreCase = true)) "" else reference
+    return if (uuid.matches(reference) || reference.startsWith("ROZNAMCHA_PARTY:", ignoreCase = true) || reference.startsWith("ROZNAMCHA/", ignoreCase = true)) "" else reference
   }
 }

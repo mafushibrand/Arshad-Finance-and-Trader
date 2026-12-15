@@ -27,7 +27,7 @@ internal fun reportJsonOrEmpty(raw: String): JSONObject =
   runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
 
 internal object ReportPreviewPaging {
-  const val PAGE_SIZE = 30
+  const val PAGE_SIZE = 8
   fun visibleCount(total: Int, requested: Int): Int = requested.coerceIn(0, total)
   fun nextVisibleCount(current: Int, total: Int): Int = minOf(total, current + PAGE_SIZE)
 }
@@ -111,16 +111,18 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRan
       }
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-      OutlinedButton(onClick={BusinessReportExport.exportPdf(context,"${state.businessProfile.businessName} $section Report",reportRows)},modifier=Modifier.weight(1f)){Text(state.word("Export detailed PDF","تفصیلی PDF ایکسپورٹ"))}
-      OutlinedButton(onClick={BusinessReportExport.exportXlsx(context,"${state.businessProfile.businessName} $section Report",reportRows)},modifier=Modifier.weight(1f)){Text(state.word("Export Excel (.xlsx)","Excel (.xlsx) ایکسپورٹ"))}
+      OutlinedButton(onClick={BusinessReportExport.exportPdf(context,"${state.businessProfile.businessName} $section Report",reportRows)},modifier=Modifier.weight(1f)){Text(state.word("Share PDF","PDF شیئر کریں"))}
+      OutlinedButton(onClick={BusinessReportExport.exportXlsx(context,"${state.businessProfile.businessName} $section Report",reportRows)},modifier=Modifier.weight(1f)){Text(state.word("Share Excel","Excel شیئر کریں"))}
     }
     if (section == "Stock") Text(state.word("Current inventory snapshot","موجودہ اسٹاک کی صورت حال"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     when(section) {
       "Stock" -> {
         Metric(state.word("Current stock valuation (average cost)","موجودہ اسٹاک قیمت (اوسط لاگت)"),state.money(state.inventoryItems.filter {!it.isServiceItem()}.sumOf {it.currentStock*it.costPrice}))
-        state.inventoryItems.filter {it.currentStock<=it.lowStockThreshold&&!it.isServiceItem()}.forEach {Text(state.word("Low stock: ","کم اسٹاک: ")+it.name+" • "+it.currentStock+" "+it.unit)}
+        val low = state.inventoryItems.count { it.currentStock <= it.lowStockThreshold && !it.isServiceItem() }
+        if (low > 0) Text(state.word("$low products at or below the stock threshold", "$low پروڈکٹس کم اسٹاک کی حد پر ہیں"))
         val today=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).apply {timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi")}.format(java.util.Date())
-        state.inventoryItems.filter {reportJsonOrEmpty(it.detailsJson).optString("expiry").let {d->d.isNotBlank()&&d<=today}}.forEach {Text(state.word("Expired / expiry today: ","میعاد ختم / آج آخری تاریخ: ")+it.name+" • "+reportJsonOrEmpty(it.detailsJson).optString("expiry"))}
+        val expired = state.inventoryItems.count { reportJsonOrEmpty(it.detailsJson).optString("expiry").let { date -> date.isNotBlank() && date <= today } }
+        if (expired > 0) Text(state.word("$expired items expired or expiring today", "$expired آئٹمز کی میعاد ختم ہو چکی ہے یا آج ختم ہوگی"))
       }
       "Aging" -> {
         Text(state.word("Age is measured from invoice date; opening balances are shown separately.","مدت بل کی تاریخ سے ہے؛ ابتدائی بقایا الگ دکھایا گیا ہے۔"))

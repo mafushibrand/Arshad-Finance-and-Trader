@@ -130,6 +130,39 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   var studioSamplePdfPages by rememberSaveable { mutableIntStateOf(0) }
   var studioSamplePdfPage by rememberSaveable { mutableIntStateOf(0) }
   var studioSamplePdfPreview by remember { mutableStateOf<Bitmap?>(null) }
+  var useRebuiltReference by rememberSaveable { mutableStateOf(false) }
+  var referenceBack by rememberSaveable { mutableStateOf(false) }
+  var requestedCanvasPage by rememberSaveable { mutableIntStateOf(0) }
+  val rebuiltReferences = rememberSaveable(saver = listSaver(
+    save = { entries: androidx.compose.runtime.snapshots.SnapshotStateMap<String, String> ->
+      entries.entries.map { JSONObject().put("key", it.key).put("doc", it.value).toString() }
+    },
+    restore = { entries -> mutableStateMapOf<String, String>().apply {
+      entries.forEach { raw -> JSONObject(raw).let { put(it.getString("key"), it.getString("doc")) } }
+    } }
+  )) { mutableStateMapOf<String, String>() }
+
+  fun applyRebuiltDocument(document: StudioCanvasDocument) {
+    val slot = if (document.side == StudioCanvasSide.BACK) 1 else 0
+    val page = StudioLayoutPage(document)
+    val key = studioPageKey(page, slot)
+    canvasEdits.remove(key)
+    rebuiltReferences[key] = document.toJson()
+    useRebuiltReference = true
+    requestedCanvasPage = slot
+  }
+
+  suspend fun rebuild(bitmap: Bitmap) {
+    val canvasKind = StudioCanvasKind.valueOf(kind)
+    val side = if (canvasKind != StudioCanvasKind.BUSINESS_CARD) StudioCanvasSide.PAGE
+      else if (referenceBack) StudioCanvasSide.BACK else StudioCanvasSide.FRONT
+    val document = StudioReferenceImport.extract(context, bitmap, canvasKind, side)
+    applyRebuiltDocument(document)
+    val count = document.elements.count { it.id.startsWith("reference-line-") }
+    Toast.makeText(context, if (count > 0) w("$count editable text lines", "$count قابلِ ترمیم سطریں")
+      else w("Artwork imported. Add text or use Replace area.", "آرٹ ورک شامل ہے۔ متن شامل کریں یا جگہ بدلیں منتخب کریں۔"), Toast.LENGTH_LONG).show()
+  }
+
   fun reflowCanvas() {
     canvasEdits.keys.filter { it.startsWith("$kind-") }.forEach { key ->
       canvasEdits[key]?.let { canvasEdits[key] = StudioLayoutEdits.reflow(it) }
@@ -138,6 +171,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   fun applyReference(style: StudioReferenceStyle) {
     designId = style.themeId
     aiLayout = style.layout
+    useRebuiltReference = false
     reflowCanvas()
     referencePrimary = style.primary
     referenceAccent = style.accent
@@ -159,6 +193,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         studioSamplePdfPage = 0
         studioSamplePdfPreview = reference.firstPage
         applyReference(style)
+        rebuild(reference.firstPage)
       } catch (failure: java.util.concurrent.CancellationException) {
         throw failure
       } catch (failure: Exception) {
@@ -172,23 +207,21 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     if (picked != null) studioScope.launch {
       loadingReference = true
       try {
-        val (uri, style) = withContext(Dispatchers.IO) {
+        val (uri, bitmap) = withContext(Dispatchers.IO) {
           val uri = persistStudioSampleImage(context, picked)
-          val path = Uri.parse(uri).path ?: error("Missing image path")
-          val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-          BitmapFactory.decodeFile(path, bounds)
-          var sampleSize = 1
-          while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 1200) sampleSize *= 2
-          val bitmap = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sampleSize })
-            ?: error("Unreadable image")
-          val style = try { StudioReferenceAnalyzer.analyze(bitmap) } finally { bitmap.recycle() }
-          uri to style
+          uri to StudioReferenceImport.decode(context, Uri.parse(uri))
         }
-        studioSampleImageUri = uri
-        studioSamplePdfUri = ""
-        studioSamplePdfPages = 0
-        studioSamplePdfPreview = null
-        applyReference(style)
+        try {
+          val style = withContext(Dispatchers.Default) { StudioReferenceAnalyzer.analyze(bitmap) }
+          studioSampleImageUri = uri
+          studioSamplePdfUri = ""
+          studioSamplePdfPages = 0
+          studioSamplePdfPreview = null
+          applyReference(style)
+          rebuild(bitmap)
+        } finally {
+          bitmap.recycle()
+        }
       } catch (failure: java.util.concurrent.CancellationException) {
         throw failure
       } catch (failure: Exception) {
@@ -221,6 +254,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         studioSamplePdfPages = page.pageCount
         studioSamplePdfPage = index
         applyReference(style)
+        rebuild(page.firstPage)
       } catch (failure: java.util.concurrent.CancellationException) {
         throw failure
       } catch (failure: Exception) {
@@ -288,6 +322,11 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     cardLogo = obj.optString("cardLogo", profile.logoImageUri)
     cardPhoto = obj.optString("cardPhoto")
     canvasEdits.keys.filter { it.startsWith("$kind-") }.forEach(canvasEdits::remove)
+    rebuiltReferences.keys.filter { it.startsWith("$kind-") }.forEach(rebuiltReferences::remove)
+    obj.optJSONObject("rebuiltReferences")?.let { saved ->
+      saved.keys().forEach { page -> rebuiltReferences[page] = saved.getString(page) }
+    }
+    useRebuiltReference = obj.optBoolean("useRebuiltReference")
     obj.optJSONObject("canvasEdits")?.let { saved ->
       saved.keys().forEach { page -> canvasEdits[page] = saved.getString(page) }
     }
@@ -305,6 +344,8 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   fun selectKind(next: String) {
     if (kind == next) return
     kind = next
+    useRebuiltReference = rebuiltReferences.keys.any { it.startsWith("$next-") }
+    requestedCanvasPage = 0
     if (studioSampleImageUri.isBlank() && studioSamplePdfUri.isBlank()) {
       aiLayout = when (next) {
         "QUOTATION" -> "split"
@@ -340,7 +381,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       Text(w("Business Studio", "بزنس اسٹوڈیو"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
       Box {
-        FilledTonalButton(onClick = { kindMenu = true }, contentPadding = PaddingValues(horizontal = 11.dp)) {
+        FilledTonalButton(onClick = { kindMenu = true }, enabled = !loadingReference, contentPadding = PaddingValues(horizontal = 11.dp)) {
           Text(kinds[kind].orEmpty(), maxLines = 1)
           Icon(Icons.Default.ExpandMore, w("Choose document type", "دستاویز کی قسم منتخب کریں"), Modifier.size(18.dp))
         }
@@ -357,7 +398,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         val button = Modifier.weight(1f)
         if (studioTab == value) FilledTonalButton(onClick = {}, modifier = button, contentPadding = PaddingValues(horizontal = 3.dp)) {
           Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else TextButton(onClick = { studioTab = value }, modifier = button, contentPadding = PaddingValues(horizontal = 3.dp)) {
+        } else TextButton(onClick = { studioTab = value }, enabled = !loadingReference, modifier = button, contentPadding = PaddingValues(horizontal = 3.dp)) {
           Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
       }
@@ -384,12 +425,18 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     }
     Text(w("Layout", "لے آؤٹ"), fontWeight = FontWeight.Bold)
     val templates = listOf("editorial" to w("Editorial", "ایڈیٹوریل"), "minimal" to w("Minimal", "سادہ"),
-      "bold" to w("Bold", "نمایاں"), "split" to w("Left panel", "بایاں پینل"), "right" to w("Right panel", "دایاں پینل"))
+      "bold" to w("Bold", "نمایاں"), "luxury" to w("Gold", "سنہری"), "split" to w("Left panel", "بایاں پینل"), "right" to w("Right panel", "دایاں پینل"))
     templates.chunked(3).forEach { row ->
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         row.forEach { (style, label) ->
           FilterChip(selected = aiLayout == style, onClick = {
             aiLayout = style
+            if (style == "luxury") {
+              designId = "midnight"
+              referencePrimary = 0
+              referenceAccent = 0
+            }
+            useRebuiltReference = false
             reflowCanvas()
             showTemplateControls = false
           }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
@@ -398,7 +445,18 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     }
     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer),shape=androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
       Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(w("Design reference","ڈیزائن کا نمونہ"),fontWeight=FontWeight.Bold)
+        Text(w("Edit an uploaded design", "اپ لوڈ شدہ ڈیزائن میں ترمیم"), fontWeight = FontWeight.Bold)
+        if (kind == "BUSINESS_CARD") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FilterChip(selected = !referenceBack, onClick = { referenceBack = false }, label = { Text(w("Front", "سامنے")) })
+          FilterChip(selected = referenceBack, onClick = { referenceBack = true }, label = { Text(w("Back", "پیچھے")) })
+        }
+        if (rebuiltReferences.keys.any { it.startsWith("$kind-") }) {
+          OutlinedButton(onClick = { useRebuiltReference = !useRebuiltReference; showTemplateControls = false },
+            modifier = Modifier.fillMaxWidth()) {
+            Text(if (useRebuiltReference) w("Use business template", "کاروباری ٹیمپلیٹ استعمال کریں")
+              else w("Open imported design", "درآمد شدہ ڈیزائن کھولیں"))
+          }
+        }
         OutlinedTextField(value=designPrompt,onValueChange={designPrompt=it},modifier=Modifier.fillMaxWidth(),label={Text(w("Describe the design you want","اپنا مطلوبہ ڈیزائن بیان کریں"))},placeholder={Text(w("e.g. luxury gold quotation for a construction company","مثلاً تعمیراتی کمپنی کے لیے گولڈن کوٹیشن"))},minLines=2)
         OutlinedButton(onClick={studioSampleImagePicker.launch("image/*")},enabled=!loadingReference,modifier=Modifier.fillMaxWidth()) {
           Icon(Icons.Default.Image,null); Spacer(Modifier.width(6.dp))
@@ -430,8 +488,8 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         }
         Button(onClick = { applyDesignPrompt(designPrompt) }, enabled = designPrompt.isNotBlank() && !loadingReference,
           modifier = Modifier.fillMaxWidth()) { Text(w("Apply prompt", "پرامپٹ لگائیں")) }
-        Text(w("An image or selected PDF page supplies colors and layout for the editable canvas.",
-          "تصویر یا منتخب PDF صفحے سے قابلِ ترمیم کینوس کے رنگ اور ترتیب بنتے ہیں۔"),
+        Text(w("Recognized Latin text becomes editable. For Urdu or missed words, use Replace area on the canvas.",
+          "پہچانا گیا انگریزی متن قابلِ ترمیم بنتا ہے۔ اردو یا رہ جانے والے الفاظ کے لیے کینوس پر جگہ بدلیں استعمال کریں۔"),
           style = MaterialTheme.typography.bodySmall)
         if (loadingReference) LinearProgressIndicator(Modifier.fillMaxWidth())
       }
@@ -445,6 +503,8 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("referencePrimary",referencePrimary).put("referenceAccent",referenceAccent).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri).put("samplePdfPage",studioSamplePdfPage) .put("cardEmail",cardEmail).put("cardWebsite",cardWebsite) .put("cardName", cardName).put("cardOwner", cardOwner).put("cardPhone", cardPhone).put("cardAddress", cardAddress)
           .put("cardTagline", cardTagline).put("cardLogo", cardLogo).put("cardPhoto", cardPhoto)
           .put("canvasEdits", JSONObject(canvasEdits.filterKeys { it.startsWith("$kind-") }))
+          .put("rebuiltReferences", JSONObject(rebuiltReferences.filterKeys { it.startsWith("$kind-") }))
+          .put("useRebuiltReference", useRebuiltReference)
         val arr=JSONArray();lines.forEach{arr.put(JSONObject().put("description",it.description).put("quantity",it.quantity).put("rate",it.rate))};obj.put("lines",arr)
         if(editingDraftIndex in savedDesigns.indices) savedDesigns[editingDraftIndex]=obj.toString() else savedDesigns.add(obj.toString());persistDesigns();draftTitle="";editingDraftIndex=-1
         Toast.makeText(context,w("Design saved on this device","ڈیزائن اس ڈیوائس میں محفوظ ہو گیا"),Toast.LENGTH_SHORT).show()
@@ -561,7 +621,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       val date = remember(number) { SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date()) }
       val quote = kind == "QUOTATION"
       val bill = kind == "BILL"
-      val base = remember(kind, cardName, cardOwner, cardPhone, cardAddress, cardTagline, cardEmail, cardWebsite,
+      val businessPages = remember(kind, cardName, cardOwner, cardPhone, cardAddress, cardTagline, cardEmail, cardWebsite,
         cardLogo, cardPhoto, selectedTheme, aiLayout, urdu, number, customer, phone, address, documentLines,
         totals, paid, due, validityDays, quotationTerms, billDueDate, billPaymentStatus, letterheadFooter, note, date, profile, state.currencySymbol) {
         if (card) {
@@ -591,16 +651,26 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
             letterheadFooter, state.currencySymbol, urdu), selectedTheme, aiLayout)
         }
       }
+      val imported = if (useRebuiltReference) rebuiltReferences.filterKeys { it.startsWith("$kind-import-") } else emptyMap()
+      val base = if (imported.isEmpty()) businessPages else {
+        val fallback = if (card) businessPages else businessPages.take(1)
+        fallback.mapIndexed { index, template ->
+          imported["$kind-import-$index"]?.let {
+            runCatching { StudioLayoutPage(StudioCanvasDocument.fromJson(it)) }.getOrNull()
+          } ?: template
+        }
+      }
       if (studioTab == "DESIGN") {
-        StudioCanvasEditor(base, canvasEdits, urdu, { page, change -> canvasEdits[page] = change }) { studioTab = "PREVIEW" }
+        if (loadingReference) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (imported.isNotEmpty()) Text(w("Imported artwork and editable text", "درآمد شدہ آرٹ ورک اور قابلِ ترمیم متن"),
+          style = MaterialTheme.typography.labelLarge)
+        StudioCanvasEditor(base, canvasEdits, urdu, { page, change -> canvasEdits[page] = change }, requestedCanvasPage) { studioTab = "PREVIEW" }
       } else {
         val pages = base.mapIndexed { index, page -> StudioLayoutEdits.apply(page, canvasEdits[studioPageKey(page, index)].orEmpty()) }
         key(pages) {
           StudioPagePreview(kind, if (card) cardName else profile.businessName, if (card) "" else number, card, urdu,
-            if (card) cardName.isNotBlank() && cardPhone.isNotBlank()
-            else number.isNotBlank() && (kind == "LETTERHEAD" || documentLines.isNotEmpty())) {
-            pages.map { StudioLayoutDrawing.draw(context, it, urdu) }
-          }
+            imported.isNotEmpty() || if (card) cardName.isNotBlank() && cardPhone.isNotBlank()
+            else number.isNotBlank() && (kind == "LETTERHEAD" || documentLines.isNotEmpty()), pages)
         }
       }
     }
@@ -610,24 +680,27 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
 
 @Composable
 private fun StudioPagePreview(kind: String, business: String, number: String, card: Boolean, urdu: Boolean,
-  canExport: Boolean, render: () -> List<Bitmap>) {
+  canExport: Boolean, pages: List<StudioLayoutPage>) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var exporting by remember { mutableStateOf(false) }
-  val result by produceState<Result<List<Bitmap>>?>(null, kind, number) {
-    value = withContext(Dispatchers.Default) { runCatching(render) }
+  var pageIndex by rememberSaveable { mutableIntStateOf(0) }
+  val current = pages[pageIndex.coerceIn(pages.indices)]
+  val result by produceState<Result<Bitmap>?>(null, current, urdu) {
+    value = null
+    value = withContext(Dispatchers.Default) { runCatching { StudioLayoutDrawing.draw(context, current, urdu, maxSide = 1250) } }
   }
   fun w(en:String,ur:String) = if (urdu) ur else en
-  val pages = result?.getOrNull()
+  val preview = result?.getOrNull()
   when {
     result == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-    pages == null -> Text(w("Preview could not be rendered.", "پیش نظارہ تیار نہیں ہو سکا۔"), color = MaterialTheme.colorScheme.error)
+    preview == null -> Text(w("Preview could not be rendered.", "پیش نظارہ تیار نہیں ہو سکا۔"), color = MaterialTheme.colorScheme.error)
     else -> {
       fun export(png: Boolean) {
         scope.launch {
           exporting = true
           try {
-            val uris = withContext(Dispatchers.IO) { StudioRenderer.writeExport(context, pages, "Business_$kind", png, card) }
+            val uris = withContext(Dispatchers.IO) { StudioRenderer.writeLayoutExport(context, pages, "Business_$kind", png, card, urdu) }
             StudioRenderer.shareExport(context, uris, png, listOf(business, number).filter(String::isNotBlank).joinToString(" • "))
           } catch (failure: java.util.concurrent.CancellationException) {
             throw failure
@@ -647,12 +720,15 @@ private fun StudioPagePreview(kind: String, business: String, number: String, ca
         kind == "LETTERHEAD" -> w("Enter a reference number to share.", "شیئر کرنے کے لیے حوالہ نمبر درج کریں۔")
         else -> w("Add a document number and an item to share.", "شیئر کرنے کے لیے دستاویز نمبر اور ایک آئٹم درج کریں۔")
       }, style = MaterialTheme.typography.bodySmall)
-      pages.forEachIndexed { index, page ->
-        OutlinedCard(Modifier.fillMaxWidth()) {
-          ComposeImage(remember(page) { page.asImageBitmap() },
-            contentDescription = w("Page ${index + 1}", "صفحہ ${index + 1}"),
-            modifier = Modifier.fillMaxWidth().aspectRatio(page.width.toFloat() / page.height))
-        }
+      if (pages.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { pageIndex-- }, enabled = pageIndex > 0) { Text(w("Previous", "پچھلا")) }
+        Text("${pageIndex + 1} / ${pages.size}", Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        TextButton(onClick = { pageIndex++ }, enabled = pageIndex < pages.lastIndex) { Text(w("Next", "اگلا")) }
+      }
+      OutlinedCard(Modifier.fillMaxWidth()) {
+        ComposeImage(remember(preview) { preview.asImageBitmap() },
+          contentDescription = w("Page ${pageIndex + 1}", "صفحہ ${pageIndex + 1}"),
+          modifier = Modifier.fillMaxWidth().aspectRatio(preview.width.toFloat() / preview.height))
       }
     }
   }
