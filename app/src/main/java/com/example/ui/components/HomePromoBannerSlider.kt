@@ -11,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -70,18 +72,32 @@ fun HomePromoBannerSlider(
         }
         Card(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("home_promo_banner_$index"),
           shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-          AsyncImage(model = if (image.isNotBlank()) image else demo,
-            contentDescription = title.ifBlank { if (isUrdu) "تشہیری تصویر" else "Promotional image" },
-            modifier = Modifier.fillMaxWidth().height(imageHeight).padding(8.dp).testTag("home_promo_artwork"),
-            contentScale = homeBannerContentScale)
-          if (hasText || slide.isSale) {
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              if (slide.isSale) Text(if (isUrdu) "سیل" else "SALE", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary)
-              if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-              if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium)
-              if (action.isNotBlank()) Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+          Box(Modifier.fillMaxWidth().height(imageHeight)) {
+            AsyncImage(model = if (image.isNotBlank()) image else demo,
+              contentDescription = title.ifBlank { if (isUrdu) "تشہیری تصویر" else "Promotional image" },
+              modifier = Modifier.fillMaxSize().padding(8.dp).testTag("home_promo_artwork"),
+              contentScale = homeBannerContentScale)
+            if (hasText) {
+              Box(Modifier.matchParentSize().background(
+                Brush.horizontalGradient(
+                  colors = if (isUrdu) listOf(Color.Transparent, Color(0xC9002016)) else listOf(Color(0xC9002016), Color.Transparent)
+                )
+              ))
+              Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.76f).padding(16.dp)
+                .testTag("home_promo_text_overlay"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (title.isNotBlank()) Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge,
+                  fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                if (subtitle.isNotBlank()) Text(subtitle, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                if (action.isNotBlank()) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                  Text(action, Modifier.padding(horizontal = 14.dp, vertical = 7.dp), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+              }
+            }
+            if (slide.isSale) Surface(Modifier.align(Alignment.TopEnd).padding(10.dp), shape = CircleShape,
+              color = MaterialTheme.colorScheme.primary) {
+              Text(if (isUrdu) "سیل" else "SALE", Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
             }
           }
         }

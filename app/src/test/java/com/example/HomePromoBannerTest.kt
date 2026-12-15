@@ -29,6 +29,7 @@ class HomePromoBannerTest {
     }
     compose.onNodeWithTag("home_promo_banner_slider").assertIsDisplayed()
     compose.onNodeWithTag("home_promo_banner_0").assertIsDisplayed()
+    compose.onNodeWithTag("home_promo_text_overlay").assertIsDisplayed()
     compose.onNodeWithText("Sell smarter, every day").assertIsDisplayed()
   }
 

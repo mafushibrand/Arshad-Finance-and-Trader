@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -54,7 +55,7 @@ internal object StudioLayoutDrawing {
       canvas.clipRect(0f, 0f, width, height)
       when (item.kind) {
         StudioElementKind.SHAPE -> canvas.drawColor(item.color.toInt())
-        StudioElementKind.LOGO, StudioElementKind.IMAGE -> image(context, canvas, item.assetUri, width, height)
+        StudioElementKind.LOGO, StudioElementKind.IMAGE -> image(context, canvas, item.assetUri, width, height, item.assetTint)
         StudioElementKind.QR -> qr(canvas, item.text, width, height)
         StudioElementKind.TABLE -> table(canvas, page.rows, width, height, page.accent, doc.pageWidth, urdu)
         else -> {
@@ -108,7 +109,7 @@ internal object StudioLayoutDrawing {
     return result
   }
 
-  private fun image(context: Context, canvas: Canvas, uri: String, width: Float, height: Float) {
+  private fun image(context: Context, canvas: Canvas, uri: String, width: Float, height: Float, tint: Long?) {
     val source = Uri.parse(uri)
     val bitmap = runCatching {
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -123,10 +124,23 @@ internal object StudioLayoutDrawing {
       val scale = minOf(width / bitmap.width, height / bitmap.height)
       val x = (width - bitmap.width * scale) / 2
       val y = (height - bitmap.height * scale) / 2
-      canvas.drawBitmap(bitmap, null, RectF(x, y, width - x, height - y), Paint(Paint.FILTER_BITMAP_FLAG))
+      val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        if (tint != null) colorFilter = logoTint(tint.toInt())
+      }
+      canvas.drawBitmap(bitmap, null, RectF(x, y, width - x, height - y), paint)
     } finally {
       bitmap.recycle()
     }
+  }
+
+  private fun logoTint(color: Int): ColorMatrixColorFilter {
+    // Map dark ink to the selected color, keeping white highlights and source alpha.
+    fun shade(component: Int): FloatArray {
+      val strength = (255 - component) / 255f
+      return floatArrayOf(.2126f * strength, .7152f * strength, .0722f * strength, 0f, component.toFloat())
+    }
+    return ColorMatrixColorFilter(shade(Color.red(color)) + shade(Color.green(color)) + shade(Color.blue(color)) +
+      floatArrayOf(0f, 0f, 0f, 1f, 0f))
   }
 
   private fun qr(canvas: Canvas, value: String, width: Float, height: Float) {

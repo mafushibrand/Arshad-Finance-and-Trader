@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StudioCanvasEditor(
   base: List<StudioLayoutPage>,
@@ -64,7 +65,10 @@ internal fun StudioCanvasEditor(
   var showLayers by remember { mutableStateOf(false) }
   var showAdd by remember { mutableStateOf(false) }
   var hexColor by remember(pageKey) { mutableStateOf<String?>(null) }
-  var replaceAsset by remember(pageKey) { mutableStateOf<String?>(null) }
+  var replaceAsset by rememberSaveable(pageKey) { mutableStateOf<String?>(null) }
+  var addingLogo by rememberSaveable(pageKey) { mutableStateOf(false) }
+  var crop by remember(pageKey) { mutableStateOf<StudioElement?>(null) }
+  var extracting by remember(pageKey) { mutableStateOf(false) }
   var editingText by remember(pageKey) { mutableStateOf<StudioElement?>(null) }
   var textDraft by remember(pageKey) { mutableStateOf("") }
   fun openText(element: StudioElement) {
@@ -72,14 +76,15 @@ internal fun StudioCanvasEditor(
     textDraft = element.text
     editingText = element
   }
-  val selection = page.document.elements.firstOrNull { it.id == selectedId && it.visible }
+  val selection = crop ?: page.document.elements.firstOrNull { it.id == selectedId && it.visible }
   val shown = dragging ?: selection
   val context = LocalContext.current
   val bitmap by produceState<android.graphics.Bitmap?>(null, page, urdu) {
     value = withContext(Dispatchers.Default) { StudioLayoutDrawing.draw(context, page, urdu, maxSide = 1050) }
   }
   fun change(element: StudioElement, vararg fields: String) {
-    onEdit(pageKey, StudioLayoutEdits.update(sheet, raw, element, fields.toSet()))
+    if (element.id == StudioLogoArtwork.SELECTION_ID) crop = element
+    else onEdit(pageKey, StudioLayoutEdits.update(sheet, raw, element, fields.toSet()))
   }
   val scope = rememberCoroutineScope()
   val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -89,7 +94,8 @@ internal fun StudioCanvasEditor(
         val existing = page.document.elements.firstOrNull { it.id == replaceAsset }
         replaceAsset = null
         val element = existing?.copy(assetUri = saved) ?: StudioElement(
-          java.util.UUID.randomUUID().toString(), StudioElementKind.IMAGE, assetUri = saved,
+          java.util.UUID.randomUUID().toString(),
+          if (addingLogo) StudioElementKind.LOGO else StudioElementKind.IMAGE, assetUri = saved,
           x = .1f, y = .2f, width = .26f, height = .25f,
           zIndex = (page.document.elements.maxOfOrNull { it.zIndex } ?: 0) + 1
         )
@@ -102,6 +108,7 @@ internal fun StudioCanvasEditor(
       }
     }
   }
+  val currentCrop by rememberUpdatedState(crop)
   val currentPage by rememberUpdatedState(page)
   val currentCommit by rememberUpdatedState<(StudioElement) -> Unit> { change(it, "x", "y") }
   val currentSelection by rememberUpdatedState(selection)
@@ -151,6 +158,7 @@ internal fun StudioCanvasEditor(
             detectTapGestures { position ->
               val x = position.x / size.width.coerceAtLeast(1)
               val y = position.y / size.height.coerceAtLeast(1)
+              if (currentCrop != null) return@detectTapGestures
               val hit = studioHit(currentPage.document, x, y)
               selectedId = hit?.id.orEmpty()
               hit?.let(::openText)
@@ -164,7 +172,7 @@ internal fun StudioCanvasEditor(
               val x = down.position.x / w
               val y = down.position.y / h
               val hit = currentSelection?.takeIf { studioContains(it, x, y, ratio) }
-                ?: studioHit(currentPage.document, x, y)
+                ?: (if (currentCrop == null) studioHit(currentPage.document, x, y) else null)
                 ?: return@awaitEachGesture
               val start = awaitTouchSlopOrCancellation(down.id) { change, delta ->
                 dragging = hit.moveBy(delta.x / w, delta.y / h)
@@ -227,6 +235,11 @@ internal fun StudioCanvasEditor(
       }
     }
   }
+  fun StudioElement.hasAssetColor() = id != REFERENCE_BACKGROUND && kind in listOf(StudioElementKind.LOGO, StudioElementKind.IMAGE)
+  fun applyColor(element: StudioElement, color: Long) {
+    if (element.hasAssetColor()) change(element.copy(assetTint = color), "assetTint")
+    else change(element.copy(color = color), "color")
+  }
   val colorTarget = selection
   hexColor?.let { entered ->
     if (colorTarget != null) {
@@ -236,37 +249,69 @@ internal fun StudioCanvasEditor(
         label = { Text(w("Custom color (hex)", "حسب مرضی رنگ (Hex)")) }, singleLine = true)
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         TextButton(onClick = { hexColor = null }) { Text(w("Cancel", "منسوخ")) }
-        Button(onClick = { if (color != null) change(colorTarget.copy(color = color), "color"); hexColor = null }, enabled = color != null) {
+        Button(onClick = { if (color != null) applyColor(colorTarget, color); hexColor = null }, enabled = color != null) {
           Text(w("Apply color", "رنگ لگائیں"))
         }
       }
     }
   }
-  if (selection == null) {
-    Text(w("Tap a block to edit it. Drag it to move.", "ترمیم کے لیے کسی حصے کو دبائیں اور منتقل کرنے کے لیے کھینچیں۔"),
-      style = MaterialTheme.typography.bodySmall)
+  if (selection?.id == StudioLogoArtwork.SELECTION_ID) {
+    Text(w("Place the box over the logo. Drag to move it or adjust its size.",
+      "لوگو کے اوپر باکس رکھیں۔ اسے کھینچیں یا سائز بدلیں۔"), style = MaterialTheme.typography.bodySmall)
+    Text(w("Selection width", "منتخب حصے کی چوڑائی"))
+    StudioSizeSlider(selection.width, .035f..1f) { crop = selection.resizeBy(it - selection.width, 0f) }
+    Text(w("Selection height", "منتخب حصے کی اونچائی"))
+    StudioSizeSlider(selection.height, .035f..1f) { crop = selection.resizeBy(0f, it - selection.height) }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Button(onClick = {
+        scope.launch {
+          extracting = true
+          try {
+            val uri = withContext(Dispatchers.IO) { StudioLogoArtwork.extract(context, page, selection) }
+            val (next, id) = StudioLogoArtwork.apply(sheet, raw, selection, uri, java.util.UUID.randomUUID().toString())
+            onEdit(pageKey, next)
+            selectedId = id
+            crop = null
+          } catch (error: java.util.concurrent.CancellationException) {
+            throw error
+          } catch (error: Exception) {
+            Toast.makeText(context, w("Could not separate this logo", "یہ لوگو الگ نہیں ہو سکا"), Toast.LENGTH_SHORT).show()
+          } finally {
+            extracting = false
+          }
+        }
+      }, enabled = !extracting) { Text(w("Make editable logo", "قابلِ ترمیم لوگو بنائیں")) }
+      TextButton(onClick = { crop = null }, enabled = !extracting) { Text(w("Cancel", "منسوخ")) }
+    }
+  } else if (selection == null) {
+    Text(w("Tap a layer to edit it. To change a logo already in the artwork, use Logo from artwork.",
+      "ترمیم کے لیے تہہ دبائیں۔ آرٹ ورک کے لوگو کے لیے آرٹ ورک سے لوگو منتخب کریں۔"), style = MaterialTheme.typography.bodySmall)
   } else {
     if (selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT)) {
       Text(w("Text size", "متن کا سائز"), style = MaterialTheme.typography.labelMedium)
       StudioSizeSlider(selection.fontSize, 3f..96f) { change(selection.copy(fontSize = it), "fontSize") }
     }
-    if (selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT, StudioElementKind.SHAPE) && !selection.id.startsWith("eraser-")) {
+    if ((selection.hasAssetColor() || selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT, StudioElementKind.SHAPE)) && !selection.id.startsWith("eraser-")) {
+      val selectedColor = if (selection.hasAssetColor()) selection.assetTint else selection.color
       Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(w("Color", "رنگ"), style = MaterialTheme.typography.labelMedium)
+        Text(if (selection.hasAssetColor()) w("Logo color", "لوگو کا رنگ") else w("Color", "رنگ"), style = MaterialTheme.typography.labelMedium)
         listOf(0xFFFFFFFFL to w("White", "سفید"), 0xFF142335L to w("Navy", "نیوی"),
           0xFF066995L to w("Blue", "نیلا"), 0xFFD6A84BL to w("Gold", "سنہری"),
           (page.accent.toLong() and 0xFFFFFFFFL) to w("Accent", "نمایاں رنگ")).forEach { (color, name) ->
-          IconButton(onClick = { change(selection.copy(color = color), "color") }, modifier = Modifier.size(40.dp).semantics { contentDescription = name }) {
+          IconButton(onClick = { applyColor(selection, color) }, modifier = Modifier.size(40.dp).semantics { contentDescription = name }) {
             Box(Modifier.size(24.dp).background(Color(color), CircleShape).border(
-              if (selection.color.toInt() == color.toInt()) 2.dp else 1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+              if (selectedColor?.toInt() == color.toInt()) 2.dp else 1.dp, MaterialTheme.colorScheme.outline, CircleShape))
           }
         }
       }
       Row(Modifier.horizontalScroll(rememberScrollState())) {
-        TextButton(onClick = { hexColor = "#%06X".format(java.util.Locale.ROOT, selection.color and 0xFFFFFFL) }) {
+        TextButton(onClick = { hexColor = "#%06X".format(java.util.Locale.ROOT, (selectedColor ?: selection.color) and 0xFFFFFFL) }) {
           Text(w("Custom color", "حسب مرضی رنگ"))
         }
-        TextButton(onClick = { onEdit(pageKey, StudioLayoutEdits.restoreColor(sheet, raw, selection)) }) {
+        TextButton(onClick = {
+          if (selection.hasAssetColor()) change(selection.copy(assetTint = null), "assetTint")
+          else onEdit(pageKey, StudioLayoutEdits.restoreColor(sheet, raw, selection))
+        }) {
           Text(w("Original color", "اصل رنگ"))
         }
       }
@@ -279,9 +324,9 @@ internal fun StudioCanvasEditor(
     StudioSizeSlider(selection.height, minOf(.035f, selection.height)..1f) {
       change(selection.resizeBy(0f, it - selection.height), "height", "y")
     }
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
+    FlowRow(Modifier.fillMaxWidth()) {
       if (selection.id != REFERENCE_BACKGROUND && selection.kind in listOf(StudioElementKind.LOGO, StudioElementKind.IMAGE)) {
-        TextButton(onClick = { replaceAsset = selection.id; imagePicker.launch("image/*") }) { Text(w("Replace image", "تصویر بدلیں")) }
+        TextButton(onClick = { replaceAsset = selection.id; imagePicker.launch("image/*") }) { Text(if (selection.kind == StudioElementKind.LOGO) w("Replace logo", "لوگو بدلیں") else w("Replace image", "تصویر بدلیں")) }
       }
       TextButton(onClick = { change(selection.rotateBy(15f), "rotation") }) { Text(w("Rotate", "گھمائیں")) }
       TextButton(onClick = { change(selection.copy(visible = false), "visible"); selectedId = ""; editingText = null; hexColor = null }) {
@@ -299,14 +344,27 @@ internal fun StudioCanvasEditor(
     if (elementKind == StudioElementKind.TEXT && prefix.isEmpty()) openText(added)
   }
 
-  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+  if (crop == null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    TextButton(onClick = {
+      applyPendingText()
+      replaceAsset = null
+      addingLogo = true
+      imagePicker.launch("image/*")
+    }) { Text(w("Add logo", "لوگو شامل کریں")) }
+    if (page.document.elements.any { it.id == REFERENCE_BACKGROUND && it.visible }) TextButton(onClick = {
+      applyPendingText()
+      selectedId = ""
+      hexColor = null
+      crop = StudioLogoArtwork.selection()
+    }) { Text(w("Logo from artwork", "آرٹ ورک سے لوگو")) }
     TextButton(onClick = { addElement(StudioElementKind.TEXT, w("New text", "نیا متن")) }) { Text(w("Add text", "متن شامل کریں")) }
     Box {
       TextButton(onClick = { showAdd = true }) { Text(w("Add object", "آئٹم شامل کریں")) }
       DropdownMenu(expanded = showAdd, onDismissRequest = { showAdd = false }) {
-        DropdownMenuItem(text = { Text(w("Logo or image", "لوگو یا تصویر")) }, onClick = {
+        DropdownMenuItem(text = { Text(w("Add image", "تصویر شامل کریں")) }, onClick = {
           showAdd = false
           replaceAsset = null
+          addingLogo = false
           imagePicker.launch("image/*")
         })
         DropdownMenuItem(text = { Text(w("Shape", "شکل")) }, onClick = { showAdd = false; addElement(StudioElementKind.SHAPE, "", "mask-") })
