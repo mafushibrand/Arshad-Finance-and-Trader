@@ -103,6 +103,18 @@ internal fun StudioCanvasEditor(
       textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     TextButton(onClick = { index = pageIndex + 1 }, enabled = pageIndex < base.lastIndex) { Text(w("Next", "اگلا")) }
   }
+  editingText?.let { element ->
+    ElevatedCard(Modifier.fillMaxWidth()) {
+      Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(textDraft, { textDraft = it }, Modifier.fillMaxWidth().testTag("studio_layer_text"),
+          label = { Text(w("Edit selected text", "منتخب متن میں ترمیم")) }, minLines = 1, maxLines = 4)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+          TextButton(onClick = { editingText = null }) { Text(w("Cancel", "منسوخ")) }
+          Button(onClick = { change(element.copy(text = textDraft), "text"); editingText = null }) { Text(w("Apply", "لگائیں")) }
+        }
+      }
+    }
+  }
   OutlinedCard(Modifier.fillMaxWidth()) {
     Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
       bitmap?.let { Image(it.asImageBitmap(), w("Editable design", "قابل ترمیم ڈیزائن"), Modifier.matchParentSize()) }
@@ -188,24 +200,11 @@ internal fun StudioCanvasEditor(
       }
     }
   }
-  editingText?.let { element ->
-    AlertDialog(onDismissRequest = { editingText = null },
-      title = { Text(w("Edit text", "متن میں ترمیم")) },
-      text = { OutlinedTextField(textDraft, { textDraft = it }, Modifier.fillMaxWidth().testTag("studio_layer_text"), minLines = 2, maxLines = 7) },
-      confirmButton = {
-        TextButton(onClick = { change(element.copy(text = textDraft), "text"); editingText = null }) {
-          Text(w("Apply", "لگائیں"))
-        }
-      },
-      dismissButton = { TextButton(onClick = { editingText = null }) { Text(w("Cancel", "منسوخ")) } })
-  }
   if (selection == null) {
     Text(w("Tap a block to edit it. Drag it to move.", "ترمیم کے لیے کسی حصے کو دبائیں اور منتقل کرنے کے لیے کھینچیں۔"),
       style = MaterialTheme.typography.bodySmall)
   } else {
     if (selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT)) {
-      OutlinedTextField(selection.text, { change(selection.copy(text = it), "text") }, Modifier.fillMaxWidth(),
-        label = { Text(w("Selected text", "منتخب متن")) }, maxLines = 5)
       Text(w("Text size", "متن کا سائز"), style = MaterialTheme.typography.labelMedium)
       Slider(selection.fontSize.coerceIn(3f, 96f), { change(selection.copy(fontSize = it), "fontSize") }, valueRange = 3f..96f)
     }
