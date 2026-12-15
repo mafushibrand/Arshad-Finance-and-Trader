@@ -51,7 +51,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.example.ui.theme.InputFieldStyles
 import com.example.util.BusinessProfile
 
@@ -86,325 +85,317 @@ fun ShopAccountsDialog(
     }
   }
 
-  Dialog(onDismissRequest = onDismiss) {
-    Card(
-      modifier = Modifier
-        .fillMaxWidth()
-        .heightIn(max = 720.dp)
-        .clip(RoundedCornerShape(24.dp))
-        .testTag("shop_accounts_dialog"),
-      colors = CardDefaults.cardColors(containerColor = Color.White),
-      elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-    ) {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(20.dp)
-          .verticalScroll(rememberScrollState())
+  FinanceFormDialog(
+    onDismiss = onDismiss,
+    tag = "shop_accounts_dialog",
+    header = {
+      // Top Header
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
       ) {
-        // Top Header
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-              shape = RoundedCornerShape(10.dp),
-              color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-              modifier = Modifier.size(38.dp)
-            ) {
-              Box(contentAlignment = Alignment.Center) {
-                Icon(
-                  imageVector = Icons.Default.AccountBalance,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.size(22.dp)
-                )
-              }
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-              Text(
-                text = "Shop Payment Accounts",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-              )
-              Text(
-                text = "دکان کے بینک و والٹ کی تفصیلات",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            modifier = Modifier.size(38.dp)
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Icon(
+                imageVector = Icons.Default.AccountBalance,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
               )
             }
           }
-          IconButton(onClick = onDismiss) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Text(
-          text = "یہ اکاؤنٹس بل، واٹس ایپ رسید اور پی ڈی ایف پر پرنٹ ہوں گے تا کہ گاہک براہ راست ادائیگی کر سکے۔",
-          fontSize = 11.5.sp,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 1. Mobile Wallets (JazzCash & EasyPaisa)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Color(0xFFE11D48), modifier = Modifier.size(16.dp))
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = "MOBILE WALLETS (جاز کیش و ایزی پیسہ):",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFFE11D48),
-            letterSpacing = 0.6.sp
-          )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = jazzCashNumber,
-          onValueChange = { jazzCashNumber = it },
-          label = { Text("JazzCash Account Number") },
-          placeholder = { Text("e.g. 0302-7761415") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = easyPaisaNumber,
-          onValueChange = { easyPaisaNumber = it },
-          label = { Text("Easypaisa Account Number") },
-          placeholder = { Text("e.g. 0345-9876543") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.surface)
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 2. Bank Details
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Default.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = "SHOP BANK ACCOUNT (بینک اکاؤنٹ کی تفصیل):",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            letterSpacing = 0.6.sp
-          )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = bankName,
-          onValueChange = { bankName = it },
-          label = { Text("Bank Name (بینک کا نام)") },
-          placeholder = { Text("Meezan Bank Ltd / HBL / UBL") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = bankAccountTitle,
-          onValueChange = { bankAccountTitle = it },
-          label = { Text("Account Title (اکاؤنٹ ٹائٹل)") },
-          placeholder = { Text("Arshad Finance & Traders") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = bankAccountNumber,
-          onValueChange = { bankAccountNumber = it },
-          label = { Text("Account Number") },
-          placeholder = { Text("01020304050607") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = bankIban,
-          onValueChange = { bankIban = it },
-          label = { Text("IBAN (بین الاقوامی بینک نمبر)") },
-          placeholder = { Text("PK89 MEZN 0001 0203 0405 0607") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.surface)
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 3. Digital & Fintech Wallets (SadaPay, NayaPay, Raast)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Default.Payment, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = "SADAPAY, NAYAPAY & RAAST (ڈیجیٹل والٹ و راست):",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.secondary,
-            letterSpacing = 0.6.sp
-          )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = sadaPayNumber,
-          onValueChange = { sadaPayNumber = it },
-          label = { Text("SadaPay Number / IBAN") },
-          placeholder = { Text("0302-7761415") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = nayaPayNumber,
-          onValueChange = { nayaPayNumber = it },
-          label = { Text("NayaPay Number / Wallet ID") },
-          placeholder = { Text("0302-7761415") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = raastId,
-          onValueChange = { raastId = it },
-          label = { Text("Raast Instant Pay ID") },
-          placeholder = { Text("03027761415") },
-          textStyle = InputFieldStyles.textStyle,
-          colors = InputFieldStyles.colors(),
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = Color(0xFFE2E8F0))
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Unlimited Dynamic Custom Payment Slots Header
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
+          Spacer(modifier = Modifier.width(10.dp))
           Column {
             Text(
-              text = "Additional Payment Slots (مزید اکاؤنٹس)",
-              fontSize = 13.sp,
+              text = "Shop Payment Accounts",
+              fontSize = 16.sp,
               fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-              text = "Add unlimited banks, wallets, or IBAN numbers",
-              fontSize = 10.5.sp,
+              text = "دکان کے بینک و والٹ کی تفصیلات",
+              fontSize = 11.sp,
               color = MaterialTheme.colorScheme.onSurfaceVariant
             )
           }
-          Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.clickable {
-              initialCustomSlots.add(Pair("Custom Account", ""))
-            }
+        }
+        IconButton(onClick = onDismiss) {
+          Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+    },
+    footer = {
+      // Save Button
+      Button(
+        onClick = {
+          val serializedCustom = initialCustomSlots
+            .filter { it.first.isNotBlank() || it.second.isNotBlank() }
+            .joinToString(";;;") { "${it.first}:::${it.second}" }
+
+          val updated = currentProfile.copy(
+            bankName = bankName,
+            bankAccountTitle = bankAccountTitle,
+            bankAccountNumber = bankAccountNumber,
+            bankIban = bankIban,
+            jazzCashNumber = jazzCashNumber,
+            easyPaisaNumber = easyPaisaNumber,
+            sadaPayNumber = sadaPayNumber,
+            nayaPayNumber = nayaPayNumber,
+            raastId = raastId,
+            customPaymentSlots = serializedCustom
+          )
+          onSave(updated)
+          Toast.makeText(context, "Shop Payment Accounts Updated! ✓", Toast.LENGTH_SHORT).show()
+          onDismiss()
+        },
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+      ) {
+        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = "Save Shop Accounts (محفوظ کریں)", fontWeight = FontWeight.Bold)
+      }
+    }
+  ) {
+      Text(
+        text = "یہ اکاؤنٹس بل، واٹس ایپ رسید اور پی ڈی ایف پر پرنٹ ہوں گے تا کہ گاہک براہ راست ادائیگی کر سکے۔",
+        fontSize = 11.5.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+      )
+
+      Spacer(modifier = Modifier.height(14.dp))
+
+      // 1. Mobile Wallets (JazzCash & EasyPaisa)
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Color(0xFFE11D48), modifier = Modifier.size(16.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+          text = "MOBILE WALLETS (جاز کیش و ایزی پیسہ):",
+          fontSize = 11.sp,
+          fontWeight = FontWeight.Bold,
+          color = Color(0xFFE11D48),
+          letterSpacing = 0.6.sp
+        )
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = jazzCashNumber,
+        onValueChange = { jazzCashNumber = it },
+        label = { Text("JazzCash Account Number") },
+        placeholder = { Text("e.g. 0302-7761415") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = easyPaisaNumber,
+        onValueChange = { easyPaisaNumber = it },
+        label = { Text("Easypaisa Account Number") },
+        placeholder = { Text("e.g. 0345-9876543") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(14.dp))
+      HorizontalDivider(color = MaterialTheme.colorScheme.surface)
+      Spacer(modifier = Modifier.height(14.dp))
+
+      // 2. Bank Details
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+          text = "SHOP BANK ACCOUNT (بینک اکاؤنٹ کی تفصیل):",
+          fontSize = 11.sp,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
+          letterSpacing = 0.6.sp
+        )
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = bankName,
+        onValueChange = { bankName = it },
+        label = { Text("Bank Name (بینک کا نام)") },
+        placeholder = { Text("Meezan Bank Ltd / HBL / UBL") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = bankAccountTitle,
+        onValueChange = { bankAccountTitle = it },
+        label = { Text("Account Title (اکاؤنٹ ٹائٹل)") },
+        placeholder = { Text("Arshad Finance & Traders") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = bankAccountNumber,
+        onValueChange = { bankAccountNumber = it },
+        label = { Text("Account Number") },
+        placeholder = { Text("01020304050607") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = bankIban,
+        onValueChange = { bankIban = it },
+        label = { Text("IBAN (بین الاقوامی بینک نمبر)") },
+        placeholder = { Text("PK89 MEZN 0001 0203 0405 0607") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(14.dp))
+      HorizontalDivider(color = MaterialTheme.colorScheme.surface)
+      Spacer(modifier = Modifier.height(14.dp))
+
+      // 3. Digital & Fintech Wallets (SadaPay, NayaPay, Raast)
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Payment, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+          text = "SADAPAY, NAYAPAY & RAAST (ڈیجیٹل والٹ و راست):",
+          fontSize = 11.sp,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.secondary,
+          letterSpacing = 0.6.sp
+        )
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = sadaPayNumber,
+        onValueChange = { sadaPayNumber = it },
+        label = { Text("SadaPay Number / IBAN") },
+        placeholder = { Text("0302-7761415") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = nayaPayNumber,
+        onValueChange = { nayaPayNumber = it },
+        label = { Text("NayaPay Number / Wallet ID") },
+        placeholder = { Text("0302-7761415") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      OutlinedTextField(
+        value = raastId,
+        onValueChange = { raastId = it },
+        label = { Text("Raast Instant Pay ID") },
+        placeholder = { Text("03027761415") },
+        textStyle = InputFieldStyles.textStyle,
+        colors = InputFieldStyles.colors(),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+      )
+
+      Spacer(modifier = Modifier.height(14.dp))
+      HorizontalDivider(color = Color(0xFFE2E8F0))
+      Spacer(modifier = Modifier.height(10.dp))
+
+      // Unlimited Dynamic Custom Payment Slots Header
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Column {
+          Text(
+            text = "Additional Payment Slots (مزید اکاؤنٹس)",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+          )
+          Text(
+            text = "Add unlimited banks, wallets, or IBAN numbers",
+            fontSize = 10.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
+        Surface(
+          shape = RoundedCornerShape(8.dp),
+          color = MaterialTheme.colorScheme.primaryContainer,
+          modifier = Modifier.clickable {
+            initialCustomSlots.add(Pair("Custom Account", ""))
+          }
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-              Spacer(modifier = Modifier.width(4.dp))
-              Text("+ Add Slot", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            }
+            Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text("+ Add Slot", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
           }
         }
+      }
 
-        Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(8.dp))
 
-        initialCustomSlots.forEachIndexed { index, slot ->
-          BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-          ) {
-            if (maxWidth < 420.dp) {
-              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                  value = slot.first,
-                  onValueChange = { newTitle -> initialCustomSlots[index] = Pair(newTitle, slot.second) },
-                  label = { Text("Account Name") },
-                  placeholder = { Text("e.g. HBL / JazzCash 2") },
-                  textStyle = InputFieldStyles.textStyle,
-                  colors = InputFieldStyles.colors(),
-                  modifier = Modifier.fillMaxWidth(),
-                  singleLine = true
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                  OutlinedTextField(
-                    value = slot.second,
-                    onValueChange = { newVal -> initialCustomSlots[index] = Pair(slot.first, newVal) },
-                    label = { Text("Number / IBAN") },
-                    placeholder = { Text("03001234567") },
-                    textStyle = InputFieldStyles.textStyle,
-                    colors = InputFieldStyles.colors(),
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
-                  )
-                  IconButton(onClick = { initialCustomSlots.removeAt(index) }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
-                  }
-                }
-              }
-            } else {
+      initialCustomSlots.forEachIndexed { index, slot ->
+        BoxWithConstraints(
+          modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        ) {
+          if (maxWidth < 420.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              OutlinedTextField(
+                value = slot.first,
+                onValueChange = { newTitle -> initialCustomSlots[index] = Pair(newTitle, slot.second) },
+                label = { Text("Account Name") },
+                placeholder = { Text("e.g. HBL / JazzCash 2") },
+                textStyle = InputFieldStyles.textStyle,
+                colors = InputFieldStyles.colors(),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+              )
               Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                  value = slot.first,
-                  onValueChange = { newTitle -> initialCustomSlots[index] = Pair(newTitle, slot.second) },
-                  label = { Text("Account Name") },
-                  placeholder = { Text("e.g. HBL / JazzCash 2") },
-                  textStyle = InputFieldStyles.textStyle,
-                  colors = InputFieldStyles.colors(),
-                  modifier = Modifier.weight(1f),
-                  singleLine = true
-                )
-                Spacer(modifier = Modifier.width(6.dp))
                 OutlinedTextField(
                   value = slot.second,
                   onValueChange = { newVal -> initialCustomSlots[index] = Pair(slot.first, newVal) },
@@ -412,7 +403,7 @@ fun ShopAccountsDialog(
                   placeholder = { Text("03001234567") },
                   textStyle = InputFieldStyles.textStyle,
                   colors = InputFieldStyles.colors(),
-                  modifier = Modifier.weight(1.2f),
+                  modifier = Modifier.weight(1f),
                   singleLine = true
                 )
                 IconButton(onClick = { initialCustomSlots.removeAt(index) }) {
@@ -420,43 +411,35 @@ fun ShopAccountsDialog(
                 }
               }
             }
+          } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              OutlinedTextField(
+                value = slot.first,
+                onValueChange = { newTitle -> initialCustomSlots[index] = Pair(newTitle, slot.second) },
+                label = { Text("Account Name") },
+                placeholder = { Text("e.g. HBL / JazzCash 2") },
+                textStyle = InputFieldStyles.textStyle,
+                colors = InputFieldStyles.colors(),
+                modifier = Modifier.weight(1f),
+                singleLine = true
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              OutlinedTextField(
+                value = slot.second,
+                onValueChange = { newVal -> initialCustomSlots[index] = Pair(slot.first, newVal) },
+                label = { Text("Number / IBAN") },
+                placeholder = { Text("03001234567") },
+                textStyle = InputFieldStyles.textStyle,
+                colors = InputFieldStyles.colors(),
+                modifier = Modifier.weight(1.2f),
+                singleLine = true
+              )
+              IconButton(onClick = { initialCustomSlots.removeAt(index) }) {
+                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
+              }
+            }
           }
         }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // Save Button
-        Button(
-          onClick = {
-            val serializedCustom = initialCustomSlots
-              .filter { it.first.isNotBlank() || it.second.isNotBlank() }
-              .joinToString(";;;") { "${it.first}:::${it.second}" }
-
-            val updated = currentProfile.copy(
-              bankName = bankName,
-              bankAccountTitle = bankAccountTitle,
-              bankAccountNumber = bankAccountNumber,
-              bankIban = bankIban,
-              jazzCashNumber = jazzCashNumber,
-              easyPaisaNumber = easyPaisaNumber,
-              sadaPayNumber = sadaPayNumber,
-              nayaPayNumber = nayaPayNumber,
-              raastId = raastId,
-              customPaymentSlots = serializedCustom
-            )
-            onSave(updated)
-            Toast.makeText(context, "Shop Payment Accounts Updated! ✓", Toast.LENGTH_SHORT).show()
-            onDismiss()
-          },
-          shape = RoundedCornerShape(12.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-          modifier = Modifier.fillMaxWidth().height(48.dp)
-        ) {
-          Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-          Spacer(modifier = Modifier.width(8.dp))
-          Text(text = "Save Shop Accounts (محفوظ کریں)", fontWeight = FontWeight.Bold)
-        }
       }
-    }
   }
 }

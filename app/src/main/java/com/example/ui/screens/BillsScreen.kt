@@ -67,6 +67,8 @@ import com.example.ui.theme.IncomeGreen
 import com.example.ui.theme.IncomeGreenContainer
 import com.example.ui.theme.OnIceBlueContainer
 import com.example.ui.theme.WarningAmber
+import com.example.business.PlannerBudgetPeriods
+import androidx.compose.runtime.remember
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -89,6 +91,18 @@ fun BillsScreen(
   onProcessDueRecurring: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  val currentBudgets = remember(uiState.budgets, uiState.transactions) {
+    PlannerBudgetPeriods.currentSpending(uiState.budgets, uiState.transactions, System.currentTimeMillis())
+  }
+  val monthlyBudgets = PlannerBudgetPeriods.monthlyBudgets(currentBudgets)
+  val monthlyLimit = monthlyBudgets.sumOf { it.limitAmount }
+  val monthlySpent = monthlyBudgets.sumOf { it.spentAmount }
+  val budgetAlerts = currentBudgets.mapNotNull { budget ->
+    val percent = budget.spentAmount / budget.limitAmount.coerceAtLeast(.01) * 100
+    if (percent < 80) null else com.example.ui.BudgetAlert(
+      budget.id, budget.category, budget.icon, budget.limitAmount, budget.spentAmount, percent, percent >= 100
+    )
+  }.sortedByDescending { it.percentSpent }
   LazyColumn(
     modifier = modifier
       .fillMaxSize()
@@ -97,46 +111,20 @@ fun BillsScreen(
   ) {
     // 1. Header with Dynamic Action Button
     item {
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(top = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Column {
-          Text(
-            text = "Budgets & Planner",
-            style = MaterialTheme.typography.headlineSmall.copy(
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-          )
-          Text(
-            text = "Limits, recurring automations & bills",
-            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-          )
-        }
+      Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text("Budgets & Planner", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Limits, recurring rules & bills", style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        val (btnText, btnAction, testTag) = when (uiState.plannerSubTab) {
+        val (label, action, tag) = when (uiState.plannerSubTab) {
           PlannerSubTab.BUDGETS -> Triple("Set Budget", onAddBudgetClick, "add_budget_button")
           PlannerSubTab.RECURRING -> Triple("Add Rule", onAddRecurringClick, "add_recurring_button")
           PlannerSubTab.BILLS -> Triple("Add Bill", onAddBillClick, "add_bill_button")
         }
-
-        Button(
-          onClick = btnAction,
-          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-          shape = RoundedCornerShape(20.dp),
-          modifier = Modifier.testTag(testTag)
-        ) {
-          Icon(
-            imageVector = Icons.Default.Add,
-            contentDescription = btnText,
-            modifier = Modifier.size(18.dp)
-          )
-          Spacer(modifier = Modifier.width(4.dp))
-          Text(text = btnText)
+        Button(onClick = action, modifier = Modifier.fillMaxWidth().testTag(tag)) {
+          Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+          Spacer(Modifier.width(8.dp))
+          Text(label)
         }
       }
     }
@@ -179,11 +167,11 @@ fun BillsScreen(
 
         // Overall Budget Health Summary Card
         item {
-          val percent = if (uiState.totalBudgetLimit > 0) {
-            (uiState.totalBudgetSpent / uiState.totalBudgetLimit) * 100.0
+          val percent = if (monthlyLimit > 0) {
+            (monthlySpent / monthlyLimit) * 100.0
           } else 0.0
 
-          val remaining = (uiState.totalBudgetLimit - uiState.totalBudgetSpent).coerceAtLeast(0.0)
+          val remaining = (monthlyLimit - monthlySpent).coerceAtLeast(0.0)
 
           Column(
             modifier = Modifier
@@ -205,7 +193,7 @@ fun BillsScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                  text = String.format(Locale.US, "%s%,.2f spent of %s%,.2f", uiState.currencySymbol, uiState.totalBudgetSpent, uiState.currencySymbol, uiState.totalBudgetLimit),
+                  text = String.format(Locale.US, "%s%,.2f spent of %s%,.2f", uiState.currencySymbol, monthlySpent, uiState.currencySymbol, monthlyLimit),
                   style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -259,9 +247,9 @@ fun BillsScreen(
                 )
               )
               Text(
-                text = "${uiState.budgetAlerts.size} Alerts",
+                text = "${budgetAlerts.size} Alerts",
                 style = MaterialTheme.typography.bodySmall.copy(
-                  color = if (uiState.budgetAlerts.isNotEmpty()) WarningAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = if (budgetAlerts.isNotEmpty()) WarningAmber else MaterialTheme.colorScheme.onSurfaceVariant,
                   fontWeight = FontWeight.Medium
                 )
               )
@@ -270,7 +258,7 @@ fun BillsScreen(
         }
 
         // Budget Alerts Section (Approaching or Exceeded)
-        if (uiState.budgetAlerts.isNotEmpty()) {
+        if (budgetAlerts.isNotEmpty()) {
           item {
             Text(
               text = "⚠️ Budget Limit Alerts",
@@ -282,7 +270,7 @@ fun BillsScreen(
             )
           }
 
-          items(uiState.budgetAlerts, key = { it.budgetId }) { alert ->
+          items(budgetAlerts, key = { it.budgetId }) { alert ->
             BudgetAlertCard(alert = alert, currencySymbol = uiState.currencySymbol)
           }
         }
@@ -325,7 +313,7 @@ fun BillsScreen(
             }
           }
         } else {
-          items(uiState.budgets, key = { it.id }) { budget ->
+          items(currentBudgets, key = { it.id }) { budget ->
             BudgetItemCard(
               budget = budget,
               currencySymbol = uiState.currencySymbol,
