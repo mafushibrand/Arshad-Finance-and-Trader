@@ -88,6 +88,25 @@ fun TransactionDetailDialog(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var sharing by remember(transaction) { mutableStateOf(false) }
+  fun prepareReceipt(languageIsUrdu: Boolean) {
+    if (sharing) return
+    sharing = true
+    scope.launch {
+      try {
+        val intent = withContext(Dispatchers.IO) {
+          FinanceTransactionReceipt.shareIntent(context, transaction, currencySymbol, businessProfile, languageIsUrdu)
+        }
+        ThermalReceiptImage.shareTransactionImage(context, intent)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        Toast.makeText(context, if (languageIsUrdu) "رسید کی تصویر تیار نہیں ہو سکی" else "Could not prepare the receipt image",
+          Toast.LENGTH_LONG).show()
+      } finally {
+        sharing = false
+      }
+    }
+  }
   val isIncome = transaction.type == TransactionType.INCOME
   val amountPrefix = if (isIncome) "+" else "-"
   val amountColor = if (isIncome) IncomeGreen else ExpenseRed
@@ -197,23 +216,7 @@ fun TransactionDetailDialog(
 
         OutlinedButton(
           enabled = !sharing,
-          onClick = {
-            sharing = true
-            scope.launch {
-              try {
-                val intent = withContext(Dispatchers.IO) {
-                  FinanceTransactionReceipt.shareIntent(context, transaction, currencySymbol, businessProfile, urdu)
-                }
-                ThermalReceiptImage.shareTransactionImage(context, intent)
-              } catch (cancelled: CancellationException) {
-                throw cancelled
-              } catch (_: Exception) {
-                Toast.makeText(context, if (urdu) "رسید کی تصویر تیار نہیں ہو سکی" else "Could not prepare the receipt image", Toast.LENGTH_LONG).show()
-              } finally {
-                sharing = false
-              }
-            }
-          },
+          onClick = { prepareReceipt(urdu) },
           shape = RoundedCornerShape(16.dp),
           contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
           modifier = Modifier.weight(1f).testTag("share_receipt_button")
@@ -292,7 +295,7 @@ fun TransactionDetailDialog(
             AsyncImage(
               model = transaction.receiptImageUri,
               contentDescription = "Receipt Screenshot",
-              contentScale = ContentScale.Crop,
+              contentScale = ContentScale.Fit,
               modifier = Modifier.matchParentSize()
             )
             Box(
@@ -323,7 +326,7 @@ fun TransactionDetailDialog(
 
       Spacer(modifier = Modifier.height(18.dp))
 
-      // WhatsApp Reminder Section
+      // Share the receipt in either language.
       Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -340,7 +343,7 @@ fun TransactionDetailDialog(
               Text(text = "📲", fontSize = 18.sp)
               Spacer(modifier = Modifier.width(6.dp))
               Text(
-                text = "WhatsApp Khata Share",
+                text = if (urdu) "واٹس ایپ پر رسید" else "Share receipt on WhatsApp",
                 style = MaterialTheme.typography.labelLarge.copy(
                   fontWeight = FontWeight.Bold,
                   color = Color(0xFF166534)
@@ -356,46 +359,22 @@ fun TransactionDetailDialog(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
           ) {
             Button(
-              onClick = {
-                val msg = BusinessUtils.buildReminderMessage(
-                  customerName = transaction.recipientInfo.ifBlank { transaction.title },
-                  amount = transaction.amount,
-                  currency = currencySymbol,
-                  businessProfile = businessProfile,
-                  isUrdu = true
-                )
-                BusinessUtils.shareWhatsAppMessage(
-                  context = context,
-                  phoneNumber = transaction.recipientInfo,
-                  message = msg
-                )
-              },
+              onClick = { prepareReceipt(true) },
+              enabled = !sharing,
               shape = RoundedCornerShape(12.dp),
               colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
               modifier = Modifier.weight(1f)
             ) {
-              Text(text = "اردو میسج", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+              Text(text = "اردو رسید", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
 
             OutlinedButton(
-              onClick = {
-                val msg = BusinessUtils.buildReminderMessage(
-                  customerName = transaction.recipientInfo.ifBlank { transaction.title },
-                  amount = transaction.amount,
-                  currency = currencySymbol,
-                  businessProfile = businessProfile,
-                  isUrdu = false
-                )
-                BusinessUtils.shareWhatsAppMessage(
-                  context = context,
-                  phoneNumber = transaction.recipientInfo,
-                  message = msg
-                )
-              },
+              onClick = { prepareReceipt(false) },
+              enabled = !sharing,
               shape = RoundedCornerShape(12.dp),
               modifier = Modifier.weight(1f)
             ) {
-              Text(text = "English Notice", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+              Text(text = "English Receipt", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
           }
         }
