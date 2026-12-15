@@ -59,7 +59,7 @@ internal object StudioVisitingCards {
     val initials = name.split(Regex("\\s+")).mapNotNull { word -> word.firstOrNull { it.isLetterOrDigit() } }
       .take(2).joinToString("").uppercase(Locale.ROOT)
     fun w(en: String, ur: String) = if (urdu) ur else en
-    val tintedIcon = if (android.graphics.Color.luminance(accent.toInt()) > .48f) 0xFF172437 else 0xFFFFFFFF
+    val tintedIcon = if (android.graphics.Color.luminance(accent.toInt()) > .42f) 0xFF172437 else 0xFFFFFFFF
     val decorativeInk = (accent and 0xFFFFFF) or 0x38000000
     return listOf(StudioCanvasSide.FRONT, StudioCanvasSide.BACK).map { side ->
       val layers = mutableListOf<StudioElement>()
@@ -155,12 +155,12 @@ internal object StudioVisitingCards {
           Triple("email", w("Email", "ای میل"), fields.email)
         ).filter { it.third.isNotBlank() } else emptyList()
         if (contactRows.isNotEmpty()) contactRows.forEachIndexed { index, (id, label, value) ->
-          val y = .520f + index * .143f
-          shape("$id-disc", x, y + .014f, .064f, .114f, accent, "card-medallion")
+          val y = .514f + index * .112f
+          shape("$id-disc", x, y + .006f, .053f, .094f, accent, "card-medallion")
           val icon = when (id) { "website" -> "card-web"; else -> "card-$id" }
-          shape("$id-icon", x + .011f, y + .032f, .042f, .078f, tintedIcon, icon)
-          text("$id-label", label, x + .093f, y, textWidth - .10f, .064f, 11f, true)
-          text(id, value, x + .093f, y + .060f, textWidth - .10f, .070f, 13f)
+          shape("$id-icon", x + .009f, y + .019f, .035f, .068f, tintedIcon, icon)
+          text("$id-label", label, x + .080f, y, textWidth - .088f, .051f, 10f, true)
+          text(id, value, x + .080f, y + .050f, textWidth - .088f, .063f, 12f)
         } else {
           text("contact", contact, x, .54f, textWidth, .33f, 13f)
         }
@@ -174,7 +174,9 @@ internal object StudioVisitingCards {
           text("emblem-monogram", initials, badgeX + .056f, badgeY + .338f, .138f, .081f, 13f, true, tintedIcon, centered = true)
         }
       } else {
-        shape("back-center", .253f, .040f, .494f, .807f, design.paper, "rounded")
+        if (design.motif != "frame") {
+          shape("back-center", .253f, .040f, .494f, .807f, design.paper, "rounded")
+        }
         shape("back-crest", .447f, .073f, .106f, .188f, accent, "card-medallion")
         if (logo.isNotBlank()) asset("back-logo", logo, .460f, .095f, .080f, .144f)
         else shape("back-icon", .465f, .103f, .070f, .128f, tintedIcon, "card-lock")
@@ -196,7 +198,7 @@ internal object StudioVisitingCards {
         } else if (contact.isNotBlank()) {
           text("contact", contact, .27f, .670f, .46f, .18f, 10f, centered = true)
         }
-        text("back-address", fields?.address.orEmpty(), .278f, .834f, .444f, .065f, 9f, centered = true)
+        text("back-address", fields?.address.orEmpty(), .278f, .803f, .444f, .056f, 9f, centered = true)
         if (qr.isNotBlank()) {
           val qrX = if (edge == 0f) .810f else .065f
           layers.add(StudioElement("qr", StudioElementKind.QR, qr, x = qrX, y = .646f, width = .125f, height = .222f, zIndex = layers.size))
