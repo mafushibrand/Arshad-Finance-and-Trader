@@ -30,7 +30,8 @@ data class StudioElement(
     val bold: Boolean = false,
     val visible: Boolean = true,
     val originalColor: Long? = null,
-    val assetTint: Long? = null
+    val assetTint: Long? = null,
+    val centered: Boolean = false
 ) {
     fun normalized(): StudioElement {
         val minimum = when {
@@ -111,6 +112,7 @@ data class StudioCanvasDocument(
                     put("fontSize", element.fontSize.toDouble())
                     put("color", element.color.toString())
                     put("bold", element.bold)
+                    if (element.centered) put("centered", true)
                     put("visible", element.visible)
                     element.originalColor?.let { put("originalColor", it.toString()) }
                     element.assetTint?.let { put("assetTint", it.toString()) }
@@ -142,7 +144,8 @@ data class StudioCanvasDocument(
                         bold = item.optBoolean("bold"),
                         visible = item.optBoolean("visible", true),
                         originalColor = item.optString("originalColor").toLongOrNull(),
-                        assetTint = item.optString("assetTint").toLongOrNull()
+                        assetTint = item.optString("assetTint").toLongOrNull(),
+                        centered = item.optBoolean("centered")
                     ).normalized()
                 }.getOrNull()
             }

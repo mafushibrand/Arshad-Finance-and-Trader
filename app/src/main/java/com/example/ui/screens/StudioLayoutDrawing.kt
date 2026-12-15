@@ -63,7 +63,7 @@ internal object StudioLayoutDrawing {
         StudioElementKind.TABLE -> table(canvas, page.rows, width, height, page.accent, doc.pageWidth, urdu)
         else -> {
           val font = font(item.fontSize, doc.pageWidth, item.color.toInt(), item.bold)
-          val fitted = fit(item.text, font, width.toInt().coerceAtLeast(1), height.toInt(), urdu)
+          val fitted = fit(item.text, font, width.toInt().coerceAtLeast(1), height.toInt(), urdu, item.centered)
           fitted.draw(canvas)
         }
       }
@@ -75,6 +75,25 @@ internal object StudioLayoutDrawing {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
     when (form) {
       "ellipse" -> canvas.drawOval(0f, 0f, width, height, paint)
+      "card-medallion" -> {
+        paint.shader = android.graphics.LinearGradient(0f, 0f, width, height, intArrayOf(
+          blendCardColor(color, Color.WHITE, .36f), color, blendCardColor(color, Color.BLACK, .26f)
+        ), null, android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawOval(0f, 0f, width, height, paint)
+      }
+      "card-network" -> {
+        for (row in 0..19) for (column in 0..23) {
+          val x = (column + .5f) / 24f
+          val y = (row + .5f) / 20f
+          val distance = (x - .56f) * (x - .56f) + (y - .51f) * (y - .51f)
+          if (distance < .21f && (column + row * 3) % 7 != 0) {
+            paint.alpha = (Color.alpha(color) * (1f - distance * 3f)).toInt()
+            canvas.drawCircle(x * width, y * height, width * .009f, paint)
+          }
+        }
+      }
+      "card-lock", "card-phone", "card-web", "card-email", "card-shield", "card-gear", "card-speed", "card-support" ->
+        cardIcon(canvas, form, width, height, paint)
       "rounded" -> canvas.drawRoundRect(0f, 0f, width, height, height * .25f, height * .25f, paint)
       "triangle-left", "triangle-right", "chevron-left", "chevron-right", "wave-left", "wave-right", "wave-bottom" -> {
         val mirrored = form.endsWith("-right") && !form.startsWith("chevron") || form == "chevron-left"
@@ -107,6 +126,76 @@ internal object StudioLayoutDrawing {
     }
   }
 
+  private fun blendCardColor(a: Int, b: Int, fraction: Float): Int {
+    fun mix(x: Int, y: Int) = (x + (y - x) * fraction).toInt()
+    return Color.rgb(mix(Color.red(a), Color.red(b)), mix(Color.green(a), Color.green(b)),
+      mix(Color.blue(a), Color.blue(b)))
+  }
+
+  private fun cardIcon(canvas: Canvas, form: String, width: Float, height: Float, paint: Paint) {
+    val saved = canvas.save()
+    val size = minOf(width, height)
+    canvas.translate((width - size) / 2f, (height - size) / 2f)
+    canvas.scale(size / 24f, size / 24f)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1.55f
+    paint.strokeCap = Paint.Cap.ROUND
+    paint.strokeJoin = Paint.Join.ROUND
+    fun path(block: Path.() -> Unit) = canvas.drawPath(Path().apply(block), paint)
+    when (form) {
+      "card-lock" -> {
+        canvas.drawRoundRect(4f, 2f, 20f, 22f, 3f, 3f, paint)
+        canvas.drawLine(10f, 5f, 14f, 5f, paint)
+        canvas.drawRoundRect(8f, 11f, 16f, 17f, 1f, 1f, paint)
+        canvas.drawArc(9f, 6.5f, 15f, 13f, 180f, 180f, false, paint)
+        canvas.drawLine(12f, 13.5f, 12f, 15f, paint)
+      }
+      "card-phone" -> path {
+        moveTo(7f, 4f); lineTo(10f, 7f); lineTo(8f, 10f)
+        quadTo(10f, 14f, 14f, 16f); lineTo(17f, 14f); lineTo(20f, 17f)
+        quadTo(19f, 21f, 15f, 20f); quadTo(6f, 16f, 4f, 8f); quadTo(4f, 5f, 7f, 4f); close()
+      }
+      "card-web" -> {
+        canvas.drawCircle(12f, 12f, 9f, paint)
+        canvas.drawOval(8f, 3f, 16f, 21f, paint)
+        canvas.drawLine(3.5f, 12f, 20.5f, 12f, paint)
+        canvas.drawLine(5.5f, 7.5f, 18.5f, 7.5f, paint)
+        canvas.drawLine(5.5f, 16.5f, 18.5f, 16.5f, paint)
+      }
+      "card-email" -> {
+        canvas.drawRoundRect(3f, 5.5f, 21f, 18.5f, 1.5f, 1.5f, paint)
+        path { moveTo(4f, 7f); lineTo(12f, 13f); lineTo(20f, 7f) }
+      }
+      "card-shield" -> {
+        path { moveTo(12f, 3f); lineTo(20f, 6f); quadTo(20f, 17f, 12f, 21f); quadTo(4f, 17f, 4f, 6f); close() }
+        path { moveTo(8f, 12f); lineTo(11f, 15f); lineTo(16f, 9f) }
+      }
+      "card-gear" -> {
+        canvas.drawCircle(12f, 12f, 4f, paint)
+        for (spoke in 0..7) {
+          canvas.save()
+          canvas.rotate(spoke * 45f, 12f, 12f)
+          path { moveTo(9.5f, 5.8f); lineTo(10.5f, 3f); lineTo(13.5f, 3f); lineTo(14.5f, 5.8f) }
+          canvas.restore()
+        }
+      }
+      "card-speed" -> {
+        canvas.drawArc(3f, 4f, 21f, 22f, 180f, 180f, false, paint)
+        canvas.drawLine(12f, 14f, 17f, 8f, paint)
+        canvas.drawLine(12f, 5f, 12f, 7f, paint)
+        canvas.drawLine(5f, 11f, 7f, 12f, paint)
+        canvas.drawLine(17f, 12f, 19f, 11f, paint)
+      }
+      else -> {
+        canvas.drawArc(4f, 3f, 20f, 20f, 180f, 180f, false, paint)
+        canvas.drawRoundRect(3.5f, 11f, 7f, 17f, 1f, 1f, paint)
+        canvas.drawRoundRect(17f, 11f, 20.5f, 17f, 1f, 1f, paint)
+        path { moveTo(20f, 17f); quadTo(19f, 21f, 13f, 21f); lineTo(11f, 21f) }
+      }
+    }
+    canvas.restoreToCount(saved)
+  }
+
   fun paginateText(text: String, pageWidth: Int, width: Float, height: Float, size: Float, urdu: Boolean): List<String> {
     if (text.isBlank()) return listOf("")
     val measured = layout(text, font(size, pageWidth, Color.BLACK, false), (pageWidth * width).toInt(), urdu)
@@ -130,20 +219,20 @@ internal object StudioLayoutDrawing {
       typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
-  private fun layout(text: String, font: TextPaint, width: Int, urdu: Boolean): StaticLayout =
+  private fun layout(text: String, font: TextPaint, width: Int, urdu: Boolean, centered: Boolean = false): StaticLayout =
     StaticLayout.Builder.obtain(text, 0, text.length, font, width.coerceAtLeast(1))
-      .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+      .setAlignment(if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
       .setTextDirection(if (urdu) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
       .setIncludePad(true)
       .setLineSpacing(0f, 1.12f)
       .build()
 
-  private fun fit(text: String, font: TextPaint, width: Int, height: Int, urdu: Boolean): StaticLayout {
+  private fun fit(text: String, font: TextPaint, width: Int, height: Int, urdu: Boolean, centered: Boolean = false): StaticLayout {
     val minimum = font.textSize * .60f
-    var result = layout(text, font, width, urdu)
+    var result = layout(text, font, width, urdu, centered)
     while (result.height > height && font.textSize > minimum) {
       font.textSize *= .9f
-      result = layout(text, font, width, urdu)
+      result = layout(text, font, width, urdu, centered)
     }
     return result
   }

@@ -44,9 +44,9 @@ internal object StudioLayouts {
 
   fun cards(
     name: String, owner: String, contact: String, tagline: String, logo: String,
-    photo: String, qr: String, theme: StudioTheme, style: String, urdu: Boolean
+    photo: String, qr: String, theme: StudioTheme, style: String, urdu: Boolean, fields: StudioCardFields? = null
   ): List<StudioLayoutPage> {
-    StudioVisitingCards.pages(style, theme, name, owner, contact, tagline, logo, photo, qr, urdu)?.let { return it }
+    StudioVisitingCards.pages(style, theme, name, owner, contact, tagline, logo, photo, qr, urdu, fields)?.let { return it }
     val right = style == "right"
     val split = right || style == "split"
     val plain = style == "minimal"

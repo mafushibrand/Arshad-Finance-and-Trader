@@ -25,7 +25,17 @@ class StudioTemplateGalleryTest {
       val pages = studioCardSamplePages(template, false)
       assertEquals(listOf(StudioCanvasSide.FRONT, StudioCanvasSide.BACK), pages.map { it.document.side })
       assertTrue(pages.first().document.elements.any { it.id == "business-name" && it.text == StudioCardSample.name })
-      assertTrue(pages.last().document.elements.any { it.id == "contact" && it.text.contains(StudioCardSample.email) })
+      val front = pages.first().document.elements.associateBy { it.id }
+      val back = pages.last().document.elements.associateBy { it.id }
+      assertEquals(StudioCardSample.owner, front.getValue("owner").text)
+      assertEquals(StudioCardSample.role, front.getValue("role").text)
+      assertEquals(StudioCardSample.phone, front.getValue("phone").text)
+      assertEquals(StudioCardSample.website, front.getValue("website").text)
+      assertEquals(StudioCardSample.email, front.getValue("email").text)
+      assertEquals(StudioCardSample.website, back.getValue("back-website").text)
+      assertEquals(4, back.values.count { it.id.startsWith("service-") && it.kind == StudioElementKind.TEXT })
+      assertTrue(back.getValue("back-name").centered)
+      assertTrue(StudioCanvasDocument.fromJson(pages.last().document.toJson()).elements.first { it.id == "back-name" }.centered)
       assertTrue(pages.last().document.elements.any { it.kind == StudioElementKind.QR })
       pages.forEach { page ->
         val bitmap = StudioLayoutDrawing.draw(context, page, false, maxSide = 640)
@@ -66,7 +76,8 @@ class StudioTemplateGalleryTest {
       }.distinct().size)
       for ((index, page) in pages.withIndex()) {
         assertEquals(kind, page.document.kind)
-        assertTrue(page.document.elements.any { it.text == StudioCardSample.name && it.kind == StudioElementKind.TEXT })
+        val expected = if (kind == StudioCanvasKind.BUSINESS_CARD) StudioCardSample.name else StudioCardSample.documentName
+        assertTrue(page.document.elements.any { it.text == expected && it.kind == StudioElementKind.TEXT })
         assertEquals(kind !in listOf(StudioCanvasKind.BUSINESS_CARD, StudioCanvasKind.LETTERHEAD), page.rows.isNotEmpty())
         val image = StudioLayoutDrawing.draw(context, page, false, maxSide = 760)
         try {

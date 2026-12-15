@@ -2,13 +2,21 @@ package com.example.ui.screens
 
 import java.util.Locale
 
+internal data class StudioCardFields(
+  val phone: String, val website: String, val email: String, val address: String, val role: String
+)
+
 internal object StudioCardSample {
-  const val name = "Arshad Finance and Digital Business Solution"
-  const val phone = "0300 0000000"
-  const val email = "hello@arshadfinance.example"
-  const val website = "arshadfinance.example"
+  const val documentName = "Arshad Finance and Digital Business Solution"
+  const val name = "XYZ Digital"
+  const val owner = "Muhammad Arshad"
+  const val role = "Marketing Executive"
+  const val phone = "+92 300 0000000"
+  const val email = "hello@xyz.example"
+  const val website = "www.xyz.example"
   const val address = "123 Sample Avenue, Lahore, Pakistan"
-  const val tagline = "Finance • Retail • Digital Services"
+  const val tagline = "Software & Business Solutions"
+  val fields = StudioCardFields(phone, website, email, address, role)
 }
 
 internal object StudioVisitingCards {
@@ -43,33 +51,39 @@ internal object StudioVisitingCards {
 
   fun pages(
     style: String, theme: StudioTheme, name: String, owner: String, contact: String, tagline: String,
-    logo: String, photo: String, qr: String, urdu: Boolean
+    logo: String, photo: String, qr: String, urdu: Boolean, fields: StudioCardFields?
   ): List<StudioLayoutPage>? {
     val design = designs.firstOrNull { it.id == style } ?: return null
     val accent = if (theme.id == "card-preset") design.accent else theme.accent.toLong() and 0xFFFFFFFF
     val detail = if (theme.id == "card-preset") design.detail else theme.end.toLong() and 0xFFFFFFFF
     val initials = name.split(Regex("\\s+")).mapNotNull { word -> word.firstOrNull { it.isLetterOrDigit() } }
       .take(2).joinToString("").uppercase(Locale.ROOT)
-    val x = when (design.placement) { 0 -> .10f; 1 -> .38f; else -> .10f }
-    val width = if (design.placement == 2 && design.motif != "tab") .79f else .51f
+    fun w(en: String, ur: String) = if (urdu) ur else en
+    val tintedIcon = if (android.graphics.Color.luminance(accent.toInt()) > .48f) 0xFF172437 else 0xFFFFFFFF
+    val decorativeInk = (accent and 0xFFFFFF) or 0x38000000
     return listOf(StudioCanvasSide.FRONT, StudioCanvasSide.BACK).map { side ->
       val layers = mutableListOf<StudioElement>()
       fun shape(id: String, x: Float, y: Float, w: Float, h: Float, color: Long, form: String = "") {
         layers.add(StudioElement(id, StudioElementKind.SHAPE, form, x = x, y = y, width = w, height = h,
           color = color, zIndex = layers.size))
       }
-      fun text(id: String, value: String, x: Float, y: Float, w: Float, h: Float, size: Float, bold: Boolean = false) {
+      fun text(id: String, value: String, x: Float, y: Float, w: Float, h: Float, size: Float,
+        bold: Boolean = false, color: Long = design.ink, centered: Boolean = false) {
         if (value.isBlank()) return
         layers.add(StudioElement(id, StudioElementKind.TEXT, value, x = x, y = y, width = w, height = h,
-          color = design.ink, fontSize = size, bold = bold, zIndex = layers.size))
+          color = color, fontSize = size, bold = bold, zIndex = layers.size, centered = centered))
       }
-      fun asset(id: String, uri: String, x: Float, y: Float, w: Float, h: Float) {
-        if (uri.isNotBlank()) layers.add(StudioElement(id, StudioElementKind.IMAGE, assetUri = uri,
+      fun asset(id: String, uri: String, x: Float, y: Float, w: Float, h: Float, kind: StudioElementKind = StudioElementKind.LOGO) {
+        if (uri.isNotBlank()) layers.add(StudioElement(id, kind, assetUri = uri,
           x = x, y = y, width = w, height = h, zIndex = layers.size))
       }
       val left = design.placement == 1
       val back = side == StudioCanvasSide.BACK
       val edge = if (left xor back) 0f else .72f
+      if (!back) {
+        val artX = if (left) .01f else .54f
+        shape("network-pattern", artX, .04f, .43f, .88f, decorativeInk, "card-network")
+      }
       when (design.motif) {
         "fold" -> {
           shape("fold-main", edge, 0f, .28f, 1f, accent, if (edge == 0f) "chevron-right" else "chevron-left")
@@ -123,26 +137,69 @@ internal object StudioVisitingCards {
         }
       }
       if (!back) {
-        if (logo.isNotBlank()) asset("front-mark", logo, x, .10f, .17f, .19f)
-        else text("front-initials", initials, x, .13f, .17f, .16f, 26f, true)
-        shape("front-rule", x, .33f, .12f, .012f, accent)
-        val nameWidth = if (photo.isNotBlank()) minOf(width, .45f) else width
-        text("business-name", name, x, .37f, nameWidth, .26f, 27f, true)
-        text("owner", owner, x, .65f, width, .09f, 15f)
-        text("tagline", tagline, x, .74f, width, .09f, 13f)
-        asset("portrait", photo, if (left) .10f else .75f, .19f, .14f, .24f)
+        val x = if (left) .36f else .078f
+        val badgeX = if (left) .048f else .682f
+        val logoX = x + .009f
+        val textWidth = if (left) .554f else .542f
+        shape("brand-dot", logoX, .073f, .080f, .142f, accent, "card-medallion")
+        if (logo.isNotBlank()) asset("front-mark", logo, logoX + .006f, .085f, .068f, .116f)
+        else shape("brand-icon", logoX + .015f, .098f, .050f, .090f, tintedIcon, "card-lock")
+        text("business-name", name, x + .108f, .071f, textWidth - .108f, .108f, 22f, true)
+        text("tagline", tagline, x + .108f, .175f, textWidth - .108f, .070f, 10f)
+        text("owner", owner.ifBlank { name }, x, .274f, textWidth, .128f, 31f, true)
+        text("role", fields?.role.orEmpty(), x, .405f, textWidth, .064f, 17f)
+        shape("front-rule", x, .478f, .102f, .012f, accent)
+        val contactRows = if (fields != null) listOf(
+          Triple("phone", w("Phone", "فون"), fields.phone),
+          Triple("website", w("Website", "ویب سائٹ"), fields.website),
+          Triple("email", w("Email", "ای میل"), fields.email)
+        ).filter { it.third.isNotBlank() } else emptyList()
+        if (contactRows.isNotEmpty()) contactRows.forEachIndexed { index, (id, label, value) ->
+          val y = .520f + index * .143f
+          shape("$id-disc", x, y + .014f, .064f, .114f, accent, "card-medallion")
+          val icon = when (id) { "website" -> "card-web"; else -> "card-$id" }
+          shape("$id-icon", x + .011f, y + .032f, .042f, .078f, tintedIcon, icon)
+          text("$id-label", label, x + .093f, y, textWidth - .10f, .064f, 11f, true)
+          text(id, value, x + .093f, y + .060f, textWidth - .10f, .070f, 13f)
+        } else {
+          text("contact", contact, x, .54f, textWidth, .33f, 13f)
+        }
+        val badgeY = if (design.motif == "ribbon" || design.placement == 2) .230f else .214f
+        shape("emblem-rim", badgeX - .013f, badgeY - .018f, .276f, .490f, 0xFFFAFAFB, "ellipse")
+        shape("emblem", badgeX, badgeY, .250f, .447f, accent, "card-medallion")
+        if (photo.isNotBlank()) asset("portrait", photo, badgeX + .024f, badgeY + .055f, .202f, .331f, StudioElementKind.IMAGE)
+        else if (logo.isNotBlank()) asset("emblem-logo", logo, badgeX + .037f, badgeY + .066f, .176f, .314f)
+        else {
+          shape("emblem-icon", badgeX + .048f, badgeY + .063f, .154f, .274f, tintedIcon, "card-lock")
+          text("emblem-monogram", initials, badgeX + .056f, badgeY + .338f, .138f, .081f, 13f, true, tintedIcon, centered = true)
+        }
       } else {
-        val inset = edge == 0f && (design.placement != 2 || design.motif == "tab" || design.motif == "corner")
-        val contentX = if (inset) .33f else .09f
-        val qrX = if (inset) .77f else .72f
-        val contentWidth = qrX - contentX - .035f
-        text("back-name", name, contentX, .13f, contentWidth, .19f, 19f, true)
-        shape("back-rule", contentX, .34f, .10f, .010f, accent)
-        text("contact", contact, contentX, .39f, contentWidth, .41f, 13f)
+        shape("back-center", .253f, .040f, .494f, .807f, design.paper, "rounded")
+        shape("back-crest", .447f, .073f, .106f, .188f, accent, "card-medallion")
+        if (logo.isNotBlank()) asset("back-logo", logo, .460f, .095f, .080f, .144f)
+        else shape("back-icon", .465f, .103f, .070f, .128f, tintedIcon, "card-lock")
+        text("back-name", name, .241f, .273f, .518f, .104f, 23f, true, centered = true)
+        text("back-tagline", tagline, .257f, .374f, .486f, .067f, 10f, centered = true)
+        val services = listOf("shield" to w("Secure", "محفوظ"), "gear" to w("Reliable", "قابلِ بھروسا"),
+          "speed" to w("Fast", "تیز"), "support" to w("Support", "سپورٹ"))
+        services.forEachIndexed { index, (icon, label) ->
+          val x = .270f + index * .116f
+          if (index > 0) shape("service-divider-$index", x - .005f, .473f, .004f, .156f, decorativeInk)
+          shape("service-$icon-icon", x + .028f, .467f, .054f, .097f, accent, "card-$icon")
+          text("service-$icon", label, x, .570f, .110f, .074f, 11f, centered = true)
+        }
+        val website = fields?.website.orEmpty()
+        if (website.isNotBlank()) {
+          shape("website-banner", .294f, .692f, .412f, .111f, accent, "rounded")
+          shape("back-web-icon", .316f, .711f, .040f, .073f, tintedIcon, "card-web")
+          text("back-website", website, .367f, .710f, .306f, .074f, 15f, true, tintedIcon, centered = true)
+        } else if (contact.isNotBlank()) {
+          text("contact", contact, .27f, .670f, .46f, .18f, 10f, centered = true)
+        }
+        text("back-address", fields?.address.orEmpty(), .278f, .834f, .444f, .065f, 9f, centered = true)
         if (qr.isNotBlank()) {
-          layers.add(StudioElement("qr", StudioElementKind.QR, qr, x = qrX, y = .33f, width = .18f, height = .32f, zIndex = layers.size))
-          shape("scan-label-paper", qrX, .66f, .18f, .10f, design.paper, "rounded")
-          text("scan", if (urdu) "رابطہ محفوظ کریں" else "Save contact", qrX, .67f, .18f, .10f, 9f)
+          val qrX = if (edge == 0f) .810f else .065f
+          layers.add(StudioElement("qr", StudioElementKind.QR, qr, x = qrX, y = .646f, width = .125f, height = .222f, zIndex = layers.size))
         }
       }
       StudioLayoutPage(StudioCanvasDocument(StudioCanvasKind.BUSINESS_CARD, side, 1600, 900, design.paper,

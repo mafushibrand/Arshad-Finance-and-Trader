@@ -38,7 +38,7 @@ internal val studioTemplates = listOf(
 internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTemplate, urdu: Boolean): StudioLayoutPage {
   fun label(en: String, ur: String) = if (urdu) ur else en
   val theme = StudioThemes.get(template.palette)
-  val brand = StudioCardSample.name
+  val brand = StudioCardSample.documentName
   if (kind == StudioCanvasKind.BUSINESS_CARD) {
     return studioCardSamplePages(template, urdu).first()
   }
@@ -55,11 +55,11 @@ internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTempla
 }
 
 internal fun studioCardSamplePages(template: StudioTemplate, urdu: Boolean): List<StudioLayoutPage> =
-  StudioLayouts.cards(StudioCardSample.name, "",
+  StudioLayouts.cards(StudioCardSample.name, StudioCardSample.owner,
     listOf(StudioCardSample.phone, StudioCardSample.email, StudioCardSample.website, StudioCardSample.address).joinToString("\n"),
-    StudioCardSample.tagline, "", "", StudioQrPayload.create(StudioCardSample.name, "", StudioCardSample.phone,
+    StudioCardSample.tagline, "", "", StudioQrPayload.create(StudioCardSample.name, StudioCardSample.owner, StudioCardSample.phone,
       StudioCardSample.address, StudioCardSample.email, StudioCardSample.website),
-    StudioThemes.get(template.palette).copy(id = "card-preset"), template.layout, urdu)
+    StudioThemes.get(template.palette).copy(id = "card-preset"), template.layout, urdu, StudioCardSample.fields)
 
 @Composable
 internal fun StudioTemplateGallery(
