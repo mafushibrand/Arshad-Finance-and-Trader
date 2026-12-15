@@ -38,15 +38,13 @@ internal val studioTemplates = listOf(
 internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTemplate, urdu: Boolean): StudioLayoutPage {
   fun label(en: String, ur: String) = if (urdu) ur else en
   val theme = StudioThemes.get(template.palette)
-  val brand = label("Aster & Co.", "ایسٹر اینڈ کمپنی")
+  val brand = StudioCardSample.name
   if (kind == StudioCanvasKind.BUSINESS_CARD) {
-    return StudioLayouts.cards(brand, label("Amina Saleem", "آمنہ سلیم"), "hello@aster.example",
-      label("Design & Consulting", "ڈیزائن اور مشاورت"), "", "", "https://aster.example",
-      theme, template.layout, urdu).first()
+    return studioCardSamplePages(template, urdu).first()
   }
   val lines = listOf(StudioLine(label("Design consultation", "ڈیزائن مشاورت"), "1", "5000"),
     StudioLine(label("Project preparation", "پروجیکٹ کی تیاری"), "2", "1200"))
-  return StudioLayouts.document(StudioDocumentContent(kind, brand, "hello@aster.example", "",
+  return StudioLayouts.document(StudioDocumentContent(kind, brand, StudioCardSample.email, "",
     "AF-001", "15 Dec 2026", label("River Studio", "ریور اسٹوڈیو"), lines,
     StudioDocumentMath.calculate(lines, 0.0, 0.0), 0.0, 7400.0,
     if (kind == StudioCanvasKind.QUOTATION) label("Valid for 15 days", "پندرہ دن کے لیے مؤثر") else "",
@@ -56,18 +54,27 @@ internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTempla
     ) else "", "", "Rs", urdu), theme, template.layout).first()
 }
 
+internal fun studioCardSamplePages(template: StudioTemplate, urdu: Boolean): List<StudioLayoutPage> =
+  StudioLayouts.cards(StudioCardSample.name, "",
+    listOf(StudioCardSample.phone, StudioCardSample.email, StudioCardSample.website, StudioCardSample.address).joinToString("\n"),
+    StudioCardSample.tagline, "", "", StudioQrPayload.create(StudioCardSample.name, "", StudioCardSample.phone,
+      StudioCardSample.address, StudioCardSample.email, StudioCardSample.website),
+    StudioThemes.get(template.palette).copy(id = "card-preset"), template.layout, urdu)
+
 @Composable
 internal fun StudioTemplateGallery(
   kind: StudioCanvasKind, layout: String, urdu: Boolean, enabled: Boolean, select: (StudioTemplate) -> Unit
 ) {
   val context = LocalContext.current
-  studioTemplates.chunked(2).forEach { row ->
+  val card = kind == StudioCanvasKind.BUSINESS_CARD
+  val templates = if (card) StudioVisitingCards.templates + studioTemplates else studioTemplates
+  templates.chunked(2).forEach { row ->
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       row.forEach { template ->
-        val preview by produceState<Bitmap?>(null, template, kind, urdu) {
-          value = null
+        val preview by produceState(emptyList<Bitmap>(), template, kind, urdu) {
           value = withContext(Dispatchers.Default) {
-            StudioLayoutDrawing.draw(context, studioTemplateSample(kind, template, urdu), urdu, maxSide = 320)
+            val pages = if (card) studioCardSamplePages(template, urdu) else listOf(studioTemplateSample(kind, template, urdu))
+            pages.map { StudioLayoutDrawing.draw(context, it, urdu, maxSide = 300) }
           }
         }
         val shape = RoundedCornerShape(12.dp)
@@ -81,9 +88,15 @@ internal fun StudioTemplateGallery(
         ) {
           Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.fillMaxWidth().height(if (kind == StudioCanvasKind.BUSINESS_CARD) 82.dp else 122.dp),
-              contentAlignment = Alignment.Center) {
-              preview?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) }
+            repeat(if (card) 2 else 1) { side ->
+              Box(Modifier.fillMaxWidth().height(if (card) 73.dp else 122.dp), contentAlignment = Alignment.Center) {
+                preview.getOrNull(side)?.let {
+                  val description = if (!card) null else if (side == 0) {
+                    if (urdu) "سامنے" else "Front"
+                  } else if (urdu) "پیچھے" else "Back"
+                  Image(it.asImageBitmap(), description, Modifier.fillMaxSize())
+                }
+              }
             }
             Text(if (urdu) template.urduTitle else template.title, style = MaterialTheme.typography.labelLarge)
           }

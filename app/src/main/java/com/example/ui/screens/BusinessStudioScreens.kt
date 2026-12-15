@@ -154,7 +154,9 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     referenceAccent = saved.getInt("accent")
     paletteHistory = history
   }
-  val selectedTheme = if (referencePrimary != 0 && referenceAccent != 0) {
+  val selectedTheme = if (designId == "card-preset") {
+    StudioThemes.get("emerald").copy(id = "card-preset")
+  } else if (referencePrimary != 0 && referenceAccent != 0) {
     StudioThemes.get(designId).copy(start = referencePrimary, end = referenceAccent, accent = referenceAccent)
   } else if (designId == "brand") {
     StudioThemes.withBranding("emerald", profile.brandPrimaryColorHex, profile.brandAccentColorHex)
@@ -351,10 +353,11 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   var editingDraftIndex by rememberSaveable { mutableStateOf(-1) }
   var shownRevisions by remember { mutableIntStateOf(-1) }
   var showTrash by rememberSaveable { mutableStateOf(false) }
-  fun loadDesign(raw: String, index: Int) {
+  fun loadDesign(raw: String, index: Int, useAsTemplate: Boolean = false) {
     val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return
     kind = obj.optString("kind", "INVOICE")
-    number = obj.optString("number", number)
+    number = if (useAsTemplate) StudioDocumentNumber.create(profile.invoicePrefix, kind,
+      SimpleDateFormat("yyMMdd-HHmmss", Locale.US).format(Date())) else obj.optString("number", number)
     customer = obj.optString("customer")
     phone = obj.optString("phone")
     address = obj.optString("address")
@@ -401,7 +404,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       saved.keys().forEach { page -> canvasEdits[page] = saved.getString(page) }
     }
     editingDraftIndex = index
-    draftTitle = obj.optString("name")
+    draftTitle = if (useAsTemplate) "" else obj.optString("name")
     requestedCanvasPage = 0
     showTemplateControls = false
     val savedLines = obj.optJSONArray("lines") ?: JSONArray()
@@ -414,8 +417,8 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     studioTab = "DESIGN"
   }
 
-  fun saveCurrentDesign(asCopy: Boolean = false) {
-    val title=draftTitle.ifBlank{customer.ifBlank{kind+" "+number}}
+  fun saveCurrentDesign(asCopy: Boolean = false, asTemplate: Boolean = false) {
+    val title = draftTitle.ifBlank { if (kind == "BUSINESS_CARD") cardName.ifBlank { kind } else customer.ifBlank { "$kind $number" } }
     val name=if (asCopy) title+w(" (copy)", " (نقل)") else title
     val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("referencePrimary",referencePrimary).put("referenceAccent",referenceAccent).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri).put("samplePdfPage",studioSamplePdfPage) .put("cardEmail",cardEmail).put("cardWebsite",cardWebsite) .put("cardName", cardName).put("cardOwner", cardOwner).put("cardPhone", cardPhone).put("cardAddress", cardAddress)
       .put("cardTagline", cardTagline).put("cardLogo", cardLogo).put("cardPhoto", cardPhoto)
@@ -423,8 +426,11 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       .put("rebuiltReferences", JSONObject(rebuiltReferences.filterKeys { it.startsWith("$kind-") }))
       .put("useRebuiltReference", useRebuiltReference)
     val arr=JSONArray();lines.forEach{arr.put(JSONObject().put("description",it.description).put("quantity",it.quantity).put("rate",it.rate))};obj.put("lines",arr)
-    val index = if (asCopy) -1 else editingDraftIndex
+    val current = savedDesigns.getOrNull(editingDraftIndex)?.let { runCatching { JSONObject(it) }.getOrNull() }
+    val existingTemplate = current?.optBoolean("template") == true
+    val index = if (asCopy || asTemplate && !existingTemplate) -1 else editingDraftIndex
     val previous = savedDesigns.getOrNull(index)
+    if (asTemplate || existingTemplate) obj.put("template", true)
     val saved = StudioSavedRevisions.save(obj, previous, System.currentTimeMillis()).toString()
     if (previous == null) {
       savedDesigns.add(saved)
@@ -432,7 +438,17 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     } else savedDesigns[index] = saved
     persistDesigns()
     draftTitle = name
-    Toast.makeText(context,w("Design saved on this device","ڈیزائن اس ڈیوائس میں محفوظ ہو گیا"),Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, if (asTemplate || existingTemplate) w("Template saved on this device", "ٹیمپلیٹ اس ڈیوائس میں محفوظ ہو گیا")
+      else w("Design saved on this device", "ڈیزائن اس ڈیوائس میں محفوظ ہو گیا"), Toast.LENGTH_SHORT).show()
+  }
+
+  fun useCardSampleDetails() {
+    cardName = StudioCardSample.name
+    cardPhone = StudioCardSample.phone
+    cardEmail = StudioCardSample.email
+    cardWebsite = StudioCardSample.website
+    cardAddress = StudioCardSample.address
+    cardTagline = StudioCardSample.tagline
   }
 
   fun selectKind(next: String) {
@@ -582,9 +598,31 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       }
     }
     } else {
+    val customTemplates = savedDesigns.mapNotNull { raw ->
+      runCatching { JSONObject(raw) }.getOrNull()
+        ?.takeIf { it.optBoolean("template") && it.optString("kind") == kind && !it.has("deletedAt") }
+        ?.let { raw to it.optString("name") }
+    }
+    if (customTemplates.isNotEmpty()) {
+      Text(w("My Templates", "میرے ٹیمپلیٹس"), style = MaterialTheme.typography.titleMedium)
+      customTemplates.forEach { (raw, label) ->
+        OutlinedButton(onClick = { loadDesign(raw, -1, useAsTemplate = true) }, modifier = Modifier.fillMaxWidth()) {
+          Text(label)
+        }
+      }
+    }
+    if (kind == "BUSINESS_CARD") {
+      OutlinedButton(onClick = {
+        useCardSampleDetails()
+        useRebuiltReference = false
+        showTemplateControls = false
+      }, modifier = Modifier.fillMaxWidth()) { Text(w("Use sample contact details", "نمونے کی رابطہ تفصیل استعمال کریں")) }
+    }
     StudioTemplateGallery(StudioCanvasKind.valueOf(kind), aiLayout, urdu, !loadingReference) { template ->
       aiLayout = template.layout
-      choosePalette(template.palette)
+      val visitingCard = kind == "BUSINESS_CARD" && template in StudioVisitingCards.templates
+      choosePalette(if (visitingCard) "card-preset" else template.palette)
+      if (visitingCard && cardName.isBlank()) useCardSampleDetails()
       useRebuiltReference = false
       reflowCanvas()
       showTemplateControls = false
@@ -618,6 +656,9 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       }
 
     }
+    OutlinedButton(onClick = { saveCurrentDesign(asTemplate = true) }, modifier = Modifier.fillMaxWidth()) {
+      Text(w("Save as template", "ٹیمپلیٹ کے طور پر محفوظ کریں"))
+    }
     if(savedDesigns.isNotEmpty()) Card { Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
       Text(w("Saved designs • tap to reopen and edit","محفوظ ڈیزائن • دوبارہ کھولنے اور ترمیم کے لیے منتخب کریں"),fontWeight=FontWeight.Bold)
       savedDesigns.forEachIndexed { index,raw ->
@@ -625,7 +666,9 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         if (record.has("deletedAt")) return@forEachIndexed
         val label = record.optString("name", w("Saved design", "محفوظ ڈیزائن"))
         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-          TextButton(onClick={loadDesign(raw,index)},modifier=Modifier.weight(1f)){Text(label)}
+          TextButton(onClick={loadDesign(raw,index)},modifier=Modifier.weight(1f)){
+            Text(if (record.optBoolean("template")) "$label · " + w("Template", "ٹیمپلیٹ") else label)
+          }
           TextButton(onClick={
             val copy=JSONObject(raw).apply { remove("revisions") }.put("name",label+" (Copy)").put("number",StudioDocumentNumber.create(profile.invoicePrefix,JSONObject(raw).optString("kind","INVOICE"),SimpleDateFormat("yyMMdd-HHmm",Locale.US).format(Date())))
             savedDesigns.add(copy.toString());persistDesigns()
@@ -802,7 +845,8 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
           style = MaterialTheme.typography.labelLarge)
         StudioCanvasEditor(base, canvasEdits, urdu, ::commitCanvasEdit, requestedCanvasPage,
           history = editHistory, onHistoryStep = ::stepCanvasHistory,
-          onSave = { saveCurrentDesign() }) { studioTab = "PREVIEW" }
+          onSave = { saveCurrentDesign() },
+          onSaveTemplate = { saveCurrentDesign(asTemplate = true) }) { studioTab = "PREVIEW" }
       } else {
         val pages = base.mapIndexed { index, page -> StudioLayoutEdits.apply(page, canvasEdits[studioPageKey(page, index)].orEmpty()) }
         key(pages) {

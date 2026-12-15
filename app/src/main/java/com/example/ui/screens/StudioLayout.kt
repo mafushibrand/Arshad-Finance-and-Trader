@@ -46,6 +46,7 @@ internal object StudioLayouts {
     name: String, owner: String, contact: String, tagline: String, logo: String,
     photo: String, qr: String, theme: StudioTheme, style: String, urdu: Boolean
   ): List<StudioLayoutPage> {
+    StudioVisitingCards.pages(style, theme, name, owner, contact, tagline, logo, photo, qr, urdu)?.let { return it }
     val right = style == "right"
     val split = right || style == "split"
     val plain = style == "minimal"
@@ -273,6 +274,12 @@ internal object StudioLayouts {
 }
 
 internal object StudioLayoutEdits {
+  fun backgroundColor(json: String, color: Long?): String {
+    val edits = runCatching { JSONObject(json) }.getOrElse { JSONObject() }
+    if (color == null) edits.remove("_backgroundColor") else edits.put("_backgroundColor", color.toString())
+    return edits.toString()
+  }
+
   fun restoreColor(page: StudioLayoutPage, json: String, element: StudioElement): String {
     val edits = JSONObject(json.ifBlank { "{}" })
     val patch = edits.optJSONObject(element.id)
@@ -314,7 +321,8 @@ internal object StudioLayoutEdits {
     val added = edits.optString("_added")
     val extra = if (added.isBlank()) emptyList() else
       runCatching { StudioCanvasDocument.fromJson(added).elements }.getOrDefault(emptyList())
-    return page.copy(document = page.document.copy(elements = elements + extra))
+    val backgroundColor = edits.optString("_backgroundColor").toLongOrNull() ?: page.document.backgroundColor
+    return page.copy(document = page.document.copy(elements = elements + extra, backgroundColor = backgroundColor))
   }
 
   fun update(page: StudioLayoutPage, json: String, updated: StudioElement, fields: Set<String>): String {

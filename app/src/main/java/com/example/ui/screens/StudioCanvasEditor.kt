@@ -51,6 +51,7 @@ internal fun StudioCanvasEditor(
   history: Map<String, StudioEditTimeline> = emptyMap(),
   onHistoryStep: (String, Boolean) -> Unit = { _, _ -> },
   onSave: (() -> Unit)? = null,
+  onSaveTemplate: (() -> Unit)? = null,
   onPreview: () -> Unit
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
@@ -66,6 +67,9 @@ internal fun StudioCanvasEditor(
   var showAdd by remember { mutableStateOf(false) }
   var hexColor by remember(pageKey) { mutableStateOf<String?>(null) }
   var replaceAsset by rememberSaveable(pageKey) { mutableStateOf<String?>(null) }
+  var pickingBackground by rememberSaveable(pageKey) { mutableStateOf(false) }
+  var backgroundControls by rememberSaveable(pageKey) { mutableStateOf(false) }
+  var backgroundHex by rememberSaveable(pageKey) { mutableStateOf("") }
   var addingLogo by rememberSaveable(pageKey) { mutableStateOf(false) }
   var crop by remember(pageKey) { mutableStateOf<StudioElement?>(null) }
   var extracting by remember(pageKey) { mutableStateOf(false) }
@@ -88,11 +92,23 @@ internal fun StudioCanvasEditor(
   }
   val scope = rememberCoroutineScope()
   val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val background = pickingBackground
+    pickingBackground = false
     if (uri != null) scope.launch {
       try {
         val saved = withContext(Dispatchers.IO) { persistStudioSampleImage(context, uri) }
-        val existing = page.document.elements.firstOrNull { it.id == replaceAsset }
+        val existing = page.document.elements.firstOrNull {
+          it.id == (if (background) STUDIO_BACKGROUND_IMAGE else replaceAsset)
+        }
         replaceAsset = null
+        if (background) {
+          val covering = existing?.copy(assetUri = saved, visible = true) ?: StudioElement(
+            STUDIO_BACKGROUND_IMAGE, StudioElementKind.IMAGE, assetUri = saved, x = 0f, y = 0f,
+            width = 1f, height = 1f, zIndex = Int.MIN_VALUE
+          )
+          change(covering, "assetUri", "visible")
+          return@launch
+        }
         val element = existing?.copy(assetUri = saved) ?: StudioElement(
           java.util.UUID.randomUUID().toString(),
           if (addingLogo) StudioElementKind.LOGO else StudioElementKind.IMAGE, assetUri = saved,
@@ -120,7 +136,7 @@ internal fun StudioCanvasEditor(
     editingText = null
   }
   val timeline = history[pageKey]
-  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+  FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
     TextButton(onClick = { editingText = null; onHistoryStep(pageKey, false) }, enabled = timeline?.canUndo == true) {
       Text(w("Undo", "واپس"))
     }
@@ -128,6 +144,9 @@ internal fun StudioCanvasEditor(
       Text(w("Redo", "دوبارہ"))
     }
     if (onSave != null) TextButton(onClick = { applyPendingText(); onSave() }) { Text(w("Save", "محفوظ کریں")) }
+    if (onSaveTemplate != null) TextButton(onClick = { applyPendingText(); onSaveTemplate() }) {
+      Text(w("Save as template", "ٹیمپلیٹ محفوظ کریں"))
+    }
   }
   if (base.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     TextButton(onClick = { index = pageIndex - 1 }, enabled = pageIndex > 0) { Text(w("Previous", "پچھلا")) }
@@ -220,7 +239,11 @@ internal fun StudioCanvasEditor(
           StudioElementKind.TOTALS -> w("Totals", "مجموعی رقم")
           StudioElementKind.SHAPE -> if (element.id.startsWith("eraser-")) w("Erased area", "مٹائی ہوئی جگہ") else w("Decoration", "آرائش")
           StudioElementKind.QR -> "QR"
-          StudioElementKind.LOGO, StudioElementKind.IMAGE -> if (element.id == REFERENCE_BACKGROUND) w("Reference artwork", "نمونے کا آرٹ ورک") else w("Image", "تصویر")
+          StudioElementKind.LOGO, StudioElementKind.IMAGE -> when (element.id) {
+            REFERENCE_BACKGROUND -> w("Reference artwork", "نمونے کا آرٹ ورک")
+            STUDIO_BACKGROUND_IMAGE -> w("Background image", "پس منظر کی تصویر")
+            else -> w("Image", "تصویر")
+          }
           else -> element.text.lineSequence().firstOrNull().orEmpty().take(36)
         }
         DropdownMenuItem(
@@ -235,6 +258,38 @@ internal fun StudioCanvasEditor(
       }
     }
   }
+  if (crop == null) {
+    OutlinedButton(onClick = {
+      applyPendingText()
+      selectedId = ""
+      backgroundHex = "#%06X".format(java.util.Locale.ROOT, page.document.backgroundColor and 0xFFFFFFL)
+      backgroundControls = !backgroundControls
+    }) { Text(w("Background", "پس منظر")) }
+    if (backgroundControls) {
+      val entered = backgroundHex.trim().removePrefix("#")
+      val color = entered.takeIf { it.length == 6 }?.toLongOrNull(16)?.takeIf { it >= 0L }?.or(0xFF000000L)
+      OutlinedTextField(backgroundHex, { backgroundHex = it.take(7) }, Modifier.fillMaxWidth(),
+        label = { Text(w("Background color (#RRGGBB)", "پس منظر کا رنگ (#RRGGBB)")) }, singleLine = true)
+      FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton(onClick = {
+          if (color != null) onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, color))
+        }, enabled = color != null) { Text(w("Apply color", "رنگ لگائیں")) }
+        TextButton(onClick = {
+          onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, null))
+          backgroundHex = "#%06X".format(java.util.Locale.ROOT, sheet.document.backgroundColor and 0xFFFFFFL)
+        }) { Text(w("Original color", "اصل رنگ")) }
+        TextButton(onClick = {
+          pickingBackground = true
+          imagePicker.launch("image/*")
+        }) { Text(w("Upload background image", "پس منظر کی تصویر اپ لوڈ کریں")) }
+        val background = page.document.elements.firstOrNull { it.id == STUDIO_BACKGROUND_IMAGE && it.visible }
+        if (background != null) TextButton(onClick = { change(background.copy(visible = false), "visible") }) {
+          Text(w("Remove background image", "پس منظر کی تصویر ہٹائیں"))
+        }
+      }
+    }
+  }
+
   fun StudioElement.hasAssetColor() = id != REFERENCE_BACKGROUND && kind in listOf(StudioElementKind.LOGO, StudioElementKind.IMAGE)
   fun applyColor(element: StudioElement, color: Long) {
     if (element.hasAssetColor()) change(element.copy(assetTint = color), "assetTint")
@@ -394,7 +449,7 @@ internal fun studioPageKey(page: StudioLayoutPage, index: Int): String =
 
 private fun studioHit(document: StudioCanvasDocument, x: Float, y: Float): StudioElement? =
   document.elements.asReversed().firstOrNull {
-    it.visible && it.id != REFERENCE_BACKGROUND && (it.kind != StudioElementKind.SHAPE || it.id.startsWith("mask-") || it.id.startsWith("eraser-")) &&
+    it.visible && it.id != REFERENCE_BACKGROUND && it.id != STUDIO_BACKGROUND_IMAGE && (it.kind != StudioElementKind.SHAPE || it.id.startsWith("mask-") || it.id.startsWith("eraser-")) &&
       studioContains(it, x, y, document.pageWidth.toFloat() / document.pageHeight)
   }
 

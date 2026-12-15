@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
@@ -17,6 +18,8 @@ import android.text.TextPaint
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+
+internal const val STUDIO_BACKGROUND_IMAGE = "studio-background-image"
 
 /** The editor, PNG and PDF all use the same page drawing. */
 internal object StudioLayoutDrawing {
@@ -54,8 +57,8 @@ internal object StudioLayoutDrawing {
       canvas.rotate(item.rotation, width / 2f, height / 2f)
       canvas.clipRect(0f, 0f, width, height)
       when (item.kind) {
-        StudioElementKind.SHAPE -> canvas.drawColor(item.color.toInt())
-        StudioElementKind.LOGO, StudioElementKind.IMAGE -> image(context, canvas, item.assetUri, width, height, item.assetTint)
+        StudioElementKind.SHAPE -> shape(canvas, item.text, width, height, item.color.toInt())
+        StudioElementKind.LOGO, StudioElementKind.IMAGE -> image(context, canvas, item.assetUri, width, height, item.assetTint, item.id == STUDIO_BACKGROUND_IMAGE)
         StudioElementKind.QR -> qr(canvas, item.text, width, height)
         StudioElementKind.TABLE -> table(canvas, page.rows, width, height, page.accent, doc.pageWidth, urdu)
         else -> {
@@ -65,6 +68,42 @@ internal object StudioLayoutDrawing {
         }
       }
       canvas.restoreToCount(saved)
+    }
+  }
+
+  private fun shape(canvas: Canvas, form: String, width: Float, height: Float, color: Int) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    when (form) {
+      "ellipse" -> canvas.drawOval(0f, 0f, width, height, paint)
+      "rounded" -> canvas.drawRoundRect(0f, 0f, width, height, height * .25f, height * .25f, paint)
+      "triangle-left", "triangle-right", "chevron-left", "chevron-right", "wave-left", "wave-right", "wave-bottom" -> {
+        val mirrored = form.endsWith("-right") && !form.startsWith("chevron") || form == "chevron-left"
+        val saved = canvas.save()
+        if (mirrored) {
+          canvas.translate(width, 0f)
+          canvas.scale(-1f, 1f)
+        }
+        val path = Path().apply {
+          when {
+            form.startsWith("triangle") -> { moveTo(0f, 0f); lineTo(width, height); lineTo(0f, height) }
+            form.startsWith("chevron") -> { moveTo(0f, 0f); lineTo(width * .52f, 0f); lineTo(width, height / 2); lineTo(width * .52f, height); lineTo(0f, height) }
+            form == "wave-bottom" -> {
+              moveTo(0f, height); lineTo(0f, height * .5f)
+              cubicTo(width * .36f, -height * .75f, width * .60f, height * 1.12f, width, 0f)
+              lineTo(width, height)
+            }
+            else -> {
+              moveTo(0f, 0f); lineTo(width, 0f)
+              cubicTo(width * .16f, height * .24f, width * 1.15f, height * .65f, width * .69f, height)
+              lineTo(0f, height)
+            }
+          }
+          close()
+        }
+        canvas.drawPath(path, paint)
+        canvas.restoreToCount(saved)
+      }
+      else -> canvas.drawColor(color)
     }
   }
 
@@ -109,7 +148,7 @@ internal object StudioLayoutDrawing {
     return result
   }
 
-  private fun image(context: Context, canvas: Canvas, uri: String, width: Float, height: Float, tint: Long?) {
+  private fun image(context: Context, canvas: Canvas, uri: String, width: Float, height: Float, tint: Long?, cover: Boolean) {
     val source = Uri.parse(uri)
     val bitmap = runCatching {
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -121,7 +160,8 @@ internal object StudioLayoutDrawing {
       }
     }.getOrNull() ?: return
     try {
-      val scale = minOf(width / bitmap.width, height / bitmap.height)
+      val scale = if (cover) maxOf(width / bitmap.width, height / bitmap.height)
+        else minOf(width / bitmap.width, height / bitmap.height)
       val x = (width - bitmap.width * scale) / 2
       val y = (height - bitmap.height * scale) / 2
       val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {

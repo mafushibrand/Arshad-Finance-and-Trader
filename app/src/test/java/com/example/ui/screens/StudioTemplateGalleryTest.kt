@@ -16,6 +16,44 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StudioTemplateGalleryTest {
   @Test
+  fun twentyVisitingCardsRenderBothEditableSidesWithSampleDetails() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val output = File("build/reports/studio-qa").apply { mkdirs() }
+    val cards = StudioVisitingCards.templates
+    assertEquals(20, cards.map(StudioTemplate::layout).distinct().size)
+    val compositions = cards.map { template ->
+      val pages = studioCardSamplePages(template, false)
+      assertEquals(listOf(StudioCanvasSide.FRONT, StudioCanvasSide.BACK), pages.map { it.document.side })
+      assertTrue(pages.first().document.elements.any { it.id == "business-name" && it.text == StudioCardSample.name })
+      assertTrue(pages.last().document.elements.any { it.id == "contact" && it.text.contains(StudioCardSample.email) })
+      assertTrue(pages.last().document.elements.any { it.kind == StudioElementKind.QR })
+      pages.forEach { page ->
+        val bitmap = StudioLayoutDrawing.draw(context, page, false, maxSide = 640)
+        try {
+          File(output, "visiting-${template.layout}-${page.document.side.name.lowercase()}.png").outputStream().use {
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+          }
+        } finally { bitmap.recycle() }
+      }
+      pages.map { it.document.toJson() }
+    }
+    assertEquals(20, compositions.distinct().size)
+  }
+
+  @Test
+  fun backgroundOverridesRoundTripWithExistingEditsAndResetToOriginal() {
+    val card = studioCardSamplePages(StudioVisitingCards.templates.first(), false).first()
+    val title = card.document.elements.first { it.id == "business-name" }.copy(text = "Updated contact")
+    val edited = StudioLayoutEdits.update(card, "", title, setOf("text"))
+    val withBackground = StudioLayoutEdits.backgroundColor(edited, 0xFFDCEAFF)
+    val result = StudioLayoutEdits.apply(card, StudioLayoutEdits.reflow(withBackground))
+    assertEquals(0xFFDCEAFF, result.document.backgroundColor)
+    assertEquals("Updated contact", result.document.elements.first { it.id == title.id }.text)
+    val reset = StudioLayoutEdits.apply(card, StudioLayoutEdits.backgroundColor(withBackground, null))
+    assertEquals(card.document.backgroundColor, reset.document.backgroundColor)
+  }
+
+  @Test
   fun newStylesUseDistinctShapesAndRetainEditableFieldsForEveryDocument() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val output = File("build/reports/studio-qa").apply { mkdirs() }
@@ -28,7 +66,7 @@ class StudioTemplateGalleryTest {
       }.distinct().size)
       for ((index, page) in pages.withIndex()) {
         assertEquals(kind, page.document.kind)
-        assertTrue(page.document.elements.any { it.text == "Aster & Co." && it.kind == StudioElementKind.TEXT })
+        assertTrue(page.document.elements.any { it.text == StudioCardSample.name && it.kind == StudioElementKind.TEXT })
         assertEquals(kind !in listOf(StudioCanvasKind.BUSINESS_CARD, StudioCanvasKind.LETTERHEAD), page.rows.isNotEmpty())
         val image = StudioLayoutDrawing.draw(context, page, false, maxSide = 760)
         try {
