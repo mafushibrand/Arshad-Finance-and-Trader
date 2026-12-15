@@ -4,22 +4,34 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.Transaction
 import com.example.data.model.TransactionType
 import com.example.util.BusinessProfile
 import com.example.util.FinanceTransactionReceipt
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FinanceTransactionReceiptShareTest {
+  @Before
+  @After
+  fun clearFileProviderPaths() {
+    // Robolectric creates a different cache directory for each test, with the same provider authority.
+    val cache = ReflectionHelpers.getStaticField<MutableMap<*, *>>(FileProvider::class.java, "sCache")
+    synchronized(cache) { cache.clear() }
+  }
+
   @Test
   fun topExpenseSharesAReadablePngWithoutAProofAttachmentOrTextPayload() {
     val context = ApplicationProvider.getApplicationContext<Context>()

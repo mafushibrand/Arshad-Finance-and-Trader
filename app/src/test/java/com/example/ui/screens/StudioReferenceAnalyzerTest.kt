@@ -7,20 +7,32 @@ import java.io.File
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StudioReferenceAnalyzerTest {
+  @Before
+  @After
+  fun clearFileProviderPaths() {
+    // Robolectric creates a different cache directory for each test, with the same provider authority.
+    val cache = ReflectionHelpers.getStaticField<MutableMap<*, *>>(FileProvider::class.java, "sCache")
+    synchronized(cache) { cache.clear() }
+  }
+
   @Test fun portraitReferencesUsePlacementAndColor() {
     val header = reference { canvas, paint -> canvas.drawRect(0f, 0f, 80f, 36f, paint) }
     val sidebar = reference { canvas, paint -> canvas.drawRect(0f, 0f, 20f, 120f, paint) }
