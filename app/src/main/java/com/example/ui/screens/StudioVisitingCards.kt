@@ -51,7 +51,7 @@ internal object StudioVisitingCards {
     val initials = name.split(Regex("\\s+")).mapNotNull { word -> word.firstOrNull { it.isLetterOrDigit() } }
       .take(2).joinToString("").uppercase(Locale.ROOT)
     val x = when (design.placement) { 0 -> .10f; 1 -> .38f; else -> .10f }
-    val width = if (design.placement == 2) .79f else .51f
+    val width = if (design.placement == 2 && design.motif != "tab") .79f else .51f
     return listOf(StudioCanvasSide.FRONT, StudioCanvasSide.BACK).map { side ->
       val layers = mutableListOf<StudioElement>()
       fun shape(id: String, x: Float, y: Float, w: Float, h: Float, color: Long, form: String = "") {
@@ -115,7 +115,7 @@ internal object StudioVisitingCards {
           shape("frame-bottom", .04f, .91f, .92f, .01f, detail)
           shape("frame-left", .04f, .07f, .006f, .85f, accent)
           shape("frame-right", .954f, .07f, .006f, .85f, detail)
-          shape("frame-pin", edge + .03f, .16f, .08f, .02f, accent)
+          shape("frame-pin", if (back) .85f else .76f, .16f, .08f, .02f, accent)
         }
         "tab" -> {
           shape("tab-main", edge, .31f, .28f, .25f, accent, "rounded")
@@ -132,14 +132,16 @@ internal object StudioVisitingCards {
         text("tagline", tagline, x, .74f, width, .09f, 13f)
         asset("portrait", photo, if (left) .10f else .75f, .19f, .14f, .24f)
       } else {
-        val contentX = if (edge == 0f && design.placement != 2) .33f else .09f
-        val qrX = if (edge == 0f && design.placement != 2) .77f else .72f
+        val inset = edge == 0f && (design.placement != 2 || design.motif == "tab" || design.motif == "corner")
+        val contentX = if (inset) .33f else .09f
+        val qrX = if (inset) .77f else .72f
         val contentWidth = qrX - contentX - .035f
         text("back-name", name, contentX, .13f, contentWidth, .19f, 19f, true)
         shape("back-rule", contentX, .34f, .10f, .010f, accent)
         text("contact", contact, contentX, .39f, contentWidth, .41f, 13f)
         if (qr.isNotBlank()) {
           layers.add(StudioElement("qr", StudioElementKind.QR, qr, x = qrX, y = .33f, width = .18f, height = .32f, zIndex = layers.size))
+          shape("scan-label-paper", qrX, .66f, .18f, .10f, design.paper, "rounded")
           text("scan", if (urdu) "رابطہ محفوظ کریں" else "Save contact", qrX, .67f, .18f, .10f, 9f)
         }
       }
