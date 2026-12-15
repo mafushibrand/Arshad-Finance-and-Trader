@@ -56,6 +56,7 @@ fun HomePromoBannerSlider(
         val title = if (isUrdu) slide.titleUr.ifBlank { slide.titleEn } else slide.titleEn.ifBlank { slide.titleUr }
         val subtitle = if (isUrdu) slide.subtitleUr.ifBlank { slide.subtitleEn } else slide.subtitleEn.ifBlank { slide.subtitleUr }
         val action = if (isUrdu) slide.buttonUr.ifBlank { slide.buttonEn } else slide.buttonEn.ifBlank { slide.buttonUr }
+        val hasText = title.isNotBlank() || subtitle.isNotBlank() || action.isNotBlank()
         val onClick = when (slide.action) {
           "POS" -> onPosClick
           "SERVICES" -> onServicesClick
@@ -73,7 +74,7 @@ fun HomePromoBannerSlider(
             contentDescription = title.ifBlank { if (isUrdu) "تشہیری تصویر" else "Promotional image" },
             modifier = Modifier.fillMaxWidth().height(imageHeight).padding(8.dp).testTag("home_promo_artwork"),
             contentScale = homeBannerContentScale)
-          if (title.isNotBlank() || subtitle.isNotBlank() || action.isNotBlank() || slide.isSale) {
+          if (hasText || slide.isSale) {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
               verticalArrangement = Arrangement.spacedBy(4.dp)) {
               if (slide.isSale) Text(if (isUrdu) "سیل" else "SALE", style = MaterialTheme.typography.labelMedium,
