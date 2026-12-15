@@ -1,6 +1,17 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import android.widget.Toast
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -62,6 +73,22 @@ internal fun StudioCanvasEditor(
   fun change(element: StudioElement, vararg fields: String) {
     onEdit(pageKey, StudioLayoutEdits.update(sheet, raw, element, fields.toSet()))
   }
+  val scope = rememberCoroutineScope()
+  val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    if (uri != null) scope.launch {
+      try {
+        val saved = withContext(Dispatchers.IO) { persistStudioSampleImage(context, uri) }
+        val id = java.util.UUID.randomUUID().toString()
+        change(StudioElement(id, StudioElementKind.IMAGE, assetUri = saved, x = .1f, y = .2f, width = .26f, height = .25f,
+          zIndex = (page.document.elements.maxOfOrNull { it.zIndex } ?: 0) + 1))
+        selectedId = id
+      } catch (error: java.util.concurrent.CancellationException) {
+        throw error
+      } catch (error: Exception) {
+        Toast.makeText(context, w("Could not add this image", "یہ تصویر شامل نہیں ہو سکی"), Toast.LENGTH_SHORT).show()
+      }
+    }
+  }
   val currentPage by rememberUpdatedState(page)
   val currentCommit by rememberUpdatedState<(StudioElement) -> Unit> { change(it, "x", "y") }
   val currentSelection by rememberUpdatedState(selection)
@@ -80,7 +107,7 @@ internal fun StudioCanvasEditor(
     Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
       bitmap?.let { Image(it.asImageBitmap(), w("Editable design", "قابل ترمیم ڈیزائن"), Modifier.matchParentSize()) }
       Canvas(
-        Modifier.matchParentSize()
+        Modifier.matchParentSize().testTag("studio_canvas_surface")
           .pointerInput(pageKey) {
             detectTapGestures { position ->
               val x = position.x / size.width.coerceAtLeast(1)
@@ -164,7 +191,7 @@ internal fun StudioCanvasEditor(
   editingText?.let { element ->
     AlertDialog(onDismissRequest = { editingText = null },
       title = { Text(w("Edit text", "متن میں ترمیم")) },
-      text = { OutlinedTextField(textDraft, { textDraft = it }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 7) },
+      text = { OutlinedTextField(textDraft, { textDraft = it }, Modifier.fillMaxWidth().testTag("studio_layer_text"), minLines = 2, maxLines = 7) },
       confirmButton = {
         TextButton(onClick = { change(element.copy(text = textDraft), "text"); editingText = null }) {
           Text(w("Apply", "لگائیں"))
@@ -181,6 +208,19 @@ internal fun StudioCanvasEditor(
         label = { Text(w("Selected text", "منتخب متن")) }, maxLines = 5)
       Text(w("Text size", "متن کا سائز"), style = MaterialTheme.typography.labelMedium)
       Slider(selection.fontSize.coerceIn(3f, 96f), { change(selection.copy(fontSize = it), "fontSize") }, valueRange = 3f..96f)
+    }
+    if (selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT, StudioElementKind.SHAPE)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(w("Color", "رنگ"), style = MaterialTheme.typography.labelMedium)
+        listOf(0xFFFFFFFFL to w("White", "سفید"), 0xFF142335L to w("Navy", "نیوی"),
+          0xFF066995L to w("Blue", "نیلا"), 0xFFD6A84BL to w("Gold", "سنہری"),
+          (page.accent.toLong() and 0xFFFFFFFFL) to w("Accent", "نمایاں رنگ")).forEach { (color, name) ->
+          IconButton(onClick = { change(selection.copy(color = color), "color") }, modifier = Modifier.size(40.dp).semantics { contentDescription = name }) {
+            Box(Modifier.size(24.dp).background(Color(color), CircleShape).border(
+              if (selection.color.toInt() == color.toInt()) 2.dp else 1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+          }
+        }
+      }
     }
     Text(w("Width", "چوڑائی"), style = MaterialTheme.typography.labelMedium)
     Slider(selection.width.coerceIn(.035f, 1f), { change(selection.resizeBy(it - selection.width, 0f), "width", "x") },
@@ -209,6 +249,7 @@ internal fun StudioCanvasEditor(
     }) { Text(w("Replace area", "جگہ بدلیں")) }
     TextButton(onClick = { onEdit(pageKey, ""); selectedId = "" }, enabled = raw.isNotBlank()) { Text(w("Reset page", "صفحہ بحال کریں")) }
   }
+  TextButton(onClick = { imagePicker.launch("image/*") }) { Text(w("Add logo or image", "لوگو یا تصویر شامل کریں")) }
   Button(onClick = onPreview, modifier = Modifier.fillMaxWidth()) { Text(w("Preview & share", "پیش نظارہ اور شیئر")) }
 }
 

@@ -235,7 +235,7 @@ internal fun readStudioSamplePdf(target: File, pageIndex: Int = 0): StudioPdfRef
     PdfRenderer(fd).use { renderer ->
       require(renderer.pageCount > 0) { "The selected PDF has no pages" }
       renderer.openPage(pageIndex.coerceIn(0, renderer.pageCount - 1)).use { page ->
-        val scale = minOf(1.0f, 1200f / maxOf(page.width, page.height))
+        val scale = 1800f / maxOf(page.width, page.height)
         val bitmap = Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1),(page.height * scale).toInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(AColor.WHITE)
         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

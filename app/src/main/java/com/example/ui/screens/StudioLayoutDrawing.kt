@@ -148,7 +148,7 @@ internal object StudioLayoutDrawing {
         val colWidth = ratios[column] * width
         val x = if (urdu) width - offset - colWidth else offset
         val font = font(if (column == 0) 10f else 9f, pageWidth,
-          if (index == 0) Color.WHITE else 0xFF142335.toInt(), index == 0)
+          if (index == 0 && Color.luminance(accent) < .35f) Color.WHITE else 0xFF142335.toInt(), index == 0)
         val layout = fit(value, font, (colWidth - padding * 2).toInt().coerceAtLeast(1), (rowHeight - padding).toInt(), urdu)
         val saved = canvas.save()
         canvas.clipRect(x, top, x + colWidth, top + rowHeight)

@@ -78,6 +78,24 @@ internal object StudioReferenceImport {
     }
   }
 
+  fun persist(context: Context, doc: StudioCanvasDocument): String {
+    val dir = File(context.filesDir, "studio-references").apply { mkdirs() }
+    val manifest = File.createTempFile("design-", ".json", dir)
+    return try {
+      manifest.writeText(doc.toJson())
+      manifest.name
+    } catch (error: Exception) {
+      manifest.delete()
+      throw error
+    }
+  }
+
+  fun load(context: Context, id: String): StudioCanvasDocument {
+    if (id.startsWith("{")) return StudioCanvasDocument.fromJson(id)
+    require(id.matches(Regex("design-[0-9]+\\.json")))
+    return StudioCanvasDocument.fromJson(File(File(context.filesDir, "studio-references"), id).readText())
+  }
+
   // Use the surrounding paper color to remove recognized lettering. Artwork is retained as an image.
   internal fun reconstruct(bitmap: Bitmap, lines: List<ReferenceText>): List<StudioElement> {
     val width = bitmap.width

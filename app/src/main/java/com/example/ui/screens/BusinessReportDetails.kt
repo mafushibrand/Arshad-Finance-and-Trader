@@ -199,8 +199,10 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRan
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
         } else {
+          var expandedRow by remember(section, period.first, period.last) { mutableIntStateOf(-1) }
           previewRows.take(ReportPreviewPaging.visibleCount(previewRows.size,visibleRowCount)).forEachIndexed { index, row ->
             Surface(
+              onClick = { expandedRow = if (expandedRow == index) -1 else index },
               modifier = Modifier.fillMaxWidth(),
               shape = RoundedCornerShape(13.dp),
               color = MaterialTheme.colorScheme.surface,
@@ -215,7 +217,14 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRan
                   style = MaterialTheme.typography.bodyMedium,
                   fontWeight = FontWeight.SemiBold
                 )
-                row.drop(1).forEachIndexed { cellIndex, value ->
+                if (expandedRow != index) {
+                  val cells = if (section == "Stock") listOf(row.getOrNull(1), row.getOrNull(2), row.getOrNull(3))
+                    else row.drop(1).take(2)
+                  val summary = cells.filterNotNull().filter(String::isNotBlank).joinToString("  •  ")
+                  if (summary.isNotBlank()) Text(summary, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                }
+                if (expandedRow == index) row.drop(1).forEachIndexed { cellIndex, value ->
                   if (value.isNotBlank()) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                       Text(

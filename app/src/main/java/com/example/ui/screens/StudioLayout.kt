@@ -239,6 +239,7 @@ internal object StudioLayoutEdits {
         rotation = edit.optDouble("rotation", item.rotation.toDouble()).toFloat(),
         fontSize = edit.optDouble("fontSize", item.fontSize.toDouble()).toFloat(),
         text = edit.optString("text", item.text),
+        color = edit.optString("color", item.color.toString()).toLongOrNull() ?: item.color,
         visible = edit.optBoolean("visible", item.visible)
       ).normalized()
     }
@@ -260,7 +261,7 @@ internal object StudioLayoutEdits {
     val values = mapOf("x" to updated.x.toDouble(), "y" to updated.y.toDouble(),
       "width" to updated.width.toDouble(), "height" to updated.height.toDouble(),
       "rotation" to updated.rotation.toDouble(), "fontSize" to updated.fontSize.toDouble(),
-      "text" to updated.text, "visible" to updated.visible)
+      "text" to updated.text, "color" to updated.color.toString(), "visible" to updated.visible)
     fields.forEach { name -> values[name]?.let { edit.put(name, it) } }
     edits.put(updated.id, edit)
     return edits.toString()

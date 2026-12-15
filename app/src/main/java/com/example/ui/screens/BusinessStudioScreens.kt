@@ -142,12 +142,12 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     } }
   )) { mutableStateMapOf<String, String>() }
 
-  fun applyRebuiltDocument(document: StudioCanvasDocument) {
+  fun applyRebuiltDocument(document: StudioCanvasDocument, savedId: String) {
     val slot = if (document.side == StudioCanvasSide.BACK) 1 else 0
     val page = StudioLayoutPage(document)
     val key = studioPageKey(page, slot)
     canvasEdits.remove(key)
-    rebuiltReferences[key] = document.toJson()
+    rebuiltReferences[key] = savedId
     useRebuiltReference = true
     requestedCanvasPage = slot
   }
@@ -157,7 +157,8 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     val side = if (canvasKind != StudioCanvasKind.BUSINESS_CARD) StudioCanvasSide.PAGE
       else if (referenceBack) StudioCanvasSide.BACK else StudioCanvasSide.FRONT
     val document = StudioReferenceImport.extract(context, bitmap, canvasKind, side)
-    applyRebuiltDocument(document)
+    val savedId = withContext(Dispatchers.IO) { StudioReferenceImport.persist(context, document) }
+    applyRebuiltDocument(document, savedId)
     val count = document.elements.count { it.id.startsWith("reference-line-") }
     Toast.makeText(context, if (count > 0) w("$count editable text lines", "$count قابلِ ترمیم سطریں")
       else w("Artwork imported. Add text or use Replace area.", "آرٹ ورک شامل ہے۔ متن شامل کریں یا جگہ بدلیں منتخب کریں۔"), Toast.LENGTH_LONG).show()
@@ -652,14 +653,14 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         }
       }
       val imported = if (useRebuiltReference) rebuiltReferences.filterKeys { it.startsWith("$kind-import-") } else emptyMap()
-      val base = if (imported.isEmpty()) businessPages else {
+      val base = remember(imported, businessPages) { if (imported.isEmpty()) businessPages else {
         val fallback = if (card) businessPages else businessPages.take(1)
         fallback.mapIndexed { index, template ->
           imported["$kind-import-$index"]?.let {
-            runCatching { StudioLayoutPage(StudioCanvasDocument.fromJson(it)) }.getOrNull()
+            runCatching { StudioLayoutPage(StudioReferenceImport.load(context, it)) }.getOrNull()
           } ?: template
         }
-      }
+      } }
       if (studioTab == "DESIGN") {
         if (loadingReference) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (imported.isNotEmpty()) Text(w("Imported artwork and editable text", "درآمد شدہ آرٹ ورک اور قابلِ ترمیم متن"),
