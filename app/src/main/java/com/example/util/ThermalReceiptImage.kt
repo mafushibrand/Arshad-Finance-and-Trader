@@ -214,13 +214,32 @@ object ThermalReceiptImage {
   /** Share one transaction from fixed fields; statement rows cannot enter this API. */
   fun shareSingleTransactionReceipt(context:Context,title:String,businessName:String,receiptRef:String,partyLabel:String,partyName:String,transactionLabel:String,transactionValue:String,amountLabel:String,amount:String,dateLabel:String,date:String,accountLabel:String="Account",account:String="",detailsLabel:String="Details",details:String="",balanceLabel:String="Balance",balance:String="",stamp:String,profile:BusinessProfile?=null) {
     val content=TransactionReceiptContent.build(businessName,receiptRef,partyLabel,partyName,transactionLabel,transactionValue,amountLabel,amount,dateLabel,date,accountLabel,account,detailsLabel,details,balanceLabel,balance,stamp)
-    val bitmap=receiptBitmap(title,content,profile ?: BusinessProfile(businessName=businessName),context);val folder=File(context.cacheDir,"khata-whatsapp").apply { mkdirs() }
-    val image=File(folder,"TransactionReceipt_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
-    try { image.outputStream().use { out -> check(bitmap.compress(Bitmap.CompressFormat.PNG,100,out)) { "Receipt image creation failed" } } } finally { bitmap.recycle() }
-    val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",image)
-    val send=Intent(Intent.ACTION_SEND).apply { type="image/png";putExtra(Intent.EXTRA_STREAM,uri);clipData=android.content.ClipData.newUri(context.contentResolver,"Single transaction receipt",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-    context.startActivity(Intent.createChooser(send,"Share transaction receipt / لین دین کی رسید شیئر کریں").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    Toast.makeText(context,"Single transaction receipt ready / ایک لین دین کی رسید تیار ہے",Toast.LENGTH_SHORT).show()
+    val send = singleTransactionReceiptIntent(context, title, content, profile ?: BusinessProfile(businessName = businessName))
+    shareTransactionImage(context, send)
+  }
+
+  internal fun singleTransactionReceiptIntent(context: Context, title: String, content: String, profile: BusinessProfile): Intent {
+    val bitmap = receiptBitmap(title, content, profile, context)
+    val folder = File(context.cacheDir, "khata-whatsapp").apply { mkdirs() }
+    val image = File(folder, "TransactionReceipt_${UUID.randomUUID()}.png")
+    try {
+      image.outputStream().use { out ->
+        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) { "Receipt image creation failed" }
+      }
+    } finally {
+      bitmap.recycle()
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", image)
+    return Intent(Intent.ACTION_SEND).apply {
+      type = "image/png"
+      putExtra(Intent.EXTRA_STREAM, uri)
+      clipData = android.content.ClipData.newUri(context.contentResolver, "Single transaction receipt", uri)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+  }
+
+  internal fun shareTransactionImage(context: Context, send: Intent) {
+    context.startActivity(Intent.createChooser(send, "Share transaction receipt / لین دین کی رسید شیئر کریں").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
   }
 
   /** Branded reminder card for WhatsApp; includes a caption and a shareable image. */

@@ -70,8 +70,9 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   var designPrompt by rememberSaveable { mutableStateOf("") }
   var studioTab by rememberSaveable { mutableStateOf("EDIT") }
   var showTemplateControls by rememberSaveable { mutableStateOf(false) }
+  var referencePanel by rememberSaveable { mutableStateOf(false) }
   val scroll = rememberScrollState()
-  LaunchedEffect(studioTab) { scroll.scrollTo(0) }
+  LaunchedEffect(studioTab, showTemplateControls, referencePanel) { scroll.scrollTo(0) }
   BackHandler {
     when {
       studioTab == "DESIGN" && showTemplateControls -> showTemplateControls = false
@@ -210,6 +211,38 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     reflowCanvas()
     showTemplateControls = false
     studioTab = "DESIGN"
+  }
+
+  fun useReferenceSource(copyArtwork: Boolean) {
+    val imageUri = studioSampleImageUri
+    val pdfPath = Uri.parse(studioSamplePdfUri).path
+    if (imageUri.isBlank() && pdfPath.isNullOrBlank()) return
+    studioScope.launch {
+      loadingReference = true
+      try {
+        val bitmap = withContext(Dispatchers.IO) {
+          if (imageUri.isNotBlank()) StudioReferenceImport.decode(context, Uri.parse(imageUri))
+          else readStudioSamplePdf(File(requireNotNull(pdfPath)), studioSamplePdfPage).firstPage
+        }
+        try {
+          if (copyArtwork) {
+            rebuild(bitmap)
+            showTemplateControls = false
+            studioTab = "DESIGN"
+          } else {
+            applyReference(withContext(Dispatchers.Default) { StudioReferenceAnalyzer.analyze(bitmap) })
+          }
+        } finally {
+          bitmap.recycle()
+        }
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        Toast.makeText(context, w("Could not apply this reference", "یہ نمونہ استعمال نہیں ہو سکا"), Toast.LENGTH_LONG).show()
+      } finally {
+        loadingReference = false
+      }
+    }
   }
 
   val studioSamplePdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
@@ -426,10 +459,11 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     val plan = StudioPromptEngine.create(prompt, profile.businessName + " " + profile.tagline)
     if (plan.kind != "INVOICE" || prompt.contains("invoice", ignoreCase = true) || prompt.contains("انوائس")) selectKind(plan.kind)
     if (referencePrimary == 0 || referenceAccent == 0) {
-      designId = plan.themeId
-      aiLayout = plan.layout
-      reflowCanvas()
+      choosePalette(plan.themeId)
     }
+    aiLayout = plan.layout
+    useRebuiltReference = false
+    reflowCanvas()
     showTemplateControls = false
     studioTab = "DESIGN"
   }
@@ -472,77 +506,67 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     }
     }
     if (studioTab == "DESIGN" && showTemplateControls) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Text(w("Palette", "رنگ"), Modifier.weight(1f), fontWeight = FontWeight.Bold)
-      FilterChip(selected = designId == "brand", onClick = { choosePalette("brand") },
-        label = { Text(w("Business colors", "کاروباری رنگ")) })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      FilterChip(selected = !referencePanel, onClick = { referencePanel = false },
+        modifier = Modifier.weight(1f), label = { Text(w("Templates", "ٹیمپلیٹس")) })
+      FilterChip(selected = referencePanel, onClick = { referencePanel = true },
+        modifier = Modifier.weight(1f), label = { Text(w("Reference", "نمونہ")) })
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-      StudioThemes.all.take(3).forEach { theme -> FilterChip(selected=designId==theme.id,onClick={choosePalette(theme.id)},label={Text(w(theme.label,theme.urduLabel))}) }
+    if (referencePanel) {
+    if (kind == "BUSINESS_CARD") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      FilterChip(selected = !referenceBack, onClick = { referenceBack = false }, label = { Text(w("Front", "سامنے")) })
+      FilterChip(selected = referenceBack, onClick = { referenceBack = true }, label = { Text(w("Back", "پیچھے")) })
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-      StudioThemes.all.drop(3).forEach { theme -> FilterChip(selected=designId==theme.id,onClick={choosePalette(theme.id)},label={Text(w(theme.label,theme.urduLabel))}) }
-      OutlinedButton(onClick={designId=StudioThemes.suggest(profile.businessName+" "+profile.tagline); referencePrimary=0; referenceAccent=0}) { Text(w("Smart pick","اسمارٹ انتخاب")) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      OutlinedButton(onClick = { studioSampleImagePicker.launch("image/*") }, modifier = Modifier.weight(1f), enabled = !loadingReference) {
+        Text(w("Upload image", "تصویر اپ لوڈ"))
+      }
+      OutlinedButton(onClick = { studioSamplePdfPicker.launch("application/pdf") }, modifier = Modifier.weight(1f), enabled = !loadingReference) {
+        Text(w("Upload PDF", "PDF اپ لوڈ"))
+      }
     }
-    Text(w("Layout", "لے آؤٹ"), fontWeight = FontWeight.Bold)
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-      TextButton(onClick = { stepPalette(false) }, enabled = paletteHistory.canUndo) { Text(w("Undo palette", "پچھلے رنگ")) }
-      TextButton(onClick = { stepPalette(true) }, enabled = paletteHistory.canRedo) { Text(w("Redo palette", "اگلے رنگ")) }
+    val hasSource = studioSampleImageUri.isNotBlank() || studioSamplePdfUri.isNotBlank()
+    val sideSlot = if (kind == "BUSINESS_CARD" && referenceBack) 1 else 0
+    val hasArtwork = rebuiltReferences.containsKey("$kind-import-$sideSlot")
+    if (hasSource) {
+      OutlinedButton(onClick = { useReferenceSource(copyArtwork = false) }, enabled = !loadingReference,
+        modifier = Modifier.fillMaxWidth()) {
+        Text(w("Apply reference style to my details", "اپنی تفصیل پر نمونے کا انداز لگائیں"))
+      }
     }
-    val templates = listOf("editorial" to w("Editorial", "ایڈیٹوریل"), "minimal" to w("Minimal", "سادہ"),
-      "bold" to w("Bold", "نمایاں"), "luxury" to w("Gold", "سنہری"), "split" to w("Left panel", "بایاں پینل"), "right" to w("Right panel", "دایاں پینل"))
-    templates.chunked(3).forEach { row ->
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        row.forEach { (style, label) ->
-          FilterChip(selected = aiLayout == style, onClick = {
-            aiLayout = style
-            if (style == "luxury") {
-              choosePalette("midnight")
-            }
-            useRebuiltReference = false
-            reflowCanvas()
-            showTemplateControls = false
-          }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-        }
+    if (hasArtwork || hasSource) {
+      OutlinedButton(onClick = {
+        if (hasArtwork) {
+          useRebuiltReference = true
+          requestedCanvasPage = sideSlot
+          showTemplateControls = false
+        } else useReferenceSource(copyArtwork = true)
+      }, enabled = !loadingReference, modifier = Modifier.fillMaxWidth()) {
+        Text(if (hasArtwork) w("Open imported artwork", "درآمد شدہ آرٹ ورک کھولیں")
+          else w("Import reference artwork for editing", "نمونے کا آرٹ ورک ترمیم کے لیے شامل کریں"))
       }
     }
     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer),shape=androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
       Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(w("Edit an uploaded design", "اپ لوڈ شدہ ڈیزائن میں ترمیم"), fontWeight = FontWeight.Bold)
-        if (kind == "BUSINESS_CARD") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          FilterChip(selected = !referenceBack, onClick = { referenceBack = false }, label = { Text(w("Front", "سامنے")) })
-          FilterChip(selected = referenceBack, onClick = { referenceBack = true }, label = { Text(w("Back", "پیچھے")) })
-        }
-        if (rebuiltReferences.keys.any { it.startsWith("$kind-") }) {
-          OutlinedButton(onClick = { useRebuiltReference = !useRebuiltReference; showTemplateControls = false },
-            modifier = Modifier.fillMaxWidth()) {
-            Text(if (useRebuiltReference) w("Use business template", "کاروباری ٹیمپلیٹ استعمال کریں")
-              else w("Open imported design", "درآمد شدہ ڈیزائن کھولیں"))
-          }
-        }
         OutlinedTextField(value=designPrompt,onValueChange={designPrompt=it},modifier=Modifier.fillMaxWidth(),label={Text(w("Describe the design you want","اپنا مطلوبہ ڈیزائن بیان کریں"))},placeholder={Text(w("e.g. luxury gold quotation for a construction company","مثلاً تعمیراتی کمپنی کے لیے گولڈن کوٹیشن"))},minLines=2)
-        OutlinedButton(onClick={studioSampleImagePicker.launch("image/*")},enabled=!loadingReference,modifier=Modifier.fillMaxWidth()) {
-          Icon(Icons.Default.Image,null); Spacer(Modifier.width(6.dp))
-          Text(w("Upload example image (PNG/JPG/WebP)","نمونہ تصویر اپ لوڈ کریں (PNG/JPG/WebP)"))
-        }
         if(studioSampleImageUri.isNotBlank()) {
           AsyncImage(model=studioSampleImageUri,contentDescription=w("Uploaded design example","اپ لوڈ کردہ ڈیزائن نمونہ"),modifier=Modifier.fillMaxWidth().height(150.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
           TextButton(onClick={studioSampleImageUri="";referencePrimary=0;referenceAccent=0}) { Text(w("Remove example","نمونہ ہٹائیں")) }
-        }
-        OutlinedButton(onClick={studioSamplePdfPicker.launch("application/pdf")},enabled=!loadingReference,modifier=Modifier.fillMaxWidth()) {
-          Text(w("Upload PDF design reference","PDF ڈیزائن نمونہ اپ لوڈ کریں"))
         }
         if(studioSamplePdfPreview != null) {
           Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
               Text(w("PDF reference", "PDF نمونہ") + "  ${studioSamplePdfPage + 1} / $studioSamplePdfPages", fontWeight = FontWeight.SemiBold)
               ComposeImage(bitmap=studioSamplePdfPreview!!.asImageBitmap(),contentDescription=w("Selected PDF page", "منتخب PDF صفحہ"),modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
-              if (studioSamplePdfPages > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { useReferencePage(studioSamplePdfPage - 1) }, enabled = !loadingReference && studioSamplePdfPage > 0) {
-                  Text(w("Use previous page", "پچھلا صفحہ استعمال کریں"))
+              if (studioSamplePdfPages > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { useReferencePage(studioSamplePdfPage - 1) },
+                  enabled = !loadingReference && studioSamplePdfPage > 0, modifier = Modifier.weight(1f)) {
+                  Text(w("Previous page", "پچھلا صفحہ"))
                 }
-                OutlinedButton(onClick = { useReferencePage(studioSamplePdfPage + 1) }, enabled = !loadingReference && studioSamplePdfPage + 1 < studioSamplePdfPages) {
-                  Text(w("Use next page", "اگلا صفحہ استعمال کریں"))
+                OutlinedButton(onClick = { useReferencePage(studioSamplePdfPage + 1) },
+                  enabled = !loadingReference && studioSamplePdfPage + 1 < studioSamplePdfPages, modifier = Modifier.weight(1f)) {
+                  Text(w("Next page", "اگلا صفحہ"))
                 }
               }
               TextButton(onClick={studioSamplePdfUri="";studioSamplePdfPages=0;studioSamplePdfPreview=null;referencePrimary=0;referenceAccent=0}) { Text(w("Remove PDF reference","PDF نمونہ ہٹائیں")) }
@@ -556,6 +580,31 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
           style = MaterialTheme.typography.bodySmall)
         if (loadingReference) LinearProgressIndicator(Modifier.fillMaxWidth())
       }
+    }
+    } else {
+    StudioTemplateGallery(StudioCanvasKind.valueOf(kind), aiLayout, urdu, !loadingReference) { template ->
+      aiLayout = template.layout
+      choosePalette(template.palette)
+      useRebuiltReference = false
+      reflowCanvas()
+      showTemplateControls = false
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Text(w("Palette", "رنگ"), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+      FilterChip(selected = designId == "brand", onClick = { choosePalette("brand") },
+        label = { Text(w("Business colors", "کاروباری رنگ")) })
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+      StudioThemes.all.take(3).forEach { theme -> FilterChip(selected=designId==theme.id,onClick={choosePalette(theme.id)},label={Text(w(theme.label,theme.urduLabel))}) }
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(7.dp),modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+      StudioThemes.all.drop(3).forEach { theme -> FilterChip(selected=designId==theme.id,onClick={choosePalette(theme.id)},label={Text(w(theme.label,theme.urduLabel))}) }
+      OutlinedButton(onClick={choosePalette(StudioThemes.suggest(profile.businessName+" "+profile.tagline))}) { Text(w("Smart pick","اسمارٹ انتخاب")) }
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+      TextButton(onClick = { stepPalette(false) }, enabled = paletteHistory.canUndo) { Text(w("Undo palette", "پچھلے رنگ")) }
+      TextButton(onClick = { stepPalette(true) }, enabled = paletteHistory.canRedo) { Text(w("Redo palette", "اگلے رنگ")) }
+    }
     }
     }
     if (studioTab == "SAVED") {

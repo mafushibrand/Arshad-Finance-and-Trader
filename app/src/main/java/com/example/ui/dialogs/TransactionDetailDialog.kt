@@ -1,8 +1,5 @@
 package com.example.ui.dialogs
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +25,6 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,6 +64,14 @@ import com.example.ui.theme.OnIceBlueContainer
 import com.example.util.BusinessProfile
 import com.example.util.BusinessUtils
 import com.example.util.ReceiptDisplay
+import com.example.util.ThermalReceiptImage
+import com.example.util.FinanceTransactionReceipt
+import androidx.compose.runtime.rememberCoroutineScope
+import android.widget.Toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,9 +82,12 @@ fun TransactionDetailDialog(
   currencySymbol: String,
   businessProfile: BusinessProfile = BusinessProfile(),
   onDismiss: () -> Unit,
-  onDelete: () -> Unit
+  onDelete: () -> Unit,
+  urdu: Boolean = false
 ) {
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var sharing by remember(transaction) { mutableStateOf(false) }
   val isIncome = transaction.type == TransactionType.INCOME
   val amountPrefix = if (isIncome) "+" else "-"
   val amountColor = if (isIncome) IncomeGreen else ExpenseRed
@@ -189,8 +196,23 @@ fun TransactionDetailDialog(
         }
 
         OutlinedButton(
+          enabled = !sharing,
           onClick = {
-            shareTransactionReceipt(context, transaction, currencySymbol)
+            sharing = true
+            scope.launch {
+              try {
+                val intent = withContext(Dispatchers.IO) {
+                  FinanceTransactionReceipt.shareIntent(context, transaction, currencySymbol, businessProfile, urdu)
+                }
+                ThermalReceiptImage.shareTransactionImage(context, intent)
+              } catch (cancelled: CancellationException) {
+                throw cancelled
+              } catch (_: Exception) {
+                Toast.makeText(context, if (urdu) "رسید کی تصویر تیار نہیں ہو سکی" else "Could not prepare the receipt image", Toast.LENGTH_LONG).show()
+              } finally {
+                sharing = false
+              }
+            }
           },
           shape = RoundedCornerShape(16.dp),
           contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
@@ -202,7 +224,7 @@ fun TransactionDetailDialog(
             modifier = Modifier.size(18.dp)
           )
           Spacer(modifier = Modifier.width(6.dp))
-          Text(text = "Share Slip", fontSize = 13.sp)
+          Text(text = if (sharing) "Preparing…" else if (urdu) "رسید شیئر کریں" else "Share Receipt", fontSize = 13.sp)
         }
       }
     }
@@ -385,50 +407,6 @@ fun TransactionDetailDialog(
         Text("Delete transaction", color = MaterialTheme.colorScheme.error)
       }
   }
-}
-
-private fun shareTransactionReceipt(context: Context, transaction: Transaction, currencySymbol: String) {
-  val isIncome = transaction.type == TransactionType.INCOME
-  val sign = if (isIncome) "+" else "-"
-  val dateFormat = SimpleDateFormat("MMM d, yyyy 'at' h:mm a", Locale.getDefault())
-  val dateStr = dateFormat.format(Date(transaction.dateMillis))
-
-  val slipText = buildString {
-    appendLine("🧾 *PAYMENT RECEIPT / SLIP*")
-    appendLine("━━━━━━━━━━━━━━━━━━━")
-    appendLine("📌 *Title:* ${transaction.title}")
-    appendLine("💰 *Amount:* $sign$currencySymbol${String.format(Locale.US, "%,.2f", transaction.amount)}")
-    appendLine("📅 *Date:* $dateStr")
-    ReceiptDisplay.paymentMethod(transaction).takeIf(String::isNotBlank)?.let { appendLine("*Payment method:* $it") }
-    if (transaction.recipientInfo.isNotBlank()) {
-      appendLine("👤 *Recipient/Payee:* ${transaction.recipientInfo}")
-    }
-    ReceiptDisplay.reference(transaction).takeIf(String::isNotBlank)?.let { appendLine("*Reference:* $it") }
-    appendLine("🏦 *Account:* ${transaction.accountName}")
-    if (transaction.note.isNotBlank()) {
-      appendLine("📝 *Note:* ${transaction.note}")
-    }
-    appendLine("━━━━━━━━━━━━━━━━━━━")
-    appendLine("Shared via Arshad Finance App")
-  }
-
-  val intent = Intent(Intent.ACTION_SEND).apply {
-    type = "text/plain"
-    putExtra(Intent.EXTRA_SUBJECT, "Payment Receipt: ${transaction.title}")
-    putExtra(Intent.EXTRA_TEXT, slipText)
-    if (transaction.receiptImageUri.isNotBlank()) {
-      try {
-        val imageUri = Uri.parse(transaction.receiptImageUri)
-        putExtra(Intent.EXTRA_STREAM, imageUri)
-        type = "image/*"
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-      } catch (_: Exception) {
-        // Fallback to text if URI parsing fails
-      }
-    }
-  }
-
-  context.startActivity(Intent.createChooser(intent, "Share Payment Slip / Receipt"))
 }
 
 @Composable

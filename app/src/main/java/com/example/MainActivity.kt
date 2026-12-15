@@ -531,6 +531,7 @@ fun FinanceApp(
         transaction = tx,
         currencySymbol = uiState.currencySymbol,
         businessProfile = uiState.businessProfile,
+        urdu = uiState.appLanguage == com.example.data.model.AppLanguage.URDU,
         onDismiss = { viewModel.selectTransaction(null) },
         onDelete = { viewModel.deleteTransaction(tx) }
       )

@@ -50,12 +50,29 @@ internal object StudioLayouts {
     val split = right || style == "split"
     val plain = style == "minimal"
     val ribbon = style == "bold" || style == "luxury"
-    val x = if (split && !right) .34f else .075f
-    val w = if (split) .58f else if (photo.isNotBlank()) .61f else .85f
+    val framed = style == "frame"
+    val blocks = style == "blocks"
+    val signature = style == "signature"
+    val x = when {
+      split && !right -> .34f
+      framed -> .13f
+      else -> .075f
+    }
+    val w = if (split || blocks) .56f else if (photo.isNotBlank()) .61f else if (framed) .74f else .85f
     val front = PageBuilder(StudioCanvasKind.BUSINESS_CARD, StudioCanvasSide.FRONT, 1600, 900, theme.accent)
-    val darkFront = !split && !plain
+    val darkFront = !split && !plain && !framed && !blocks && !signature
     with(front) {
-      if (darkFront) {
+      if (framed) {
+        frame("front-frame", .045f, .07f, .91f, .86f, theme.accent)
+        shape("front-frame-accent", .13f, .105f, .10f, .014f, theme.accent)
+      } else if (blocks) {
+        shape("front-tile", .69f, 0f, .31f, 1f, theme.start)
+        shape("front-tile-accent", .80f, .76f, .20f, .24f, theme.accent)
+        shape("front-tile-top", .69f, 0f, .16f, .15f, theme.end)
+      } else if (signature) {
+        shape("front-band", 0f, .84f, 1f, .16f, theme.start)
+        shape("front-band-accent", .70f, .84f, .30f, .16f, theme.accent)
+      } else if (darkFront) {
         shape("front-ink", 0f, 0f, 1f, 1f, theme.start)
         shape("front-edge", .96f, 0f, .04f, 1f, theme.accent)
         if (ribbon) shape("front-band", 0f, .89f, .96f, .11f, theme.end)
@@ -69,26 +86,34 @@ internal object StudioLayouts {
       if (split && photo.isBlank() && logo.isNotBlank()) {
         asset("front-mark", logo, panelLeft, .28f, .23f, .44f)
       } else {
-        asset("front-mark", logo, x, .10f, .23f, .19f)
+        asset("front-mark", logo, x, if (framed) .13f else .10f, .23f, .16f)
       }
       if (photo.isNotBlank()) {
         asset("portrait", photo, if (split) panelLeft else .74f, .23f, .21f, .49f)
       }
-      if (split && photo.isBlank() && logo.isBlank()) {
+      if ((split || blocks) && photo.isBlank() && logo.isBlank()) {
         val initials = name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull() }.joinToString("")
-        text("front-monogram", initials, panelLeft + .046f, .41f, .145f, .20f, 33f, Color.WHITE, bold = true)
+        text("front-monogram", initials, if (blocks) .76f else panelLeft + .046f, .41f, .17f, .20f, 33f, Color.WHITE, bold = true)
       }
       text("business-name", name, x, .30f, w, .16f, 25f, ink, bold = true)
       if (owner.isNotBlank() && !name.trim().equals(owner.trim(), ignoreCase = true)) {
         text("owner", owner, x, .54f, w, .13f, 17f, ink, bold = true)
       }
-      text("tagline", tagline, x, .69f, w, .18f, 13f, muted)
+      text("tagline", tagline, x, .69f, w, if (signature) .13f else .18f, 13f, muted)
     }
     val back = PageBuilder(StudioCanvasKind.BUSINESS_CARD, StudioCanvasSide.BACK, 1600, 900, theme.accent)
     with(back) {
       val qrLeft = if (split && !right) .075f else .695f
-      val detailsLeft = if (split && !right) .33f else .075f
-      shape("back-panel", if (split && !right) 0f else .65f, 0f, if (split && !right) .29f else .35f, 1f, tint(theme.start))
+      val detailsLeft = if (split && !right) .33f else if (framed) .115f else .075f
+      when {
+        framed -> frame("back-frame", .045f, .07f, .91f, .86f, theme.accent)
+        blocks -> {
+          shape("back-panel", .66f, 0f, .34f, 1f, tint(theme.start))
+          shape("back-tile", .80f, 0f, .20f, .17f, theme.start)
+        }
+        signature -> shape("back-band", 0f, .90f, 1f, .10f, theme.start)
+        else -> shape("back-panel", if (split && !right) 0f else .65f, 0f, if (split && !right) .29f else .35f, 1f, tint(theme.start))
+      }
       shape("back-rule", detailsLeft, .285f, .09f, .012f, theme.accent)
       text("back-name", name, detailsLeft, .105f, .55f, .16f, 21f, INK.toInt(), bold = true)
       text("contact", contact, detailsLeft, .34f, .54f, .55f, 15f, MUTED.toInt(), StudioElementKind.CONTACT)
@@ -108,14 +133,35 @@ internal object StudioLayouts {
       else -> w("Invoice", "انوائس")
     }
     val letter = c.kind == StudioCanvasKind.LETTERHEAD
-    val left = if (style == "split") .12f else .075f
-    val right = if (style == "right") .87f else .925f
+    val framed = style == "frame"
+    val blocks = style == "blocks"
+    val signature = style == "signature"
+    val left = when (style) {
+      "split" -> .12f
+      "frame" -> .095f
+      else -> .075f
+    }
+    val right = when (style) {
+      "right" -> .87f
+      "frame" -> .905f
+      else -> .925f
+    }
     val wide = right - left
     val strong = style == "bold" || style == "luxury"
     fun page(index: Int): PageBuilder {
       val page = PageBuilder(c.kind, StudioCanvasSide.PAGE, A4_WIDTH, A4_HEIGHT, theme.accent)
       with(page) {
-        if (strong) shape("header-panel", 0f, 0f, 1f, .18f, theme.start)
+        if (framed) {
+          frame("page-frame", .040f, .027f, .92f, .946f, theme.accent)
+          shape("frame-accent", left, .048f, .12f, .007f, theme.accent)
+        } else if (blocks) {
+          shape("title-tile", left, .184f, wide * .53f, .070f, theme.start)
+          shape("reference-tile", right - wide * .43f, .184f, wide * .43f, .070f, tint(theme.start))
+          shape("top-tile", 0f, 0f, .30f, .017f, theme.accent)
+        } else if (signature) {
+          shape("signature-band", 0f, .981f, 1f, .019f, theme.start)
+          shape("signature-accent", .70f, .981f, .30f, .019f, theme.accent)
+        } else if (strong) shape("header-panel", 0f, 0f, 1f, .18f, theme.start)
         else if (style == "split" || style == "right") {
           shape("side-panel", if (style == "split") 0f else .93f, 0f, .07f, 1f, tint(theme.start))
         } else if (style != "minimal") shape("top-line", left, .045f, wide, .005f, theme.accent)
@@ -125,9 +171,10 @@ internal object StudioLayouts {
         asset("logo", c.logo, left, .065f, .075f, .07f)
         text("business", c.business, left + logoWidth, .067f, wide - logoWidth, .061f, 21f, ink, bold = true)
         text("business-contact", c.businessContact, left + logoWidth, .131f, wide - logoWidth, .035f, 9f, muted)
-        text("heading", title, left, .195f, wide * .48f, .054f, 25f, theme.start, bold = true)
-        text("reference", listOf(c.number, c.date).filter(String::isNotBlank).joinToString("\n"), right - wide * .40f,
-          .198f, wide * .40f, .055f, 10f, MUTED.toInt())
+        text("heading", title, left + if (blocks) .013f else 0f, .195f, wide * .48f, .054f, 25f,
+          if (blocks) Color.WHITE else theme.start, bold = true)
+        text("reference", listOf(c.number, c.date).filter(String::isNotBlank).joinToString("\n"), right - wide * .38f,
+          .198f, wide * .38f, .055f, 10f, MUTED.toInt())
         shape("heading-rule", left, .262f, wide, .0025f, theme.accent)
         text("page", index.toString(), right - .05f, .95f, .05f, .025f, 8f, MUTED.toInt())
       }
@@ -203,6 +250,14 @@ internal object StudioLayouts {
     fun shape(id: String, x: Float, y: Float, w: Float, h: Float, color: Int) {
       // Hairlines are allowed in the template. Interactive resizing still has a usable minimum.
       elements.add(StudioElement(id, StudioElementKind.SHAPE, x = x, y = y, width = w, height = h, color = color.toLong(), zIndex = elements.size))
+    }
+    fun frame(id: String, x: Float, y: Float, w: Float, h: Float, color: Int) {
+      val horizontal = .003f
+      val vertical = horizontal * width / height
+      shape("$id-top", x, y, w, vertical, color)
+      shape("$id-bottom", x, y + h - vertical, w, vertical, color)
+      shape("$id-left", x, y, horizontal, h, color)
+      shape("$id-right", x + w - horizontal, y, horizontal, h, color)
     }
     fun text(id: String, value: String, x: Float, y: Float, w: Float, h: Float, size: Float, color: Int,
       kind: StudioElementKind = StudioElementKind.TEXT, bold: Boolean = false) {
