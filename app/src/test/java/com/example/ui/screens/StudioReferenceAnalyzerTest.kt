@@ -50,6 +50,79 @@ class StudioReferenceAnalyzerTest {
     }
   }
 
+  @Test fun letterheadReferenceChoosesACompositionFromTheFooter() {
+    val watermark = reference { canvas, paint ->
+      canvas.drawRect(8f, 8f, 17f, 14f, paint)
+      canvas.drawRect(0f, 117f, 80f, 120f, Paint().apply { color = Color.DKGRAY })
+    }
+    val blueFooter = reference { canvas, paint ->
+      canvas.drawRect(8f, 8f, 17f, 14f, paint)
+      canvas.drawRect(0f, 109f, 80f, 120f, paint)
+    }
+    try {
+      assertEquals("letter-watermark", StudioReferenceAnalyzer.analyze(watermark).letterheadLayout)
+      assertEquals("letter-blue-footer", StudioReferenceAnalyzer.analyze(blueFooter).letterheadLayout)
+    } finally {
+      watermark.recycle()
+      blueFooter.recycle()
+    }
+  }
+
+  @Test fun bilingualStudioKeepsEditableContactsInPreviewAndExports() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val output = File("build/reports/studio-qa").apply { mkdirs() }
+    val cardTemplate = StudioVisitingCards.templates.first { it.layout == "growth-signal" }
+    val letterheads = studioDocumentTemplates(StudioCanvasKind.LETTERHEAD).filter {
+      it.layout in setOf("letter-watermark", "letter-blue-footer")
+    }
+    assertEquals(2, letterheads.size)
+    val printKinds = listOf(StudioCanvasKind.INVOICE, StudioCanvasKind.QUOTATION, StudioCanvasKind.BILL)
+    for (urdu in listOf(false, true)) {
+      val letterSamples = letterheads.map { it.layout to listOf(studioTemplateSample(StudioCanvasKind.LETTERHEAD, it, urdu)) }
+      val printSamples = printKinds.map { it.name.lowercase() to listOf(studioTemplateSample(it, studioDocumentTemplates(it).first(), urdu)) }
+      val cardPages = studioCardSamplePages(cardTemplate, urdu)
+      val language = if (urdu) "ur" else "en"
+      assertEquals(if (urdu) "ترقی کے ماہر" else "Growth Strategist",
+        cardPages.first().document.elements.first { it.id == "role" }.text)
+      for ((name, pages) in letterSamples + printSamples + listOf("visiting" to cardPages)) {
+        val card = name == "visiting"
+        val first = pages.first()
+        val elements = StudioCanvasDocument.fromJson(first.document.toJson()).elements.associateBy { it.id }
+        val prefix = if (card) "" else "issuer-"
+        val email = elements.getValue(prefix + "email")
+        val website = elements.getValue(if (card) "website" else "issuer-web")
+        val emailIcon = elements.getValue(prefix + "email-icon")
+        val websiteIcon = elements.getValue(if (card) "website-icon" else "issuer-web-icon")
+        assertEquals(StudioCardSample.email, email.text)
+        assertEquals(StudioCardSample.website, website.text)
+        assertEquals(if (urdu) StudioTextAnchor.RIGHT else StudioTextAnchor.LEFT, email.textAnchor)
+        assertTrue(email.contactValue)
+        assertEquals("card-email", emailIcon.text)
+        assertEquals("card-web", websiteIcon.text)
+        assertTrue("Contact rows should not overlap", email.y + email.height <= website.y)
+        assertTrue("Icon centered within email row", emailIcon.y >= email.y && emailIcon.y + emailIcon.height <= email.y + email.height)
+        assertTrue(if (urdu) email.x + email.width <= emailIcon.x else emailIcon.x + emailIcon.width <= email.x)
+        val pngs = StudioRenderer.writeLayoutExport(context, pages, "QA", png = true, card = card, urdu = urdu)
+        assertEquals(pages.size, pngs.size)
+        pages.forEachIndexed { index, page ->
+          val preview = StudioLayoutDrawing.draw(context, page, urdu)
+          val exported = context.contentResolver.openInputStream(pngs[index])!!.use { BitmapFactory.decodeStream(it) }
+          try {
+            assertTrue("$name $language page ${index + 1}", preview.sameAs(exported))
+            val proof = File(output, "bilingual-$language-$name-${index + 1}.png")
+            proof.outputStream().use { assertTrue(preview.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+          } finally {
+            exported.recycle()
+            preview.recycle()
+          }
+        }
+        val pdf = StudioRenderer.writeLayoutExport(context, pages, "QA", png = false, card = card, urdu = urdu).single()
+        val pdfBytes = context.contentResolver.openInputStream(pdf)!!.use { it.readBytes() }
+        assertTrue(String(pdfBytes.take(5).toByteArray(), Charsets.US_ASCII).startsWith("%PDF"))
+      }
+    }
+  }
+
   @Test fun longLetterheadKeepsAllLinesAcrossA4Pages() {
     val body = (1..65).joinToString("\n") { "Line $it of the letter" }
     val pages = StudioLayouts.document(content(StudioCanvasKind.LETTERHEAD, body), StudioThemes.get("royal"), "editorial")

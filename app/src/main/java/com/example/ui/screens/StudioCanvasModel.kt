@@ -14,6 +14,8 @@ enum class StudioCanvasKind { BUSINESS_CARD, INVOICE, QUOTATION, BILL, LETTERHEA
 enum class StudioCanvasSide { FRONT, BACK, PAGE }
 enum class StudioElementKind { TEXT, LOGO, IMAGE, SHAPE, CONTACT, QR, TABLE, TOTALS }
 
+enum class StudioTextAnchor { NATURAL, LEFT, RIGHT }
+
 data class StudioElement(
     val id: String,
     val kind: StudioElementKind,
@@ -31,12 +33,16 @@ data class StudioElement(
     val visible: Boolean = true,
     val originalColor: Long? = null,
     val assetTint: Long? = null,
-    val centered: Boolean = false
+    val centered: Boolean = false,
+    val textAnchor: StudioTextAnchor = StudioTextAnchor.NATURAL,
+    val contactValue: Boolean = false
 ) {
     fun normalized(): StudioElement {
         val minimum = when {
             id.startsWith("reference-line-") -> .005f
             kind == StudioElementKind.SHAPE -> .002f
+            contactValue -> .004f
+            kind == StudioElementKind.TOTALS -> .020f
             else -> MIN_ELEMENT_SIZE
         }
         val w = width.coerceIn(minimum, 1f)
@@ -113,6 +119,8 @@ data class StudioCanvasDocument(
                     put("color", element.color.toString())
                     put("bold", element.bold)
                     if (element.centered) put("centered", true)
+                    if (element.textAnchor != StudioTextAnchor.NATURAL) put("textAnchor", element.textAnchor.name)
+                    if (element.contactValue) put("contactValue", true)
                     put("visible", element.visible)
                     element.originalColor?.let { put("originalColor", it.toString()) }
                     element.assetTint?.let { put("assetTint", it.toString()) }
@@ -145,7 +153,10 @@ data class StudioCanvasDocument(
                         visible = item.optBoolean("visible", true),
                         originalColor = item.optString("originalColor").toLongOrNull(),
                         assetTint = item.optString("assetTint").toLongOrNull(),
-                        centered = item.optBoolean("centered")
+                        centered = item.optBoolean("centered"),
+                        textAnchor = StudioTextAnchor.entries.firstOrNull { it.name == item.optString("textAnchor") }
+                            ?: StudioTextAnchor.NATURAL,
+                        contactValue = item.optBoolean("contactValue")
                     ).normalized()
                 }.getOrNull()
             }

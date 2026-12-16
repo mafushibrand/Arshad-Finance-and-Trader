@@ -335,7 +335,7 @@ fun FinanceApp(
         }
 
         FinanceTab.HOME_SLIDERS -> { com.example.ui.screens.HomeSliderManagerScreen(uiState) }
-        FinanceTab.DOCUMENT_STUDIO -> { com.example.ui.screens.BusinessDocumentStudioScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
+        FinanceTab.DOCUMENT_STUDIO -> { com.example.ui.screens.BusinessDocumentStudioScreen(uiState, onToggleLanguage = viewModel::toggleLanguage) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.BUSINESS_CARD_STUDIO -> { com.example.ui.screens.BusinessCardMakerScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.DEVELOPER_CONSOLE -> {
           com.example.ui.screens.DeveloperConsoleScreen(

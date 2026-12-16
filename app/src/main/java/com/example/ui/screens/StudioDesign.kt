@@ -49,7 +49,8 @@ internal data class StudioReferenceStyle(
   val layout: String,
   val artworkStyle: String,
   val primary: Int = 0,
-  val accent: Int = 0
+  val accent: Int = 0,
+  val letterheadLayout: String = "letter-watermark"
 )
 internal object StudioReferenceAnalyzer {
   fun analyze(bitmap:Bitmap):StudioReferenceStyle {
@@ -59,6 +60,7 @@ internal object StudioReferenceAnalyzer {
     var totalSamples=0
     val samples = mutableMapOf<String, Pair<Int, Int>>()
     var topInk = 0
+    val footerRows = mutableMapOf<Int, Pair<Int, Int>>()
     var leftInk = 0
     var rightInk = 0
     val stepX=(bitmap.width/48).coerceAtLeast(1)
@@ -74,6 +76,11 @@ internal object StudioReferenceAnalyzer {
         if (y < bitmap.height * 0.25f) topInk++
         if (x < bitmap.width * 0.25f) leftInk++
         if (x > bitmap.width * 0.75f) rightInk++
+      }
+      if (y >= bitmap.height * .85f) {
+        val (ink, samplesInRow) = footerRows[y] ?: (0 to 0)
+        val blue = hsv[0] in 190f..260f && hsv[1] > .35f && hsv[2] < .85f
+        footerRows[y] = (ink + if (blue) 1 else 0) to (samplesInRow + 1)
       }
       if(hsv[1]<0.24f) continue
       val hue=hsv[0]
@@ -103,13 +110,15 @@ internal object StudioReferenceAnalyzer {
       else -> "classic"
     }
     val artwork=if(totalSamples>0 && darkSamples*2>totalSamples) "diagonal" else "clean"
+    val hasBlueFooter = footerRows.values.count { (ink, count) -> ink > count * .52f } >= 2
+    val letterhead = if (hasBlueFooter) "letter-blue-footer" else "letter-watermark"
     val color = samples[dominant]?.second
       ?: return StudioReferenceStyle(dominant, layout, artwork, 0xFF333333.toInt(), 0xFF666666.toInt())
     AColor.colorToHSV(color, hsv)
     hsv[2] = hsv[2].coerceAtMost(0.43f)
     val primary = AColor.HSVToColor(hsv)
     hsv[2] = 0.54f
-    return StudioReferenceStyle(dominant, layout, artwork, primary, AColor.HSVToColor(hsv))
+    return StudioReferenceStyle(dominant, layout, artwork, primary, AColor.HSVToColor(hsv), letterhead)
   }
 }
 object StudioPromptEngine {

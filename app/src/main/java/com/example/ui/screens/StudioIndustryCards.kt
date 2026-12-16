@@ -39,3 +39,33 @@ internal val studioIndustrySamples = linkedMapOf(
   "fitness-score" to StudioIndustrySample(StudioIndustry.GYM, "Fitness Coach",
     "Group classes and one-to-one training", "Ask about memberships", listOf("Classes", "Mobility", "Fitness"))
 )
+
+private data class UrduMarketingCopy(val role: String, val tagline: String, val action: String, val services: List<String>)
+
+private val urduMarketingCopy = mapOf(
+  "advisory-line" to UrduMarketingCopy("کاروباری مشیر", "بڑھتے کاروباروں کی منصوبہ بندی", "مشاورت بک کریں", listOf("حکمت عملی", "مالیات", "منصوبہ بندی")),
+  "executive-seal" to UrduMarketingCopy("منتظم شراکت دار", "کاروباری اور تجارتی مشاورت", "ملاقات طے کریں", listOf("تجارت", "انتظام", "مشاورت")),
+  "growth-signal" to UrduMarketingCopy("ترقی کے ماہر", "قابلِ پیمائش نتائج والی مہمات", "مہم کا جائزہ کروائیں", listOf("اشتہارات", "سرچ", "تجزیہ")),
+  "campaign-cut" to UrduMarketingCopy("تخلیقی سربراہ", "مواد، مہمات اور کمیونٹی", "اگلی مہم کی منصوبہ بندی کریں", listOf("سوشل", "مواد", "برانڈنگ")),
+  "code-terminal" to UrduMarketingCopy("سافٹ ویئر انجینئر", "ضرورت کے مطابق سافٹ ویئر", "اپنے منصوبے پر بات کریں", listOf("ویب ایپس", "اے پی آئی", "کلاؤڈ")),
+  "product-grid" to UrduMarketingCopy("پروڈکٹ ڈائریکٹر", "جدید ٹیموں کے لیے ڈیجیٹل مصنوعات", "ڈیمو کی درخواست کریں", listOf("ڈیزائن", "موبائل", "جانچ")),
+  "market-counter" to UrduMarketingCopy("اسٹور مینیجر", "راشن اور روزمرہ ضروریات", "آرڈر دے کر وصول کریں", listOf("راشن", "گھریلو سامان", "وصولی")),
+  "retail-stripe" to UrduMarketingCopy("دکان کے مالک", "تحائف اور روزمرہ اشیا", "دستیابی معلوم کریں", listOf("تحائف", "لوازمات", "ترسیل")),
+  "salon-appointment" to UrduMarketingCopy("سینئر اسٹائلسٹ", "بال، میک اپ اور دلہن کی تیاری", "اپائنٹمنٹ بک کریں", listOf("بال", "میک اپ", "دلہن")),
+  "salon-monogram" to UrduMarketingCopy("آرائش کے ماہر", "وقت لے کر ذاتی نگہداشت", "اپنا سیشن بک کریں", listOf("جلد", "ناخن", "اسٹائلنگ")),
+  "training-track" to UrduMarketingCopy("ذاتی ٹرینر", "طاقت کی ورزش اور تربیت", "آزمائشی سیشن بک کریں", listOf("طاقت", "کارڈیو", "تربیت")),
+  "fitness-score" to UrduMarketingCopy("فٹنس کوچ", "گروپ کلاسیں اور انفرادی تربیت", "رکنیت کی تفصیل پوچھیں", listOf("کلاسیں", "حرکت", "فٹنس"))
+)
+
+internal fun studioIndustrySample(layout: String, urdu: Boolean): StudioIndustrySample? {
+  val sample = studioIndustrySamples[layout] ?: return null
+  val copy = urduMarketingCopy[layout].takeIf { urdu } ?: return sample
+  return sample.copy(role = copy.role, tagline = copy.tagline, action = copy.action, services = copy.services)
+}
+
+internal fun labelSample(text: String, urdu: Boolean): String = when (text) {
+  StudioCardSample.role, "مارکیٹنگ ایگزیکٹو" -> if (urdu) "مارکیٹنگ ایگزیکٹو" else StudioCardSample.role
+  StudioCardSample.tagline, "کاروبار اور تجارت کے لیے ڈیجیٹل سہولیات" ->
+    if (urdu) "کاروبار اور تجارت کے لیے ڈیجیٹل سہولیات" else StudioCardSample.tagline
+  else -> text
+}

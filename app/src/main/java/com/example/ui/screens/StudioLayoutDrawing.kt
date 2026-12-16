@@ -63,7 +63,9 @@ internal object StudioLayoutDrawing {
         StudioElementKind.TABLE -> table(canvas, page.rows, width, height, item.color.toInt(), doc.pageWidth, urdu)
         else -> {
           val font = font(item.fontSize, doc.pageWidth, item.color.toInt(), item.bold)
-          val fitted = fit(item.text, font, width.toInt().coerceAtLeast(1), height.toInt(), urdu, item.centered)
+          val fitted = fit(item.text, font, width.toInt().coerceAtLeast(1), height.toInt(), urdu, item.centered,
+            item.textAnchor, item.contactValue)
+          if (item.contactValue) canvas.translate(0f, ((height - fitted.height) / 2f).coerceAtLeast(0f))
           fitted.draw(canvas)
         }
       }
@@ -227,22 +229,45 @@ internal object StudioLayoutDrawing {
       typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
-  private fun layout(text: String, font: TextPaint, width: Int, urdu: Boolean, centered: Boolean = false): StaticLayout =
-    StaticLayout.Builder.obtain(text, 0, text.length, font, width.coerceAtLeast(1))
-      .setAlignment(if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
-      .setTextDirection(if (urdu) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
-      .setIncludePad(true)
-      .setLineSpacing(0f, 1.12f)
-      .build()
-
-  private fun fit(text: String, font: TextPaint, width: Int, height: Int, urdu: Boolean, centered: Boolean = false): StaticLayout {
-    val minimum = font.textSize * .60f
-    var result = layout(text, font, width, urdu, centered)
-    while (result.height > height && font.textSize > minimum) {
-      font.textSize *= .9f
-      result = layout(text, font, width, urdu, centered)
+  private fun layout(text: String, font: TextPaint, width: Int, urdu: Boolean, centered: Boolean = false,
+    anchor: StudioTextAnchor = StudioTextAnchor.NATURAL, singleLine: Boolean = false,
+    ellipsize: Boolean = false): StaticLayout {
+    val value = if (singleLine) text.replace('\n', ' ').replace('\r', ' ') else text
+    val ltrValue = singleLine && value.none { char ->
+      Character.getDirectionality(char) == Character.DIRECTIONALITY_RIGHT_TO_LEFT ||
+        Character.getDirectionality(char) == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
     }
-    return result
+    val direction = when {
+      ltrValue || anchor == StudioTextAnchor.LEFT -> TextDirectionHeuristics.LTR
+      anchor == StudioTextAnchor.RIGHT -> TextDirectionHeuristics.RTL
+      urdu -> TextDirectionHeuristics.FIRSTSTRONG_RTL
+      else -> TextDirectionHeuristics.FIRSTSTRONG_LTR
+    }
+    val alignment = when {
+      centered -> Layout.Alignment.ALIGN_CENTER
+      ltrValue && anchor == StudioTextAnchor.RIGHT -> Layout.Alignment.ALIGN_OPPOSITE
+      else -> Layout.Alignment.ALIGN_NORMAL
+    }
+    return StaticLayout.Builder.obtain(value, 0, value.length, font, width.coerceAtLeast(1))
+      .setAlignment(alignment).setTextDirection(direction).setIncludePad(!singleLine)
+      .setLineSpacing(0f, if (singleLine) 1f else 1.12f)
+      .apply {
+        if (singleLine && ellipsize) {
+          setMaxLines(1)
+          setEllipsize(android.text.TextUtils.TruncateAt.END)
+        }
+      }.build()
+  }
+
+  private fun fit(text: String, font: TextPaint, width: Int, height: Int, urdu: Boolean, centered: Boolean = false,
+    anchor: StudioTextAnchor = StudioTextAnchor.NATURAL, singleLine: Boolean = false): StaticLayout {
+    val minimum = font.textSize * if (singleLine) .48f else .60f
+    var result = layout(text, font, width, urdu, centered, anchor, singleLine)
+    while ((result.height > height || singleLine && result.lineCount > 1) && font.textSize > minimum) {
+      font.textSize *= .9f
+      result = layout(text, font, width, urdu, centered, anchor, singleLine)
+    }
+    return if (singleLine && result.lineCount > 1) layout(text, font, width, urdu, centered, anchor, true, true) else result
   }
 
   private fun image(context: Context, canvas: Canvas, uri: String, width: Float, height: Float, tint: Long?, cover: Boolean) {
@@ -313,7 +338,10 @@ internal object StudioLayoutDrawing {
         val x = if (urdu) width - offset - colWidth else offset
         val font = font(if (column == 0) 10f else 9f, pageWidth,
           if (index == 0 && Color.luminance(accent) < .35f) Color.WHITE else 0xFF142335.toInt(), index == 0)
-        val layout = fit(value, font, (colWidth - padding * 2).toInt().coerceAtLeast(1), (rowHeight - padding).toInt(), urdu)
+        val layout = fit(value, font, (colWidth - padding * 2).toInt().coerceAtLeast(1), (rowHeight - padding).toInt(), urdu,
+          centered = column == 1, anchor = if (column in 2..3) StudioTextAnchor.RIGHT
+            else if (urdu) StudioTextAnchor.RIGHT else StudioTextAnchor.LEFT,
+          singleLine = column > 0)
         val saved = canvas.save()
         canvas.clipRect(x, top, x + colWidth, top + rowHeight)
         canvas.translate(x + padding, top + ((rowHeight - layout.height) / 2).coerceAtLeast(0f))

@@ -47,9 +47,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 
+private const val STUDIO_TERMS_EN = "Prices valid for the stated period. Work starts after approval."
+private const val STUDIO_TERMS_UR = "قیمتیں درج مدت تک مؤثر ہیں۔ منظوری کے بعد کام شروع ہوگا۔"
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "INVOICE", onBack: () -> Unit) {
+fun BusinessDocumentStudioScreen(
+  state: FinanceUiState, initialKind: String = "INVOICE",
+  onToggleLanguage: (() -> Unit)? = null, onBack: () -> Unit
+) {
   val urdu=state.appLanguage==com.example.data.model.AppLanguage.URDU
   fun w(en:String,ur:String)=if(urdu)ur else en
   val profile=state.businessProfile
@@ -64,7 +70,9 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   var discount by rememberSaveable { mutableStateOf("0") }
   var taxRate by rememberSaveable { mutableStateOf((if(profile.isFbrTaxEnabled)profile.fbrTaxRatePercent else 0.0).toString()) }
   var validityDays by rememberSaveable { mutableStateOf("15") }
-  var quotationTerms by rememberSaveable { mutableStateOf("Prices valid for the stated period. Work starts after approval.") }
+  var quotationTerms by rememberSaveable { mutableStateOf(STUDIO_TERMS_EN) }
+  val visibleTerms = if (quotationTerms == STUDIO_TERMS_EN || quotationTerms == STUDIO_TERMS_UR)
+    w(STUDIO_TERMS_EN, STUDIO_TERMS_UR) else quotationTerms
   var billDueDate by rememberSaveable { mutableStateOf("") }
   var letterheadFooter by rememberSaveable { mutableStateOf("") }
   var designPrompt by rememberSaveable { mutableStateOf("") }
@@ -101,6 +109,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   var documentContactIcons by rememberSaveable { mutableStateOf(true) }
   var documentDate by rememberSaveable { mutableStateOf("") }
   var letterheadSubject by rememberSaveable { mutableStateOf("") }
+  var showContactEditor by rememberSaveable { mutableStateOf(false) }
   var kindMenu by remember { mutableStateOf(false) }
   val canvasEdits = rememberSaveable(saver = listSaver(
     save = { edits: androidx.compose.runtime.snapshots.SnapshotStateMap<String, String> ->
@@ -218,7 +227,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   }
   fun applyReference(style: StudioReferenceStyle) {
     choosePalette(style.themeId, style.primary, style.accent)
-    aiLayout = style.layout
+    aiLayout = if (kind == "LETTERHEAD") style.letterheadLayout else style.layout
     useRebuiltReference = false
     reflowCanvas()
     showTemplateControls = false
@@ -467,16 +476,16 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   }
 
   fun useCardSampleDetails() {
-    val sample = studioIndustrySamples[aiLayout]
+    val sample = studioIndustrySample(aiLayout, urdu)
     val fields = sample?.fields ?: StudioCardSample.fields
     cardName = StudioCardSample.name
     cardOwner = StudioCardSample.owner
-    cardRole = fields.role
+    cardRole = sample?.role ?: labelSample(fields.role, urdu)
     cardPhone = fields.phone
     cardEmail = fields.email
     cardWebsite = fields.website
     cardAddress = fields.address
-    cardTagline = sample?.tagline ?: StudioCardSample.tagline
+    cardTagline = sample?.tagline ?: labelSample(StudioCardSample.tagline, urdu)
   }
 
   fun selectKind(next: String) {
@@ -488,7 +497,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       aiLayout = when (next) {
         "QUOTATION" -> "split"
         "BILL" -> "minimal"
-        "LETTERHEAD" -> "classic"
+        "LETTERHEAD" -> "letter-watermark"
         else -> "editorial"
       }
     }
@@ -514,6 +523,29 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
 
   val kinds = linkedMapOf("INVOICE" to w("Invoice", "انوائس"), "QUOTATION" to w("Quotation", "کوٹیشن"),
     "BILL" to w("Bills", "بل"), "LETTERHEAD" to w("Letterhead", "لیٹر ہیڈ"), "BUSINESS_CARD" to w("Business card", "بزنس کارڈ"))
+  if (showContactEditor) {
+    val card = kind == "BUSINESS_CARD"
+    StudioContactEditor(
+      if (card) StudioContactBlock(cardPhone, cardEmail, cardWebsite, cardAddress)
+      else StudioContactBlock(documentPhone, documentEmail, documentWebsite, documentAddress),
+      if (card) cardContactIcons else documentContactIcons, urdu, onDismiss = { showContactEditor = false }
+    ) { contacts, icons ->
+      if (card) {
+        cardPhone = contacts.phone
+        cardEmail = contacts.email
+        cardWebsite = contacts.website
+        cardAddress = contacts.address
+        cardContactIcons = icons
+      } else {
+        documentPhone = contacts.phone
+        documentEmail = contacts.email
+        documentWebsite = contacts.website
+        documentAddress = contacts.address
+        documentContactIcons = icons
+      }
+      showContactEditor = false
+    }
+  }
   Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
       IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, w("Back", "واپس")) }
@@ -541,6 +573,12 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
           Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
       }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+      if (studioTab == "EDIT" || studioTab == "DESIGN") {
+        TextButton(onClick = { showContactEditor = true }) { Text(w("Edit contacts", "رابطے تبدیل کریں")) }
+      } else Spacer(Modifier.weight(1f))
+      if (onToggleLanguage != null) TextButton(onClick = onToggleLanguage) { Text(w("اردو", "English")) }
     }
     HorizontalDivider()
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).imePadding().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -575,7 +613,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     if (hasSource) {
       OutlinedButton(onClick = { useReferenceSource(copyArtwork = false) }, enabled = !loadingReference,
         modifier = Modifier.fillMaxWidth()) {
-        Text(w("Apply reference style to my details", "اپنی تفصیل پر نمونے کا انداز لگائیں"))
+        Text(w("Use reference style", "نمونے کا انداز لگائیں"))
       }
     }
     if (hasArtwork || hasSource) {
@@ -650,10 +688,6 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       aiLayout = template.layout
       val visitingCard = kind == "BUSINESS_CARD" && template in StudioVisitingCards.templates
       choosePalette(if (visitingCard) "card-preset" else template.palette)
-      if (kind == "BUSINESS_CARD") {
-        if (cardName.isBlank()) useCardSampleDetails()
-        else cardName = StudioCardSample.name
-      }
       useRebuiltReference = false
       reflowCanvas()
       showTemplateControls = false
@@ -822,7 +856,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       }
       if(kind=="QUOTATION") {
         OutlinedTextField(value=validityDays,onValueChange={validityDays=it},label={Text(w("Quotation validity (days)","کوٹیشن کی مدت (دن)"))},modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(value=quotationTerms,onValueChange={quotationTerms=it},label={Text(w("Terms and conditions","شرائط و ضوابط"))},modifier=Modifier.fillMaxWidth(),minLines=2)
+        OutlinedTextField(value=visibleTerms,onValueChange={quotationTerms=it},label={Text(w("Terms and conditions","شرائط و ضوابط"))},modifier=Modifier.fillMaxWidth(),minLines=2)
         OutlinedButton(onClick={
           // Conversion creates a new invoice draft; keep the saved quotation intact.
           kind="INVOICE"
@@ -857,18 +891,23 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     if (studioTab == "PREVIEW" || studioTab == "DESIGN" && !showTemplateControls) {
       val card = kind == "BUSINESS_CARD"
       val documentLines = lines.filter { it.description.isNotBlank() }
-      val date = remember(number) { SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date()) }
+      val date = remember(number, urdu) { SimpleDateFormat("dd MMM yyyy", if (urdu) Locale.forLanguageTag("ur-PK") else Locale.US).format(Date()) }
       val quote = kind == "QUOTATION"
       val bill = kind == "BILL"
       val businessPages = remember(kind, cardName, cardOwner, cardRole, cardPhone, cardAddress, cardTagline, cardEmail, cardWebsite,
         cardLogo, cardPhoto, selectedTheme, aiLayout, urdu, number, customer, phone, address, documentLines,
-        totals, paid, due, validityDays, quotationTerms, billDueDate, billPaymentStatus, letterheadFooter, note, date, profile, state.currencySymbol, cardContactIcons, documentPhone, documentEmail,
+        totals, paid, due, validityDays, visibleTerms, billDueDate, billPaymentStatus, letterheadFooter, note, date, profile, state.currencySymbol, cardContactIcons, documentPhone, documentEmail,
         documentWebsite, documentAddress, documentLogo, documentContactIcons, documentDate, letterheadSubject) {
         if (card) {
+          val english = studioIndustrySample(aiLayout, false)
+          val translated = studioIndustrySample(aiLayout, true)
+          fun localized(text: String, en: String?, ur: String?): String =
+            if (en != null && ur != null && (text == en || text == ur)) w(en, ur) else labelSample(text, urdu)
           StudioLayouts.cards(cardName, cardOwner,
             listOf(cardPhone, cardEmail, cardWebsite, cardAddress).filter(String::isNotBlank).joinToString("\n"),
-            cardTagline, cardLogo, cardPhoto, StudioQrPayload.create(cardName, cardOwner, cardPhone, cardAddress, cardEmail, cardWebsite),
-            selectedTheme, aiLayout, urdu, StudioCardFields(cardPhone, cardWebsite, cardEmail, cardAddress, cardRole, cardContactIcons))
+            localized(cardTagline, english?.tagline, translated?.tagline), cardLogo, cardPhoto, StudioQrPayload.create(cardName, cardOwner, cardPhone, cardAddress, cardEmail, cardWebsite),
+            selectedTheme, aiLayout, urdu, StudioCardFields(cardPhone, cardWebsite, cardEmail, cardAddress,
+              localized(cardRole, english?.role, translated?.role), cardContactIcons))
         } else {
           val contacts = StudioContactBlock(documentPhone, documentEmail, documentWebsite, documentAddress)
           val customerBlock = listOf(
@@ -887,7 +926,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
           StudioLayouts.document(StudioDocumentContent(StudioCanvasKind.valueOf(kind), StudioCardSample.name,
             "", documentLogo, number, documentDate.ifBlank { date }, customerBlock, documentLines,
             pageTotals, paid, StudioMath.due(pageTotals.grandTotal, paid), details,
-            if (quote) listOf(note, quotationTerms).filter(String::isNotBlank).joinToString("\n\n") else note,
+            if (quote) listOf(note, visibleTerms).filter(String::isNotBlank).joinToString("\n\n") else note,
             letterheadFooter, state.currencySymbol, urdu, contacts, documentContactIcons, letterheadSubject),
             selectedTheme, aiLayout)
         }
@@ -902,14 +941,6 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         }
       } }
       if (studioTab == "DESIGN") {
-        val missingEmail = if (card) cardEmail.isBlank() else documentEmail.isBlank()
-        val missingWebsite = if (card) cardWebsite.isBlank() else documentWebsite.isBlank()
-        OutlinedButton(onClick = { studioTab = "EDIT" }, modifier = Modifier.fillMaxWidth()) {
-          val missing = listOfNotNull(w("email", "ای میل").takeIf { missingEmail },
-            w("website", "ویب سائٹ").takeIf { missingWebsite }).joinToString(" / ")
-          Text(if (missing.isBlank()) w("Edit contact details", "رابطہ تبدیل کریں")
-            else w("Add $missing", "$missing شامل کریں"))
-        }
         if (loadingReference) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (imported.isNotEmpty()) {
           Text(w("Imported artwork and editable text", "درآمد شدہ آرٹ ورک اور قابلِ ترمیم متن"),

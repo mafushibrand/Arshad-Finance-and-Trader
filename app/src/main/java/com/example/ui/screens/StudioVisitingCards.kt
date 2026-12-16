@@ -8,7 +8,7 @@ internal data class StudioCardFields(
 )
 
 internal object StudioCardSample {
-  const val name = "Arshad Finance and Digital Business Solution"
+  const val name = "Arshad Finance and Digital Shop Solution"
   const val owner = "Muhammad Arshad"
   const val role = "Marketing Executive"
   const val phone = "+92 300 0000000"
@@ -148,7 +148,7 @@ internal object StudioVisitingCards {
           shape("tab-pin", edge + .055f, .63f, .09f, .04f, detail, "rounded")
         }
       }
-      val industry = studioIndustrySamples[style]
+      val industry = studioIndustrySample(style, urdu)
       if (industry != null) {
         val category = industry.industry
         val categoryTitle = w(category.title, category.urdu)
@@ -179,15 +179,9 @@ internal object StudioVisitingCards {
             if (centered) column * .22f else .13f, .010f, accent)
           text("owner", owner, x, .416f, column, .105f, 22f, true, centered = centered)
           text("role", contactFields.role, x, .522f, column, .073f, 13f, centered = centered)
-          val contacts = StudioContactBlock(contactFields.phone, contactFields.email,
-            contactFields.website, contactFields.address).rows()
-          contacts.forEachIndexed { index, (id, value) ->
-            val row = .622f + index * .062f
-            val offset = if (contactFields.showIcons) .054f else 0f
-            val layer = when (id) { "web" -> "website"; "pin" -> "address"; else -> id }
-            if (contactFields.showIcons) shape("$layer-icon", x, row + .005f, .031f, .051f, accent, "card-$id")
-            text(layer, value, x + offset, row, column - offset, .060f, 11f)
-          }
+          val contacts = StudioContactBlock(contactFields.phone, contactFields.email, contactFields.website, contactFields.address)
+          studioContactLayers(contacts, x, .625f, column, .062f, .030f, 12f, design.ink, accent,
+            contactFields.showIcons, urdu).forEach { layers.add(it.copy(zIndex = layers.size)) }
         } else {
           shape("service-panel", .244f, .084f, .512f, .766f, design.paper, "rounded")
           text("back-name", name, .265f, .114f, .470f, .153f, 20f, true, centered = true)
@@ -230,23 +224,12 @@ internal object StudioVisitingCards {
         text("owner", owner.ifBlank { name }, x, .274f, textWidth, .128f, 31f, true)
         text("role", fields?.role.orEmpty(), x, .405f, textWidth, .064f, 17f)
         shape("front-rule", x, .478f, .102f, .012f, accent)
-        val contactRows = if (fields != null) listOf(
-          Triple("phone", w("Phone", "فون"), fields.phone),
-          Triple("website", w("Website", "ویب سائٹ"), fields.website),
-          Triple("email", w("Email", "ای میل"), fields.email),
-          Triple("address", w("Address", "پتہ"), fields.address)
-        ).filter { it.third.isNotBlank() } else emptyList()
-        if (contactRows.isNotEmpty()) contactRows.forEachIndexed { index, (id, label, value) ->
-          val y = .506f + index * .088f
-          val offset = if (fields?.showIcons != false) .071f else 0f
-          if (fields?.showIcons != false) {
-            shape("$id-disc", x, y + .005f, .044f, .079f, accent, "card-medallion")
-            val icon = when (id) { "website" -> "card-web"; "address" -> "card-pin"; else -> "card-$id" }
-            shape("$id-icon", x + .008f, y + .017f, .028f, .057f, tintedIcon, icon)
-          }
-          text("$id-label", label, x + offset, y, textWidth - offset, .044f, 8f, true)
-          text(id, value, x + offset, y + .039f, textWidth - offset, .054f, 10f)
-
+        val contacts = fields?.let { StudioContactBlock(it.phone, it.email, it.website, it.address) }
+        if (contacts != null && contacts.rows().isNotEmpty()) {
+          val contactInk = if (android.graphics.Color.luminance(accent.toInt()) < .25f &&
+            android.graphics.Color.luminance(design.paper.toInt()) < .18f) design.ink else accent
+          studioContactLayers(contacts, x, .510f, textWidth, .084f, .035f, 12f, design.ink,
+            contactInk, fields?.showIcons != false, urdu).forEach { layers.add(it.copy(zIndex = layers.size)) }
         } else {
           text("contact", contact, x, .54f, textWidth, .33f, 13f)
         }

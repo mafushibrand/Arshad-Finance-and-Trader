@@ -41,7 +41,11 @@ internal fun studioDocumentTemplates(kind: StudioCanvasKind): List<StudioTemplat
   StudioCanvasKind.INVOICE -> listOf(StudioTemplate("invoice-account", "royal", "Account Statement", "اکاؤنٹ رسید"))
   StudioCanvasKind.QUOTATION -> listOf(StudioTemplate("quotation-offer", "royal", "Project Estimate", "منصوبے کا تخمینہ"))
   StudioCanvasKind.BILL -> listOf(StudioTemplate("bill-counter", "emerald", "Counter Bill", "کاؤنٹر بل"))
-  StudioCanvasKind.LETTERHEAD -> listOf(StudioTemplate("letter-stationery", "midnight", "Formal Stationery", "رسمی لیٹر ہیڈ"))
+  StudioCanvasKind.LETTERHEAD -> listOf(
+    StudioTemplate("letter-stationery", "midnight", "Formal Stationery", "رسمی لیٹر ہیڈ"),
+    StudioTemplate("letter-watermark", "midnight", "Watermark Letterhead", "واٹرمارک لیٹر ہیڈ"),
+    StudioTemplate("letter-blue-footer", "royal", "Blue Footer Letterhead", "نیلے فوٹر والا لیٹر ہیڈ")
+  )
   StudioCanvasKind.BUSINESS_CARD -> emptyList()
 } + studioTemplates
 
@@ -68,7 +72,10 @@ internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTempla
     else -> ""
   }
   val body = when (kind) {
-    StudioCanvasKind.LETTERHEAD -> label("Dear team,\n\nThis letter confirms our meeting for the upcoming supplier review. Please bring your updated proposal.",
+    StudioCanvasKind.LETTERHEAD -> if (template.layout == "letter-blue-footer") label(
+      "To whom it may concern,\n\nThis letter confirms that Ahmed worked with our shop solutions team as a Support Specialist. He helped customers with onboarding and day-to-day support.\n\nWe wish him success in his next role.\n\nBest regards,\nArshad",
+      "متعلقہ فرد کے نام،\n\nاس خط سے تصدیق کی جاتی ہے کہ احمد نے ہماری ٹیم میں معاونت کے ماہر کے طور پر کام کیا۔ انہوں نے نئے صارفین اور روزمرہ معاونت میں مدد کی۔\n\nہم ان کی آئندہ کامیابی کے لیے نیک خواہشات رکھتے ہیں۔\n\nنیک تمناؤں کے ساتھ،\nارشد"
+    ) else label("Dear team,\n\nThis letter confirms our meeting for the upcoming supplier review. Please bring your updated proposal.",
       "محترم ٹیم،\n\nآنے والے سپلائر جائزے کی ملاقات کی تصدیق کی جاتی ہے۔ براہِ کرم تازہ تجویز ساتھ لائیں۔")
     StudioCanvasKind.QUOTATION -> label("Scope and schedule subject to written approval.", "کام اور شیڈول تحریری منظوری سے مشروط ہیں۔")
     else -> ""
@@ -76,17 +83,22 @@ internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTempla
   val paid = if (kind == StudioCanvasKind.BILL) totals.grandTotal else 0.0
   return StudioLayouts.document(StudioDocumentContent(kind, brand, StudioCardSample.email, "",
     "AF-001", "16 Dec 2026", label("River Studio", "ریور اسٹوڈیو"), lines, totals, paid,
-    totals.grandTotal - paid, details, body, StudioCardSample.address, "Rs", urdu,
+    totals.grandTotal - paid, details, body, if (template.layout == "letter-blue-footer") "${StudioCardSample.address}   •   ${StudioCardSample.phone}"
+    else StudioCardSample.address, "Rs", urdu,
     StudioContactBlock(StudioCardSample.phone, StudioCardSample.email, StudioCardSample.website, StudioCardSample.address),
-    subject = if (kind == StudioCanvasKind.LETTERHEAD) label("Supplier Review", "سپلائر کا جائزہ") else ""), theme, template.layout).first()
+    subject = when {
+      template.layout == "letter-blue-footer" -> label("Experience Letter", "تجربے کا سرٹیفکیٹ")
+      kind == StudioCanvasKind.LETTERHEAD -> label("Supplier Review", "سپلائر کا جائزہ")
+      else -> ""
+    }), theme, template.layout).first()
 }
 
 internal fun studioCardSamplePages(template: StudioTemplate, urdu: Boolean): List<StudioLayoutPage> {
-  val sample = studioIndustrySamples[template.layout]
+  val sample = studioIndustrySample(template.layout, urdu)
   val name = StudioCardSample.name
   val owner = StudioCardSample.owner
-  val tagline = sample?.tagline ?: StudioCardSample.tagline
-  val fields = sample?.fields ?: StudioCardSample.fields
+  val tagline = sample?.tagline ?: labelSample(StudioCardSample.tagline, urdu)
+  val fields = sample?.fields ?: StudioCardSample.fields.copy(role = labelSample(StudioCardSample.role, urdu))
   val contact = listOf(fields.phone, fields.email, fields.website, fields.address).joinToString("\n")
   return StudioLayouts.cards(name, owner, contact, tagline, "", "",
     StudioQrPayload.create(name, owner, fields.phone, fields.address, fields.email, fields.website),

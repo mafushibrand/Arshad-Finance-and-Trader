@@ -127,16 +127,12 @@ internal object StudioLayouts {
       }
       shape("back-rule", detailsLeft, .285f, .09f, .012f, theme.accent)
       text("back-name", name, detailsLeft, .105f, .55f, .16f, 21f, INK.toInt(), bold = true)
-      val values = fields?.let { StudioContactBlock(it.phone, it.email, it.website, it.address).rows() }
-      if (values.isNullOrEmpty()) {
+      val contacts = fields?.let { StudioContactBlock(it.phone, it.email, it.website, it.address) }
+      if (contacts == null || contacts.rows().isEmpty()) {
         text("contact", contact, detailsLeft, .34f, .54f, .55f, 13f, INK.toInt(), StudioElementKind.CONTACT)
-      } else values.forEachIndexed { index, (icon, value) ->
-        val y = .365f + index * .108f
-        val id = when (icon) { "web" -> "website"; "pin" -> "address"; else -> icon }
-        val icons = fields?.showIcons != false
-        val offset = if (icons) .054f else 0f
-        if (icons) shape("$id-icon", detailsLeft, y, .035f, .062f, theme.accent, "card-$icon")
-        text(id, value, detailsLeft + offset, y, .49f - offset, .082f, 12f, INK.toInt(), StudioElementKind.CONTACT)
+      } else {
+        studioContactLayers(contacts, detailsLeft, .362f, .50f, .108f, .035f, 13f,
+          INK, theme.accent.toLong(), fields?.showIcons != false, urdu).forEach { elements.add(it.copy(zIndex = elements.size)) }
       }
       elements.add(StudioElement("qr", StudioElementKind.QR, qr, x = qrLeft, y = .26f, width = .225f, height = .40f, zIndex = elements.size))
       text("scan", if (urdu) "رابطہ محفوظ کریں" else "Save contact", qrLeft, .70f, .225f, .08f, 10f, MUTED.toInt())
@@ -161,6 +157,8 @@ internal object StudioLayouts {
     val estimate = style == "quotation-offer"
     val counter = style == "bill-counter"
     val stationery = style == "letter-stationery"
+    val watermark = style == "letter-watermark"
+    val blueFooter = style == "letter-blue-footer"
     val left = when (style) {
       "split" -> .12f
       "frame", "quotation-offer" -> .095f
@@ -173,20 +171,32 @@ internal object StudioLayouts {
     }
     val wide = right - left
     val strong = style == "bold" || style == "luxury"
+    val startAnchor = if (c.urdu) StudioTextAnchor.RIGHT else StudioTextAnchor.LEFT
+    fun side(x: Float, width: Float) = if (c.urdu) left + right - x - width else x
     fun page(index: Int): PageBuilder {
       val page = PageBuilder(c.kind, StudioCanvasSide.PAGE, A4_WIDTH, A4_HEIGHT, theme.accent)
       with(page) {
         if (account) {
           shape("account-masthead", 0f, 0f, 1f, .172f, tint(theme.start))
           shape("account-rule", 0f, .164f, 1f, .008f, theme.accent)
-          shape("account-reference", right - wide * .42f, .182f, wide * .42f, .074f, tint(theme.accent))
+          shape("account-reference", side(right - wide * .42f, wide * .42f), .182f, wide * .42f, .074f, tint(theme.accent))
         } else if (estimate) {
           shape("estimate-spine", 0f, 0f, .064f, 1f, theme.start)
           shape("estimate-mark", .065f, .435f, .010f, .151f, theme.accent)
         } else if (counter) {
           shape("counter-rule", 0f, 0f, 1f, .023f, theme.start)
-          shape("counter-heading", left, .184f, wide * .52f, .071f, theme.start)
+          shape("counter-heading", side(left, wide * .52f), .184f, wide * .52f, .071f, theme.start)
           shape("counter-footer", left, .978f, wide, .006f, theme.accent)
+        } else if (watermark) {
+          frame("watermark-frame", .039f, .026f, .922f, .948f, tint(theme.start))
+          shape("watermark-rule", left, .179f, wide, .003f, theme.accent)
+          shape("watermark-footer", 0f, .979f, 1f, .021f, theme.start)
+          text("watermark", "AF", .275f, .355f, .450f, .250f, 88f, tint(theme.start), bold = true, centered = true)
+        } else if (blueFooter) {
+          shape("letter-corner", 0f, 0f, .28f, .009f, theme.accent)
+          shape("letter-footer", 0f, .943f, 1f, .057f, theme.start)
+          shape("letter-footer-stripe", .065f, .924f, .87f, .020f, theme.accent)
+          text("watermark", "AF", .275f, .367f, .450f, .246f, 86f, tint(theme.start), bold = true, centered = true)
         } else if (stationery) {
           frame("stationery-frame", .040f, .028f, .920f, .950f, theme.accent)
           shape("stationery-crest", .409f, .048f, .182f, .007f, theme.accent)
@@ -195,8 +205,8 @@ internal object StudioLayouts {
           frame("page-frame", .040f, .027f, .92f, .946f, theme.accent)
           shape("frame-accent", left, .048f, .12f, .007f, theme.accent)
         } else if (blocks) {
-          shape("title-tile", left, .184f, wide * .53f, .070f, theme.start)
-          shape("reference-tile", right - wide * .43f, .184f, wide * .43f, .070f, tint(theme.start))
+          shape("title-tile", side(left, wide * .53f), .184f, wide * .53f, .070f, theme.start)
+          shape("reference-tile", side(right - wide * .43f, wide * .43f), .184f, wide * .43f, .070f, tint(theme.start))
           shape("top-tile", 0f, 0f, .30f, .017f, theme.accent)
         } else if (signature) {
           shape("signature-band", 0f, .981f, 1f, .019f, theme.start)
@@ -208,38 +218,55 @@ internal object StudioLayouts {
         val ink = if (strong) Color.WHITE else INK.toInt()
         val muted = if (strong) 0xFFE5EEF6.toInt() else MUTED.toInt()
         val logoWidth = if (c.logo.isBlank()) 0f else .095f
-        asset("logo", c.logo, left, .065f, .075f, .07f)
+        asset("logo", c.logo, side(left, .075f), .061f, .075f, .075f)
         val contacts = c.contacts?.rows().orEmpty()
-        val brandWidth = if (contacts.isEmpty()) wide - logoWidth else wide * .52f - logoWidth
-        text("business", c.business, left + logoWidth, .063f, brandWidth, .086f, 20f, ink,
-          bold = true, centered = stationery && contacts.isEmpty())
+        val brandWidth = if (contacts.isEmpty()) wide - logoWidth else wide * .50f - logoWidth
+        text("business", c.business, side(left + logoWidth, brandWidth), .062f, brandWidth, .102f, 20f, ink,
+          bold = true, centered = stationery && contacts.isEmpty(), anchor = startAnchor)
         if (contacts.isEmpty()) {
-          text("business-contact", c.businessContact, left + logoWidth, .131f, wide - logoWidth, .035f, 9f, muted,
-            centered = stationery)
-        } else contacts.forEachIndexed { row, (key, value) ->
-          val x = right - wide * .43f
-          val y = .055f + row * .026f
-          val offset = if (c.contactIcons) .029f else 0f
-          if (c.contactIcons) shape("issuer-$key-icon", x, y + .001f, .019f, .0135f, ink, "card-$key")
-          text("issuer-$key", value, x + offset, y, wide * .43f - offset, .024f, 9f, muted)
+          text("business-contact", c.businessContact, side(left + logoWidth, wide - logoWidth), .137f,
+            wide - logoWidth, .031f, 9f, muted, centered = stationery, anchor = startAnchor)
+        } else {
+          val contactWidth = wide * .45f
+          studioContactLayers(requireNotNull(c.contacts), side(right - contactWidth, contactWidth), .047f, contactWidth,
+            .030f, .018f, 9.5f, muted.toLong(), ink.toLong(), c.contactIcons, c.urdu, prefix = "issuer-")
+            .forEach { elements.add(it.copy(zIndex = elements.size)) }
         }
-        text("heading", title, left + if (blocks || counter) .013f else 0f, .195f, wide * .48f, .054f, 25f,
-          if (blocks || counter) Color.WHITE else theme.start, bold = true)
-        text("reference", listOf(c.number, c.date).filter(String::isNotBlank).joinToString("\n"), right - wide * .38f,
-          .198f, wide * .38f, .055f, 10f, MUTED.toInt())
-        shape("heading-rule", left, .262f, wide, .0025f, theme.accent)
-        text("page", index.toString(), right - .05f, .95f, .05f, .025f, 8f, MUTED.toInt())
+        val headingInset = if (blocks || counter) .013f else 0f
+        val titleWidth = if (blueFooter) wide else wide * .49f
+        text("heading", title, if (blueFooter) left else side(left + headingInset, titleWidth), .192f, titleWidth, .062f, 25f,
+          if (blocks || counter) Color.WHITE else theme.start, bold = true, centered = blueFooter, anchor = startAnchor)
+        val reference = listOf(c.number.takeIf(String::isNotBlank)?.let { w("Ref. $it", "حوالہ $it") },
+          c.date.takeIf(String::isNotBlank)?.let { w("Date $it", "تاریخ $it") }).filterNotNull().joinToString("\n")
+        if (blueFooter) {
+          text("reference", reference, side(right - wide * .44f, wide * .44f), .259f, wide * .44f, .052f,
+            10f, MUTED.toInt(), anchor = startAnchor)
+        } else {
+          text("reference", reference, side(right - wide * .39f, wide * .39f), .198f, wide * .39f, .057f,
+            10f, MUTED.toInt(), anchor = startAnchor)
+          shape("heading-rule", left, .267f, wide, .0025f, theme.accent)
+        }
+        if (!blueFooter) text("page", index.toString(), side(right - .05f, .05f), .95f, .05f, .035f,
+          8f, MUTED.toInt(), centered = true)
       }
       return page
     }
     if (letter) {
       // Wrapping uses the same font and width as the drawing path.
-      val bodies = StudioLayoutDrawing.paginateText(c.body, A4_WIDTH, wide, .57f, 13f, c.urdu)
+      val bodyTop = if (blueFooter) .330f else .305f
+      val bodyHeight = if (blueFooter) .560f else .57f
+      val bodies = StudioLayoutDrawing.paginateText(c.body, A4_WIDTH, wide, bodyHeight, 13f, c.urdu)
       return bodies.mapIndexed { index, body ->
         page(index + 1).apply {
-          text("body", body, left, .305f, wide, .57f, 13f, INK.toInt())
-          shape("footer-rule", left, .91f, wide, .0025f, theme.accent)
-          text("footer", c.footer, left, .92f, wide - .06f, .055f, 9f, MUTED.toInt())
+          text("body", body, left, bodyTop, wide, bodyHeight, 13f, INK.toInt(), anchor = startAnchor)
+          if (blueFooter) {
+            val footerText = c.footer.ifBlank { c.contacts?.address.orEmpty() }
+            text("footer", footerText, left, .951f, wide, .036f, 9f, Color.WHITE, centered = true)
+          } else {
+            shape("footer-rule", left, .91f, wide, .0025f, theme.accent)
+            text("footer", c.footer, side(left, wide - .06f), .92f, wide - .06f, .048f, 9f,
+              MUTED.toInt(), anchor = startAnchor)
+          }
         }.page()
       }
     }
@@ -253,16 +280,19 @@ internal object StudioLayouts {
         lines.map { item -> listOf(item.description, item.quantity, studioMoney(item.rate.toDoubleOrNull() ?: 0.0, c.currency), studioMoney(item.total(), c.currency)) }
       page(index + 1).apply {
         if (c.kind == StudioCanvasKind.QUOTATION) shape("customer-panel", left, .28f, wide, .105f, tint(theme.accent))
-        if (c.kind == StudioCanvasKind.BILL) shape("payment-panel", right - wide * .40f, .28f, wide * .40f, .105f, tint(theme.accent))
+        if (c.kind == StudioCanvasKind.BILL) shape("payment-panel", side(right - wide * .40f, wide * .40f),
+          .28f, wide * .40f, .105f, tint(theme.accent))
         val inset = if (c.kind == StudioCanvasKind.QUOTATION) .02f else 0f
-        text("customer", c.customer, left + inset, .294f, wide * .52f, .085f, 11f, INK.toInt(), StudioElementKind.CONTACT)
-        text("details", c.details, right - wide * .38f, .294f, wide * .36f, .085f, 10f, MUTED.toInt())
+        text("customer", c.customer, side(left + inset, wide * .52f), .294f, wide * .52f, .085f, 11f,
+          INK.toInt(), StudioElementKind.CONTACT, anchor = startAnchor)
+        text("details", c.details, side(right - wide * .38f, wide * .36f), .294f, wide * .36f, .085f, 10f,
+          MUTED.toInt(), anchor = startAnchor)
         val tableHeight = .038f * rows.size
         elements.add(StudioElement("items", StudioElementKind.TABLE, x = left, y = .405f, width = wide,
           height = tableHeight, fontSize = 10f, color = theme.accent.toLong(), zIndex = elements.size))
         if (index == last) {
           val summaryY = .435f + tableHeight
-          val summaryX = right - wide * .46f
+          val summaryX = side(right - wide * .46f, wide * .46f)
           val totalsLabels = buildList {
             add(w("Subtotal", "ذیلی کل") to studioMoney(c.totals.subtotal, c.currency))
             if (c.totals.discount != 0.0) add(w("Discount", "رعایت") to studioMoney(c.totals.discount, c.currency))
@@ -272,22 +302,23 @@ internal object StudioLayouts {
           val totalY = summaryY + breakdownHeight + .008f
           shape("totals-panel", summaryX, summaryY, wide * .46f, breakdownHeight + .092f, tint(theme.start))
           text("totals", totalsLabels.joinToString("\n") { (label, value) -> "$label  $value" },
-            summaryX + .012f, summaryY + .006f, wide * .41f, breakdownHeight, 9f, MUTED.toInt(), StudioElementKind.TOTALS)
+            summaryX + .012f, summaryY + .006f, wide * .41f, breakdownHeight, 9f, MUTED.toInt(), StudioElementKind.TOTALS, anchor = startAnchor)
           text("grand-total", w("Total", "کل رقم") + "  " + studioMoney(c.totals.grandTotal, c.currency),
-            summaryX + .012f, totalY, wide * .41f, .032f, 13f, theme.start, StudioElementKind.TOTALS, bold = true)
+            summaryX + .012f, totalY, wide * .41f, .032f, 13f, theme.start, StudioElementKind.TOTALS, bold = true, anchor = startAnchor)
           if (c.kind != StudioCanvasKind.QUOTATION) {
             val payment = w("Received", "وصول شدہ") + "  " + studioMoney(c.paid, c.currency) + "\n" +
               w("Balance", "بقایا") + "  " + studioMoney(c.due, c.currency)
-            text("balance", payment, summaryX + .012f, totalY + .037f, wide * .41f, .044f, 9f, INK.toInt(), StudioElementKind.TOTALS)
+            text("balance", payment, summaryX + .012f, totalY + .037f, wide * .41f, .044f, 9f, INK.toInt(), StudioElementKind.TOTALS, anchor = startAnchor)
           }
           text("footer", listOf(inlineNote, c.footer).filter(String::isNotBlank).joinToString("\n"),
-            left, summaryY + .01f, wide * .45f, .12f, 10f, MUTED.toInt())
+            side(left, wide * .45f), summaryY + .01f, wide * .45f, .12f, 10f,
+            MUTED.toInt(), anchor = startAnchor)
         }
       }.page(rows)
     }
     return pages + notes.mapIndexed { index, body ->
       page(pages.size + index + 1).apply {
-        text("notes", body, left, .30f, wide, .60f, 12f, INK.toInt())
+        text("notes", body, left, .30f, wide, .60f, 12f, INK.toInt(), anchor = startAnchor)
       }.page()
     }
   }
@@ -313,10 +344,11 @@ internal object StudioLayouts {
       shape("$id-right", x + w - horizontal, y, horizontal, h, color)
     }
     fun text(id: String, value: String, x: Float, y: Float, w: Float, h: Float, size: Float, color: Int,
-      kind: StudioElementKind = StudioElementKind.TEXT, bold: Boolean = false, centered: Boolean = false) {
+      kind: StudioElementKind = StudioElementKind.TEXT, bold: Boolean = false, centered: Boolean = false,
+      anchor: StudioTextAnchor = StudioTextAnchor.NATURAL) {
       if (value.isBlank()) return
       elements.add(StudioElement(id, kind, value, x = x, y = y, width = w, height = h,
-        fontSize = size, color = color.toLong(), bold = bold, centered = centered, zIndex = elements.size))
+        fontSize = size, color = color.toLong(), bold = bold, centered = centered, textAnchor = anchor, zIndex = elements.size))
     }
     fun asset(id: String, uri: String, x: Float, y: Float, w: Float, h: Float) {
       if (uri.isNotBlank()) elements.add(StudioElement(id, StudioElementKind.LOGO, assetUri = uri,
