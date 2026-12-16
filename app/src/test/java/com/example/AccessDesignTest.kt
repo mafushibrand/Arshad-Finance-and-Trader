@@ -57,6 +57,33 @@ class AccessDesignTest {
    compose.onNodeWithText("Send proof for verification").assertDoesNotExist()
    compose.onNodeWithText("Developer sign-in").assertDoesNotExist()
  }
+ @Test fun featureTourMovesBetweenSlidesAndCanOpenFreeKhata() {
+   var openedFree = false
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.components.CustomerFeatureTour(false, {}, { openedFree = true }, {})
+   } }
+   compose.onNodeWithText("Personal Khata").assertIsDisplayed()
+   compose.onNodeWithText("Next").performClick()
+   compose.onNodeWithText("Sales and stock").assertIsDisplayed()
+   compose.onNodeWithTag("tour_open_free_khata").performClick()
+   Assert.assertTrue(openedFree)
+ }
+ @Test fun developerWithoutCredentialCanOpenFreeKhataDirectly() {
+   var openedFree = false
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.screens.DeveloperConsoleScreen(
+       state = SubscriptionState(), language = AppLanguage.ENGLISH,
+       ownerPinConfigured = false, credentialAvailable = { false },
+       importCredential = { _, _ -> }, validateOwnerPin = { false },
+       onSetDeveloperAccess = { false }, onUpdatePricing = { _, _ -> false },
+       onSaveMerchant = { _, _, _, _ -> false }, onOpenWorkspace = {},
+       onUsePersonalKhata = { openedFree = true }, onBack = {}
+     )
+   } }
+   compose.onNodeWithTag("console_free_khata").assertIsDisplayed().performClick()
+   Assert.assertTrue(openedFree)
+   compose.onNodeWithTag("console_open_owner_qa").assertDoesNotExist()
+ }
  private fun headerPlans(urdu:Boolean) {
    var opened=false
    val lang=if(urdu)AppLanguage.URDU else AppLanguage.ENGLISH

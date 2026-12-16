@@ -25,7 +25,8 @@ fun BottomNavBar(
   appMode: AppMode = AppMode.BUSINESS_RETAIL,
   appLanguage: AppLanguage = AppLanguage.URDU,
   features: com.example.data.model.BusinessFeatures = com.example.data.model.BusinessFeatures(),
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  onFeatureTour: (() -> Unit)? = null
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   val personal = appMode == AppMode.PERSONAL_KHATA
@@ -78,6 +79,8 @@ fun BottomNavBar(
           MenuDestination("Settings", "سیٹنگز", Icons.Default.Settings, FinanceTab.SETTINGS, "nav_tab_settings", urdu) { sheet = ""; onTabSelected(FinanceTab.SETTINGS) }
           MenuDestination("App theme & colors", "ایپ تھیم اور رنگ", Icons.Default.Palette, FinanceTab.THEME, "nav_app_theme", urdu) { sheet = ""; onTabSelected(FinanceTab.THEME) }
           MenuDestination("Urdu / English translator", "اردو / انگریزی مترجم", Icons.Default.Translate, FinanceTab.TRANSLATOR, "nav_translator", urdu) { sheet = ""; onTabSelected(FinanceTab.TRANSLATOR) }
+          if (onFeatureTour != null) MenuDestination("Replay feature tour", "ایپ کا تعارف دوبارہ دیکھیں",
+            Icons.Default.ViewCarousel, FinanceTab.HOME, "nav_feature_tour", urdu) { sheet = ""; onFeatureTour() }
           MenuDestination("Home sliders & demo", "ہوم سلائیڈرز اور ڈیمو", Icons.Default.ViewCarousel, FinanceTab.HOME_SLIDERS, "nav_home_sliders", urdu) { sheet = ""; onTabSelected(FinanceTab.HOME_SLIDERS) }
           MenuDestination("Business Studio", "بزنس اسٹوڈیو", Icons.Default.ReceiptLong, FinanceTab.DOCUMENT_STUDIO, "nav_document_studio", urdu,
             studioTypesLabel(urdu)) { sheet = ""; onTabSelected(FinanceTab.DOCUMENT_STUDIO) }

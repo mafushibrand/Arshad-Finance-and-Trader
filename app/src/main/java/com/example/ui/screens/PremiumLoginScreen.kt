@@ -42,7 +42,8 @@ fun LoginScreen(
   onCancelBusinessSetup: () -> Unit = {},
   onUseFree: (() -> Unit)? = null,
   onOpenPlans: (() -> Unit)? = null,
-  onDeveloperSignIn: (() -> Unit)? = null
+  onDeveloperSignIn: (() -> Unit)? = null,
+  onOpenOwnerQa: (() -> Unit)? = null
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   fun label(en: String, ur: String) = if (urdu) ur else en
@@ -71,6 +72,11 @@ fun LoginScreen(
       }
       if (!setup) {
         item { CustomerFeaturePager(urdu) }
+        if (onOpenOwnerQa != null) item {
+          Button(onClick = onOpenOwnerQa, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("welcome_open_owner_qa")) {
+            Text(label("Open business testing workspace", "کاروباری ٹیسٹ ورک اسپیس کھولیں"))
+          }
+        }
         if (onUseFree != null) item {
           OutlinedButton(onClick = onUseFree, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("welcome_free_khata")) {
             Text(label("Continue with free Personal Khata", "مفت ذاتی کھاتہ استعمال کریں"))

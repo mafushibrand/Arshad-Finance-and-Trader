@@ -1110,6 +1110,19 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     confirmAppMode(AppMode.PERSONAL_KHATA)
   }
 
+  fun openOwnerQaWorkspace() {
+    if (!com.example.BuildConfig.OWNER_QA) return
+    ownerVerified = true
+    _ownerAuthRequired.value = false
+    _userRole.value = UserRole.OWNER
+    _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
+    _appMode.value = AppMode.BUSINESS_RETAIL
+    _userAccount.value = _userAccount.value.copy(isLoggedIn = true, hasSelectedMode = true)
+    _selectedTab.value = FinanceTab.HOME
+    closeTrialLockDialog()
+    closeUpgradeDialog()
+  }
+
   private fun developerPreferences() =
     getApplication<Application>().getSharedPreferences("developer_authorization", android.content.Context.MODE_PRIVATE)
 
@@ -1222,7 +1235,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   fun refreshSubscription() {
     val now = System.currentTimeMillis()
     val previous = _subscriptionState.value
-    val access = previous.developerAccess && hasDeveloperCredential()
+    val access = previous.developerAccess && (com.example.BuildConfig.OWNER_QA || hasDeveloperCredential())
     val s = SubscriptionPolicy.refresh(previous.copy(developerAccess = access), now)
     _subscriptionState.value=s
     getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("lastSeen",s.lastSeenMillis).commit()

@@ -21,6 +21,8 @@ android {
     versionCode = 120
     versionName = "4.9.61"
 
+    buildConfigField("boolean", "OWNER_QA", "false")
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -49,9 +51,10 @@ android {
     }
     create("preview") {
       initWith(getByName("debug"))
-      applicationIdSuffix = ".design02"
-      versionNameSuffix = "-testing"
-      resValue("string", "testing_app_name", "Arshad Business")
+      applicationIdSuffix = ".ownerqa"
+      buildConfigField("boolean", "OWNER_QA", "true")
+      versionNameSuffix = "-owner-qa"
+      resValue("string", "testing_app_name", "Arshad Finance QA")
       manifestPlaceholders["appLabel"] = "@string/testing_app_name"
       matchingFallbacks += listOf("debug")
       signingConfig = signingConfigs.getByName("debug")

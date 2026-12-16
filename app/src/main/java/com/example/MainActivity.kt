@@ -106,9 +106,25 @@ fun FinanceApp(
   androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { viewModel.refreshSubscription(); onPauseOrDispose { } }
   var businessSetup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   val closePlans: () -> Unit = { viewModel.closeTrialLockDialog(); viewModel.closeUpgradeDialog() }
+  var showFeatureTour by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  // Only the separately installed QA package exposes the local test session.
+  val openOwnerQa: (() -> Unit)? = if (BuildConfig.OWNER_QA) viewModel::openOwnerQaWorkspace else null
+  val openTour: () -> Unit = { showFeatureTour = true }
+  val openFreeKhata: () -> Unit = { showFeatureTour = false; closePlans(); viewModel.continueWithFreeKhata() }
   val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
   CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
-    if (developerConsole) {
+    if (showFeatureTour) {
+      com.example.ui.components.CustomerFeatureTour(
+        uiState.appLanguage == AppLanguage.URDU,
+        onClose = { showFeatureTour = false },
+        onFree = openFreeKhata,
+        onPlans = {
+          showFeatureTour = false
+          if (developerConsole) viewModel.selectTab(FinanceTab.HOME)
+          viewModel.openTrialLockDialog()
+        }
+      )
+    } else if (developerConsole) {
       com.example.ui.screens.DeveloperConsoleScreen(
         state = uiState.subscriptionState,
         language = uiState.appLanguage,
@@ -120,13 +136,15 @@ fun FinanceApp(
         onUpdatePricing = viewModel::updateDeveloperPricing,
         onSaveMerchant = viewModel::updateDeveloperMerchant,
         onOpenWorkspace = { viewModel.selectTab(FinanceTab.HOME) },
-        onUsePersonalKhata = viewModel::continueWithFreeKhata,
-        onBack = { viewModel.selectTab(FinanceTab.HOME) }
+        onUsePersonalKhata = openFreeKhata,
+        onBack = { viewModel.selectTab(FinanceTab.HOME) },
+        onFeatureTour = openTour,
+        onOpenOwnerQa = openOwnerQa
       )
     } else if (uiState.showTrialLockDialog || uiState.showUpgradeDialog) {
       com.example.ui.dialogs.SubscriptionDialog(
         uiState.subscriptionState, uiState.appLanguage, closePlans, viewModel::importEntitlement,
-        onUsePersonal = { viewModel.continueWithFreeKhata(); closePlans() },
+        onUsePersonal = openFreeKhata,
         onStartBusiness = {
           closePlans()
           when {
@@ -142,7 +160,7 @@ fun FinanceApp(
       )
     }
   }
-  if (developerConsole) return
+  if (developerConsole || showFeatureTour) return
 
   if(uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode &&
     (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess) && uiState.selectedTab != FinanceTab.DEVELOPER_CONSOLE) {
@@ -163,7 +181,8 @@ fun FinanceApp(
         {id,name,phone,photo,description,done->viewModel.personalUpdateContact(id,name,phone,photo,description,done)},
         {id,done->viewModel.personalDeleteContact(id,done)},
         {viewModel.selectTab(FinanceTab.TRANSLATOR)},
-        {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true })
+        {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true },
+        onFeatureTour = openTour, onOpenOwnerQa = openOwnerQa)
       if(backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
         {uri,password,done->viewModel.exportBusinessBackup(uri,password,done)},
         {uri,password,done->viewModel.restoreBusinessBackup(uri,password,done)}, {backupDialog=false})
@@ -183,7 +202,8 @@ fun FinanceApp(
         },
         launchBusinessSetup = businessSetup,
         onCancelBusinessSetup = { businessSetup = false },
-        onUseFree = viewModel::continueWithFreeKhata,
+        onUseFree = openFreeKhata,
+        onOpenOwnerQa = openOwnerQa,
         onOpenPlans = viewModel::openTrialLockDialog,
         onDeveloperSignIn = { viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE) }
       )
@@ -230,7 +250,8 @@ fun FinanceApp(
           cartItemCount = uiState.cartItems.values.sum().toInt(),
           appMode = uiState.appMode,
           appLanguage = uiState.appLanguage,
-          features = uiState.features
+          features = uiState.features,
+          onFeatureTour = openTour
         )
       },
       containerColor = MaterialTheme.colorScheme.background

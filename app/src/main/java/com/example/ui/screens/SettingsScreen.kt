@@ -1314,7 +1314,9 @@ fun DeveloperConsoleScreen(
   onSaveMerchant: (String, String, String, String) -> Boolean,
   onOpenWorkspace: () -> Unit,
   onUsePersonalKhata: () -> Unit,
-  onBack: () -> Unit
+  onBack: () -> Unit,
+  onFeatureTour: (() -> Unit)? = null,
+  onOpenOwnerQa: (() -> Unit)? = null
 ) {
   val ur = language == AppLanguage.URDU
   var pin by remember { mutableStateOf("") }
@@ -1347,7 +1349,20 @@ fun DeveloperConsoleScreen(
       Text(if (ur) "مالک / ڈیولپر کنسول" else "Owner / Developer Console", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
       TextButton(onClick = onBack) { Text(if (ur) "واپس" else "Back") }
     }
-    if (!credentialReady) {
+    if (onOpenOwnerQa != null) {
+      Button(onClick = onOpenOwnerQa, modifier = Modifier.fillMaxWidth().testTag("console_open_owner_qa")) {
+        Text(if (ur) "کاروباری ٹیسٹ ورک اسپیس کھولیں" else "Open business testing workspace")
+      }
+    }
+    OutlinedButton(onClick = onUsePersonalKhata, modifier = Modifier.fillMaxWidth().testTag("console_free_khata")) {
+      Text(if (ur) "مفت ذاتی کھاتہ کھولیں" else "Open free Personal Khata")
+    }
+    if (onFeatureTour != null) {
+      TextButton(onClick = onFeatureTour, modifier = Modifier.fillMaxWidth()) {
+        Text(if (ur) "ایپ کا تعارف دیکھیں" else "Replay feature tour")
+      }
+    }
+    if (!credentialReady && onOpenOwnerQa == null) {
       Text(if (ur) "اس فون کے لیے جاری کردہ تصدیق شدہ ڈیولپر فائل شامل کریں۔"
         else "Import the signed developer file issued for this phone.")
       OutlinedButton(onClick = {
@@ -1358,7 +1373,7 @@ fun DeveloperConsoleScreen(
       Button(onClick = { credentialPicker.launch(arrayOf("*/*")) }, enabled = !importing,
         modifier = Modifier.fillMaxWidth()) { Text(if (ur) "ڈیولپر فائل شامل کریں" else "Import developer file") }
       if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    } else if (!unlocked) {
+    } else if (credentialReady && !unlocked) {
       Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(if (ownerPinConfigured) (if (ur) "اپنا Owner PIN درج کریں" else "Enter your Owner PIN") else (if (ur) "اپنا نیا Owner PIN بنائیں (4–8 ہندسے)" else "Create your Owner PIN (4–8 digits)"), fontWeight = FontWeight.Bold)
@@ -1367,7 +1382,7 @@ fun DeveloperConsoleScreen(
           if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         }
       }
-    } else {
+    } else if (unlocked) {
       Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(if (ur) "کاروباری رسائی" else "Business access", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -1401,7 +1416,6 @@ fun DeveloperConsoleScreen(
           Text(if (ur) "یہ تفصیل صرف اسی فون پر محفوظ ہوگی۔ ادائیگی کی رسید share ہوگی؛ اصل business access پھر بھی signed activation سے جاری ہوگا۔" else "Details are stored on this device. Payment proof can be shared; business access still requires a signed activation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
-      OutlinedButton(onClick = { onSetDeveloperAccess(false); onUsePersonalKhata() }, modifier = Modifier.fillMaxWidth()) { Text(if (ur) "مفت Personal Khata استعمال کریں" else "Continue with free Personal Khata") }
       if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.primary)
     }
   }

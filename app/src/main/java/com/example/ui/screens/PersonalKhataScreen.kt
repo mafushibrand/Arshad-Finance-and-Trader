@@ -55,7 +55,9 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
   deleteContact:(String,(String?)->Unit)->Unit = {_,done->done("Delete unavailable")},
   onTranslator:()->Unit = {},
   onDeveloperConsole:()->Unit = {},
-  onOpenArchive: (() -> Unit)? = null) {
+  onOpenArchive: (() -> Unit)? = null,
+  onFeatureTour: (() -> Unit)? = null,
+  onOpenOwnerQa: (() -> Unit)? = null) {
   var query by remember {mutableStateOf("")};var newPerson by remember {mutableStateOf(false)};var openedPersonId by remember {mutableStateOf("")}
   var selected by remember {mutableStateOf("")};var direction by remember {mutableStateOf("GAVE")}
   var name by remember {mutableStateOf("")};var phone by remember {mutableStateOf("")};var description by remember {mutableStateOf("")}
@@ -86,6 +88,18 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
         TextButton(onClick=onTheme){Icon(Icons.Default.Palette,null);Text(state.word("Theme","تھیم"))}
         TextButton(onClick=onTranslator){Icon(Icons.Default.Translate,null);Text(state.word("Translate","ترجمہ"))}
       }}
+      if (openedPerson == null && onFeatureTour != null) item {
+        OutlinedButton(onClick = onFeatureTour, modifier = Modifier.fillMaxWidth().testTag("personal_feature_tour")) {
+          Icon(Icons.Default.ViewCarousel, null)
+          Spacer(Modifier.width(8.dp))
+          Text(state.word("Replay feature tour", "ایپ کا تعارف دوبارہ دیکھیں"))
+        }
+      }
+      if (openedPerson == null && onOpenOwnerQa != null) item {
+        Button(onClick = onOpenOwnerQa, modifier = Modifier.fillMaxWidth().testTag("personal_owner_qa")) {
+          Text(state.word("Open business testing workspace", "کاروباری ٹیسٹ ورک اسپیس کھولیں"))
+        }
+      }
       if (onOpenArchive != null && openedPerson == null) item {
         OutlinedButton(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) {
           Icon(Icons.Default.FolderOpen, null)

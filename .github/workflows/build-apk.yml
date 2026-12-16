@@ -76,12 +76,12 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Build debug APK
+      - name: Build customer and owner QA APKs
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace --console=plain :app:assembleDebug 2>&1 | tee -a build-apk.log
+          gradle --no-daemon --stacktrace --console=plain :app:assembleDebug :app:assemblePreview 2>&1 | tee -a build-apk.log
 
       - name: Run unit tests (required for APK delivery)
         shell: bash
@@ -125,6 +125,30 @@ jobs:
         with:
           name: ArshadFinance-4.9.61-APK
           path: ${{ env.PROJECT_DIR }}/dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verify isolated owner QA APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          QA="$(find "$PROJECT_DIR/app/build/outputs/apk/preview" -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$QA"
+          mkdir -p "$PROJECT_DIR/owner-qa-dist"
+          DEST="$PROJECT_DIR/owner-qa-dist/ArshadFinance-4.9.61-Owner-QA.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$HOME/.android/debug.keystore" \
+            --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out "$DEST" "$QA"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$DEST" > "$PROJECT_DIR/owner-qa-dist/signature-check.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$DEST" > "$PROJECT_DIR/owner-qa-dist/package-info.txt"
+          grep -Fq "package: name='com.aistudio.arshadfinance.v2stock.standalone5.ownerqa'" "$PROJECT_DIR/owner-qa-dist/package-info.txt"
+          grep -Fq "package: name='com.aistudio.arshadfinance.v2stock.standalone5'" "$PROJECT_DIR/dist/package-info.txt"
+          (cd "$PROJECT_DIR/owner-qa-dist" && sha256sum "ArshadFinance-4.9.61-Owner-QA.apk" > "SHA256SUMS.txt")
+
+      - name: Upload owner QA APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArshadFinance-4.9.61-Owner-QA
+          path: owner-qa-dist/
           if-no-files-found: error
           retention-days: 30
 
