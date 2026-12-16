@@ -79,6 +79,30 @@ class SubscriptionPolicyTest {
   }
 
 
+  @Test fun businessTrialEligibilityDoesNotRestartForPaidOrClockBlockedAccounts() {
+    val initial = SubscriptionState()
+    assertTrue(SubscriptionPolicy.canStartTrial(initial, now))
+    assertFalse(SubscriptionPolicy.canStartTrial(initial.copy(hasPaidBefore = true), now))
+    assertFalse(SubscriptionPolicy.canStartTrial(initial.copy(trialStartedMillis = now - 31 * SubscriptionPolicy.DAY), now))
+    assertFalse(SubscriptionPolicy.canStartTrial(initial.copy(lastSeenMillis = now + SubscriptionPolicy.DAY), now))
+    assertFalse(SubscriptionPolicy.canStartTrial(initial.copy(developerAccess = true), now))
+  }
+
+  @Test fun aPriceChangeKeepsPreviouslyActivatedBusinessAccess() {
+    val active = SubscriptionPolicy.activate(SubscriptionState(deviceId = "test-device"), token("monthly"), now)
+    val repriced = active.copy(monthlyPricePkr = 450)
+    assertTrue(SubscriptionPolicy.allowed(SubscriptionPolicy.refresh(repriced, now + SubscriptionPolicy.DAY), now + SubscriptionPolicy.DAY))
+    assertTrue(runCatching { SubscriptionPolicy.activate(repriced, token("monthly"), now) }.isFailure)
+    assertEquals(2400, SubscriptionPolicy.yearlySaving(repriced))
+    assertEquals(0, SubscriptionPolicy.yearlySaving(repriced.copy(yearlyPricePkr = 6000)))
+  }
+
+  @Test fun merchantAndCustomerFilesCannotAuthorizeADeveloper() {
+    for (fixture in listOf("monthly", "yearly", "merchant")) {
+      assertTrue(runCatching { SubscriptionPolicy.developerExpiry(token(fixture), "test-device", now) }.isFailure)
+    }
+  }
+
   @Test fun developerAccessCanBeClearedForLogoutAndProcessRestart() {
     val temporary = SubscriptionState(developerAccess = true)
     assertTrue(temporary.hasBusinessAccess)

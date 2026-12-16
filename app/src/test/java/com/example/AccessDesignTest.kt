@@ -40,6 +40,23 @@ class AccessDesignTest {
  @Test fun personalUrdu()=screen(true,true)
  @Test fun pricingEnglish()=screen(false,false)
  @Test fun pricingUrdu()=screen(false,true)
+ @Test fun customerPlansKeepFreeAndCheckoutSeparate() {
+   var freeOpened = false
+   compose.setContent { MyApplicationTheme {
+     SubscriptionDialog(SubscriptionState(deviceId = "test-phone"), AppLanguage.ENGLISH, {}, { _, _ -> },
+       onUsePersonal = { freeOpened = true })
+   } }
+   compose.onNodeWithTag("continue_free_personal_khata").assertIsDisplayed().performClick()
+   Assert.assertTrue(freeOpened)
+   compose.onNodeWithText("PKR 300 / month").assertExists()
+   compose.onNodeWithText("PKR 3,000 / year").assertExists()
+   compose.onNodeWithText("Monthly plan").performScrollTo().performClick()
+   compose.onNodeWithTag("customer_payment_checkout").performScrollTo().performClick()
+   compose.onNodeWithText("PKR 300").assertIsDisplayed()
+   compose.onNodeWithText("Monthly Business plan").assertIsDisplayed()
+   compose.onNodeWithText("Send proof for verification").assertDoesNotExist()
+   compose.onNodeWithText("Developer sign-in").assertDoesNotExist()
+ }
  private fun headerPlans(urdu:Boolean) {
    var opened=false
    val lang=if(urdu)AppLanguage.URDU else AppLanguage.ENGLISH

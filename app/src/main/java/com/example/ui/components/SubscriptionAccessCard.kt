@@ -16,6 +16,7 @@ fun SubscriptionAccessCard(state: SubscriptionState, language: AppLanguage,
   val ur = language == AppLanguage.URDU
   fun t(en: String, u: String) = if (ur) u else en
   val status = when {
+    state.developerAccess -> t("Business plans", "بزنس پلان")
     state.clockBlocked -> t("Check phone date", "فون کی تاریخ درست کریں")
     state.isActivated && state.hasBusinessAccess -> t("Paid business • ${state.remainingDays} days left", "ادا شدہ کاروبار • ${state.remainingDays} دن باقی")
     state.hasBusinessAccess -> t("Free trial • ${state.remainingDays} days left", "مفت ٹرائل • ${state.remainingDays} دن باقی")

@@ -104,6 +104,46 @@ fun FinanceApp(
   var personalArchive by remember { mutableStateOf(false) }
   val layoutDir = if (uiState.appLanguage == AppLanguage.URDU) LayoutDirection.Rtl else LayoutDirection.Ltr
   androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { viewModel.refreshSubscription(); onPauseOrDispose { } }
+  var businessSetup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  val closePlans: () -> Unit = { viewModel.closeTrialLockDialog(); viewModel.closeUpgradeDialog() }
+  val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
+  CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
+    if (developerConsole) {
+      com.example.ui.screens.DeveloperConsoleScreen(
+        state = uiState.subscriptionState,
+        language = uiState.appLanguage,
+        ownerPinConfigured = viewModel.ownerPinConfigured(),
+        credentialAvailable = viewModel::hasDeveloperCredential,
+        importCredential = viewModel::importDeveloperCredential,
+        validateOwnerPin = viewModel::unlockDeveloperConsole,
+        onSetDeveloperAccess = viewModel::setDeveloperAccess,
+        onUpdatePricing = viewModel::updateDeveloperPricing,
+        onSaveMerchant = viewModel::updateDeveloperMerchant,
+        onOpenWorkspace = { viewModel.selectTab(FinanceTab.HOME) },
+        onUsePersonalKhata = viewModel::continueWithFreeKhata,
+        onBack = { viewModel.selectTab(FinanceTab.HOME) }
+      )
+    } else if (uiState.showTrialLockDialog || uiState.showUpgradeDialog) {
+      com.example.ui.dialogs.SubscriptionDialog(
+        uiState.subscriptionState, uiState.appLanguage, closePlans, viewModel::importEntitlement,
+        onUsePersonal = { viewModel.continueWithFreeKhata(); closePlans() },
+        onStartBusiness = {
+          closePlans()
+          when {
+            !uiState.userAccount.isLoggedIn -> businessSetup = true
+            !uiState.userAccount.hasSelectedMode -> businessSetup = true
+            uiState.appMode == com.example.data.model.AppMode.PERSONAL_KHATA -> {
+              businessSetup = true
+              viewModel.openModeSelection()
+            }
+            else -> viewModel.setAppMode(uiState.appMode)
+          }
+        }
+      )
+    }
+  }
+  if (developerConsole) return
+
   if(uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode &&
     (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess) && uiState.selectedTab != FinanceTab.DEVELOPER_CONSOLE) {
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
@@ -124,10 +164,6 @@ fun FinanceApp(
         {id,done->viewModel.personalDeleteContact(id,done)},
         {viewModel.selectTab(FinanceTab.TRANSLATOR)},
         {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true })
-      if(uiState.showTrialLockDialog) com.example.ui.dialogs.SubscriptionDialog(uiState.subscriptionState,uiState.appLanguage,
-        {viewModel.closeTrialLockDialog()}, {uri,done->viewModel.importEntitlement(uri,done)},
-        {viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA);viewModel.closeTrialLockDialog()},
-        {viewModel.setAppMode(com.example.data.model.AppMode.BUSINESS_RETAIL);viewModel.closeTrialLockDialog()})
       if(backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
         {uri,password,done->viewModel.exportBusinessBackup(uri,password,done)},
         {uri,password,done->viewModel.restoreBusinessBackup(uri,password,done)}, {backupDialog=false})
@@ -142,18 +178,27 @@ fun FinanceApp(
         appLanguage = uiState.appLanguage,
         onToggleLanguage = { viewModel.toggleLanguage() },
         onLoginSuccess = { mobile, shopName, ownerName, city ->
+          businessSetup = true
           viewModel.loginUser(mobile, shopName, ownerName, city)
-        }
+        },
+        launchBusinessSetup = businessSetup,
+        onCancelBusinessSetup = { businessSetup = false },
+        onUseFree = viewModel::continueWithFreeKhata,
+        onOpenPlans = viewModel::openTrialLockDialog,
+        onDeveloperSignIn = { viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE) }
       )
     } else if (!uiState.userAccount.hasSelectedMode) {
       ModeSelectionScreen(
-        currentMode = uiState.appMode,
+        currentMode = if (businessSetup && uiState.appMode == com.example.data.model.AppMode.PERSONAL_KHATA)
+          com.example.data.model.AppMode.BUSINESS_RETAIL else uiState.appMode,
         appLanguage = uiState.appLanguage,
         onModeSelected = { mode ->
+          businessSetup = false
           viewModel.confirmAppMode(mode)
         },
         subscriptionState = uiState.subscriptionState,
-        onOpenPlans = { viewModel.openTrialLockDialog() }
+        onOpenPlans = { viewModel.openTrialLockDialog() },
+        onCategorySelected = viewModel::applyWorkspaceCategory
       )
     } else {
       val studioOpen = uiState.selectedTab == FinanceTab.DOCUMENT_STUDIO ||
@@ -337,19 +382,7 @@ fun FinanceApp(
         FinanceTab.HOME_SLIDERS -> { com.example.ui.screens.HomeSliderManagerScreen(uiState) }
         FinanceTab.DOCUMENT_STUDIO -> { com.example.ui.screens.BusinessDocumentStudioScreen(uiState, onToggleLanguage = viewModel::toggleLanguage) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.BUSINESS_CARD_STUDIO -> { com.example.ui.screens.BusinessCardMakerScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
-        FinanceTab.DEVELOPER_CONSOLE -> {
-          com.example.ui.screens.DeveloperConsoleScreen(
-            state = uiState.subscriptionState,
-            language = uiState.appLanguage,
-            ownerPinConfigured = viewModel.ownerPinConfigured(),
-            validateOwnerPin = { pin -> viewModel.validateOwnerPin(pin) },
-            onSetDeveloperAccess = { enabled -> viewModel.setDeveloperAccess(enabled) },
-            onUpdatePricing = { monthly, yearly -> viewModel.updateDeveloperPricing(monthly, yearly) },
-            onSaveMerchant = { title, contact, jazz, iban -> viewModel.updateDeveloperMerchant(title, contact, jazz, iban) },
-            onUsePersonalKhata = { viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA) },
-            onBack = { viewModel.selectTab(FinanceTab.HOME) }
-          )
-        }
+        FinanceTab.DEVELOPER_CONSOLE -> Unit
         FinanceTab.THEME -> { com.example.ui.screens.ThemeSettingsScreen(uiState,selectedTheme,onThemeSelected) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.TRANSLATOR -> { com.example.ui.screens.TranslationCenterScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.SETTINGS -> {
@@ -674,13 +707,6 @@ fun FinanceApp(
         onSave = { updated -> viewModel.updateBusinessProfile(updated) },
         onDismiss = { viewModel.closeShopAccountsDialog() }
       )
-    }
-
-    if (uiState.showTrialLockDialog || uiState.showUpgradeDialog) {
-      com.example.ui.dialogs.SubscriptionDialog(uiState.subscriptionState,uiState.appLanguage,
-        {viewModel.closeTrialLockDialog();viewModel.closeUpgradeDialog()}, {uri,done->viewModel.importEntitlement(uri,done)},
-        {viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA);viewModel.closeTrialLockDialog();viewModel.closeUpgradeDialog()},
-        {viewModel.setAppMode(com.example.data.model.AppMode.BUSINESS_RETAIL);viewModel.closeTrialLockDialog()})
     }
 
     if (uiState.showRoleLoginDialog || (uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode && uiState.ownerAuthRequired)) {

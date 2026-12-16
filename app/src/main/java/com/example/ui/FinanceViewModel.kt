@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.business.OwnerPinAttemptPolicy
 import com.example.business.OwnerPinAttemptState
+import com.example.business.SubscriptionPolicy
 import com.example.data.local.FinanceDatabase
 import com.example.data.model.Account
 import com.example.data.model.AppLanguage
@@ -1088,6 +1089,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     // Local profile access must never load demo data or modify business records.
   }
 
+  fun applyWorkspaceCategory(category: MultiIndustryCatalog.IndustryInfo) {
+    _businessProfile.value = _businessProfile.value.copy(
+      shopType = if (_appLanguage.value == AppLanguage.URDU) category.urduName else category.name,
+      logoEmoji = category.emoji
+    )
+  }
+
   fun confirmAppMode(mode: AppMode) {
     if(mode!=AppMode.PERSONAL_KHATA) startBusinessTrial()
     _selectedTab.value=FinanceTab.HOME
@@ -1096,6 +1104,42 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
       hasSelectedMode = true
     )
   }
+
+  fun continueWithFreeKhata() {
+    _userAccount.value = _userAccount.value.copy(isLoggedIn = true)
+    confirmAppMode(AppMode.PERSONAL_KHATA)
+  }
+
+  private fun developerPreferences() =
+    getApplication<Application>().getSharedPreferences("developer_authorization", android.content.Context.MODE_PRIVATE)
+
+  fun hasDeveloperCredential(): Boolean {
+    val token = developerPreferences().getString("signed_credential", "").orEmpty()
+    if (token.isBlank()) return false
+    val now = System.currentTimeMillis()
+    val state = _subscriptionState.value
+    return now + 300_000L >= state.lastSeenMillis && runCatching {
+      SubscriptionPolicy.developerExpiry(token, state.deviceId, now)
+    }.isSuccess
+  }
+
+  fun importDeveloperCredential(uri: android.net.Uri, done: (String?) -> Unit) {
+    viewModelScope.launch {
+      val result = runCatching {
+        val token = withContext(Dispatchers.IO) {
+          getApplication<Application>().contentResolver.openInputStream(uri)
+            ?.use { it.readBytesLimited(16000).toString(Charsets.UTF_8).trim() }
+            ?: error("Could not read developer file")
+        }
+        SubscriptionPolicy.developerExpiry(token, _subscriptionState.value.deviceId, System.currentTimeMillis())
+        check(developerPreferences().edit().putString("signed_credential", token).commit())
+      }
+      done(if (result.isSuccess) null else "Developer file invalid, expired or issued for a different phone / ڈیولپر فائل درست نہیں یا دوسرے فون کی ہے")
+    }
+  }
+
+  fun unlockDeveloperConsole(pin: String): Boolean =
+    hasDeveloperCredential() && validateOwnerPin(pin)
 
   fun openModeSelection() {
     _userAccount.value = _userAccount.value.copy(
@@ -1176,14 +1220,17 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     return state
   }
   fun refreshSubscription() {
-    val s=com.example.business.SubscriptionPolicy.refresh(_subscriptionState.value,System.currentTimeMillis())
+    val now = System.currentTimeMillis()
+    val previous = _subscriptionState.value
+    val access = previous.developerAccess && hasDeveloperCredential()
+    val s = SubscriptionPolicy.refresh(previous.copy(developerAccess = access), now)
     _subscriptionState.value=s
     getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("lastSeen",s.lastSeenMillis).commit()
     if(!s.hasBusinessAccess && _selectedTab.value!=FinanceTab.DEVELOPER_CONSOLE) _selectedTab.value=FinanceTab.HOME
   }
   private fun startBusinessTrial() {
-    if(_subscriptionState.value.trialStartedMillis==0L) {
-      val now=System.currentTimeMillis()
+    val now = System.currentTimeMillis()
+    if (SubscriptionPolicy.canStartTrial(_subscriptionState.value, now)) {
       _subscriptionState.value=_subscriptionState.value.copy(trialStartedMillis=now,lastSeenMillis=now)
       getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("trialStarted",now).putLong("lastSeen",now).commit()
     }
@@ -1196,12 +1243,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
   private fun requireBusinessAccess() { require(businessAllowed()) { "Business access expired. Personal Khata stays free / کاروباری رسائی ختم؛ ذاتی کھاتہ مفت ہے" } }
   fun setDeveloperAccess(enabled:Boolean):Boolean {
-    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    if (!ownerVerified || _userRole.value != UserRole.OWNER || enabled && !hasDeveloperCredential()) return false
     _subscriptionState.value=_subscriptionState.value.copy(developerAccess=enabled)
     preferences.write("subscription",_subscriptionState.value)
     if(enabled) {
       _appMode.value=AppMode.BUSINESS_RETAIL
-      _userAccount.value=_userAccount.value.copy(hasSelectedMode=true)
+      _userAccount.value=_userAccount.value.copy(isLoggedIn=true,hasSelectedMode=true)
       _selectedTab.value=FinanceTab.DEVELOPER_CONSOLE
       _showTrialLockDialog.value=false
     } else {
@@ -1210,7 +1257,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     return true
   }
   fun updateDeveloperMerchant(title:String,contact:String,jazzCash:String,meezanIban:String):Boolean {
-    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER || !hasDeveloperCredential()) return false
     val cleanContact=contact.trim().replace(" ","").replace("-","")
     val cleanJazz=jazzCash.trim().replace(" ","").replace("-","")
     val cleanIban=meezanIban.trim().replace(" ","").uppercase()
@@ -1223,7 +1270,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     return true
   }
   fun updateDeveloperPricing(monthly:Int,yearly:Int):Boolean {
-    if(!ownerVerified || _userRole.value!=UserRole.OWNER) return false
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER || !hasDeveloperCredential()) return false
     if(monthly !in 1..1000000 || yearly !in 1..12000000) return false
     _subscriptionState.value=_subscriptionState.value.copy(monthlyPricePkr=monthly,yearlyPricePkr=yearly)
     preferences.write("subscription",_subscriptionState.value)
