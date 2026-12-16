@@ -76,7 +76,9 @@ internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTempla
   val paid = if (kind == StudioCanvasKind.BILL) totals.grandTotal else 0.0
   return StudioLayouts.document(StudioDocumentContent(kind, brand, StudioCardSample.email, "",
     "AF-001", "16 Dec 2026", label("River Studio", "ریور اسٹوڈیو"), lines, totals, paid,
-    totals.grandTotal - paid, details, body, StudioCardSample.address, "Rs", urdu), theme, template.layout).first()
+    totals.grandTotal - paid, details, body, StudioCardSample.address, "Rs", urdu,
+    StudioContactBlock(StudioCardSample.phone, StudioCardSample.email, StudioCardSample.website, StudioCardSample.address),
+    subject = if (kind == StudioCanvasKind.LETTERHEAD) label("Supplier Review", "سپلائر کا جائزہ") else ""), theme, template.layout).first()
 }
 
 internal fun studioCardSamplePages(template: StudioTemplate, urdu: Boolean): List<StudioLayoutPage> {

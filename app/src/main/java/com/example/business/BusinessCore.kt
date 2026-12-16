@@ -194,6 +194,20 @@ class BusinessCore(private val db: FinanceDatabase) {
     val record=BusinessRecord(kind="ROZNAMCHA_ARCHIVE",title=name.trim(),payload=JSONObject().put("mime",mime).put("path",path).put("size",size).put("documentDate",documentDate).toString(),createdAt=documentDate,updatedAt=System.currentTimeMillis(),createdBy=actor)
     db.businessDao().insert(record); record
   }
+  suspend fun saveLedgerArchive(kind: String, id: String?, name: String, mime: String, path: String,
+    size: Long, entries: List<ArchivedLedgerRow>, actor: String) = db.withTransaction {
+    require(kind in listOf(ArchivedLedger.KHATA, ArchivedLedger.PERSONAL, ArchivedLedger.ROZNAMCHA))
+    require(name.isNotBlank() && path.isNotBlank() && entries.size <= 2500)
+    val dao = db.businessDao()
+    val previous = id?.let { requireNotNull(dao.record(it)) { "Archived file no longer exists" } }
+    require(previous == null || previous.kind == kind && !previous.archived)
+    val metadata = if (previous == null) JSONObject() else JSONObject(previous.payload)
+    val payload = metadata.put("mime", mime).put("path", path).put("size", size)
+      .put("entries", ArchivedLedger.encode(entries)).toString()
+    if (previous == null) dao.insert(BusinessRecord(kind = kind, title = name, payload = payload, createdBy = actor))
+    else dao.update(previous.copy(payload = payload, updatedAt = System.currentTimeMillis()))
+  }
+
   private suspend fun audit(action: String, id: String, actor: String) { db.businessDao().insert(BusinessRecord(kind="AUDIT",title=action,party=id,createdBy=actor,status="RECORDED")) }
   suspend fun complete(id: String, actor: String) = db.withTransaction {
     val record = db.businessDao().record(id) ?: error("Record no longer exists")

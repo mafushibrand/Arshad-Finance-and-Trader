@@ -48,7 +48,8 @@ fun BillingScreen(
   onDeleteInvoice: (Invoice) -> Unit,
   onOpenAddProduct: () -> Unit = {},
   onOpenAddSupplier: () -> Unit = onOpenAddCustomer,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  onOpenArchive: (() -> Unit)? = null
 ) {
   var advanced by rememberSaveable { mutableStateOf(false) }
   var rangeStartMillis by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -119,6 +120,13 @@ fun BillingScreen(
       PremiumButton(uiState.word(if(partyFilter==1) "New supplier" else "New customer",if(partyFilter==1) "نیا سپلائر" else "نیا گاہک"),if(partyFilter==1) onOpenAddSupplier else onOpenAddCustomer,modifier=Modifier.weight(1f))
       PremiumButton(uiState.word("New bill", "نیا بل"), onOpenAddInvoice, modifier = Modifier.weight(1f))
     } }) {
+    if (onOpenArchive != null) item {
+      OutlinedButton(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.FolderOpen, null)
+        Spacer(Modifier.width(8.dp))
+        Text(uiState.word("Uploaded history", "اپ لوڈ شدہ ریکارڈ"))
+      }
+    }
     item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       Metric(uiState.word(if(partyFilter==1) "To pay" else "To collect",if(partyFilter==1) "ادا کرنا ہے" else "وصول طلب"),
         uiState.money(if(partyFilter==1) supplierPayable else receivableTotal),MaterialTheme.colorScheme.primaryContainer,Modifier.weight(1f))

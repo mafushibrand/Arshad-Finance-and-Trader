@@ -100,6 +100,8 @@ fun FinanceApp(
   var backupDialog by remember { mutableStateOf(false) }
   var businessBuilder by remember { mutableStateOf(false) }
   var featuresOnly by remember { mutableStateOf(false) }
+  var businessArchive by remember { mutableStateOf(false) }
+  var personalArchive by remember { mutableStateOf(false) }
   val layoutDir = if (uiState.appLanguage == AppLanguage.URDU) LayoutDirection.Rtl else LayoutDirection.Ltr
   androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { viewModel.refreshSubscription(); onPauseOrDispose { } }
   if(uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode &&
@@ -109,6 +111,10 @@ fun FinanceApp(
         com.example.ui.screens.ThemeSettingsScreen(uiState,selectedTheme,onThemeSelected) { viewModel.selectTab(FinanceTab.HOME) }
       } else if(uiState.selectedTab==FinanceTab.TRANSLATOR) {
         com.example.ui.screens.TranslationCenterScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) }
+      } else if (personalArchive) {
+        com.example.ui.screens.LedgerArchiveScreen(uiState, viewModel, com.example.business.ArchivedLedger.PERSONAL) {
+          personalArchive = false
+        }
       } else com.example.ui.screens.PersonalKhataScreen(uiState,
         {viewModel.openTrialLockDialog()}, {viewModel.toggleLanguage()}, {backupDialog=true},
         {name,phone,photo,description,done->viewModel.personalContact(name,phone,photo,description,done)},
@@ -117,7 +123,7 @@ fun FinanceApp(
         {id,name,phone,photo,description,done->viewModel.personalUpdateContact(id,name,phone,photo,description,done)},
         {id,done->viewModel.personalDeleteContact(id,done)},
         {viewModel.selectTab(FinanceTab.TRANSLATOR)},
-        {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)})
+        {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true })
       if(uiState.showTrialLockDialog) com.example.ui.dialogs.SubscriptionDialog(uiState.subscriptionState,uiState.appLanguage,
         {viewModel.closeTrialLockDialog()}, {uri,done->viewModel.importEntitlement(uri,done)},
         {viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA);viewModel.closeTrialLockDialog()},
@@ -218,7 +224,11 @@ fun FinanceApp(
           }
 
         FinanceTab.LEDGERS -> KhataTheme {
-          BillingScreen(
+          if (businessArchive) {
+            com.example.ui.screens.LedgerArchiveScreen(uiState, viewModel, com.example.business.ArchivedLedger.KHATA) {
+              businessArchive = false
+            }
+          } else BillingScreen(
             uiState = uiState,
             onOpenAddInvoice = { viewModel.openAddInvoiceDialog() },
             onOpenEditInvoice = { inv -> viewModel.openEditInvoiceDialog(inv) },
@@ -231,7 +241,8 @@ fun FinanceApp(
             onOpenShopProfile = { viewModel.openShopProfileDialog() },
             onOpenIndustryCatalog = { viewModel.openIndustryCatalogDialog() },
             onDeleteInvoice = { inv -> viewModel.deleteInvoice(inv) },
-            onOpenAddProduct = { viewModel.openAddInventoryDialog() }
+            onOpenAddProduct = { viewModel.openAddInventoryDialog() },
+            onOpenArchive = { businessArchive = true }
           )
         }
 

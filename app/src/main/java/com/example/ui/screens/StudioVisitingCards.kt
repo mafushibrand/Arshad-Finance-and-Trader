@@ -3,7 +3,8 @@ package com.example.ui.screens
 import java.util.Locale
 
 internal data class StudioCardFields(
-  val phone: String, val website: String, val email: String, val address: String, val role: String
+  val phone: String, val website: String, val email: String, val address: String, val role: String,
+  val showIcons: Boolean = true
 )
 
 internal object StudioCardSample {
@@ -178,16 +179,14 @@ internal object StudioVisitingCards {
             if (centered) column * .22f else .13f, .010f, accent)
           text("owner", owner, x, .416f, column, .105f, 22f, true, centered = centered)
           text("role", contactFields.role, x, .522f, column, .073f, 13f, centered = centered)
-          val contacts = when (category) {
-            StudioIndustry.SHOP, StudioIndustry.SALON, StudioIndustry.GYM ->
-              listOf("phone" to contactFields.phone, "website" to contactFields.website, "address" to contactFields.address)
-            else -> listOf("email" to contactFields.email, "website" to contactFields.website, "phone" to contactFields.phone)
-          }.filter { it.second.isNotBlank() }
+          val contacts = StudioContactBlock(contactFields.phone, contactFields.email,
+            contactFields.website, contactFields.address).rows()
           contacts.forEachIndexed { index, (id, value) ->
-            val row = .632f + index * .081f
-            val form = when (id) { "website" -> "card-web"; "address" -> "card-pin"; else -> "card-$id" }
-            shape("$id-icon", x, row + .007f, .034f, .057f, accent, form)
-            text(id, value, x + .054f, row, column - .06f, .074f, 12f)
+            val row = .622f + index * .062f
+            val offset = if (contactFields.showIcons) .054f else 0f
+            val layer = when (id) { "web" -> "website"; "pin" -> "address"; else -> id }
+            if (contactFields.showIcons) shape("$layer-icon", x, row + .005f, .031f, .051f, accent, "card-$id")
+            text(layer, value, x + offset, row, column - offset, .060f, 11f)
           }
         } else {
           shape("service-panel", .244f, .084f, .512f, .766f, design.paper, "rounded")
@@ -234,15 +233,20 @@ internal object StudioVisitingCards {
         val contactRows = if (fields != null) listOf(
           Triple("phone", w("Phone", "فون"), fields.phone),
           Triple("website", w("Website", "ویب سائٹ"), fields.website),
-          Triple("email", w("Email", "ای میل"), fields.email)
+          Triple("email", w("Email", "ای میل"), fields.email),
+          Triple("address", w("Address", "پتہ"), fields.address)
         ).filter { it.third.isNotBlank() } else emptyList()
         if (contactRows.isNotEmpty()) contactRows.forEachIndexed { index, (id, label, value) ->
-          val y = .514f + index * .112f
-          shape("$id-disc", x, y + .006f, .053f, .094f, accent, "card-medallion")
-          val icon = when (id) { "website" -> "card-web"; else -> "card-$id" }
-          shape("$id-icon", x + .009f, y + .019f, .035f, .068f, tintedIcon, icon)
-          text("$id-label", label, x + .080f, y, textWidth - .088f, .051f, 10f, true)
-          text(id, value, x + .080f, y + .050f, textWidth - .088f, .063f, 12f)
+          val y = .506f + index * .088f
+          val offset = if (fields?.showIcons != false) .071f else 0f
+          if (fields?.showIcons != false) {
+            shape("$id-disc", x, y + .005f, .044f, .079f, accent, "card-medallion")
+            val icon = when (id) { "website" -> "card-web"; "address" -> "card-pin"; else -> "card-$id" }
+            shape("$id-icon", x + .008f, y + .017f, .028f, .057f, tintedIcon, icon)
+          }
+          text("$id-label", label, x + offset, y, textWidth - offset, .044f, 8f, true)
+          text(id, value, x + offset, y + .039f, textWidth - offset, .054f, 10f)
+
         } else {
           text("contact", contact, x, .54f, textWidth, .33f, 13f)
         }

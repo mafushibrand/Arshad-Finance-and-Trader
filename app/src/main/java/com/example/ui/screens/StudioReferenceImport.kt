@@ -41,14 +41,19 @@ internal object StudioReferenceImport {
     })
   }
 
-  suspend fun extract(context: Context, bitmap: Bitmap, kind: StudioCanvasKind, side: StudioCanvasSide): StudioCanvasDocument {
+  suspend fun recognize(bitmap: Bitmap, splitColumns: Boolean = false): List<ReferenceText> {
     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    val lines = try {
+    return try {
       suspendCancellableCoroutine { continuation ->
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
           .addOnSuccessListener { result ->
             if (continuation.isActive) continuation.resume(result.textBlocks.flatMap { block ->
-              block.lines.mapNotNull { line -> line.boundingBox?.let { ReferenceText(line.text, it) } }
+              block.lines.flatMap { line ->
+                val bounds = line.boundingBox ?: return@flatMap emptyList()
+                if (!splitColumns) listOf(ReferenceText(line.text, bounds))
+                else splitWords(line.elements.mapNotNull { word -> word.boundingBox?.let { ReferenceText(word.text, it) } },
+                  bounds.height()).ifEmpty { listOf(ReferenceText(line.text, bounds)) }
+              }
             })
           }.addOnFailureListener { error ->
             if (continuation.isActive) continuation.resumeWithException(error)
@@ -57,6 +62,22 @@ internal object StudioReferenceImport {
     } finally {
       recognizer.close()
     }
+  }
+
+  private fun splitWords(words: List<ReferenceText>, lineHeight: Int): List<ReferenceText> {
+    val groups = mutableListOf<ReferenceText>()
+    words.sortedBy { it.bounds.left }.forEach { word ->
+      val last = groups.lastOrNull()
+      if (last != null && word.bounds.left - last.bounds.right <= lineHeight * .90f) {
+        val bounds = Rect(last.bounds).apply { union(word.bounds) }
+        groups[groups.lastIndex] = ReferenceText(last.text + " " + word.text, bounds)
+      } else groups.add(word)
+    }
+    return groups
+  }
+
+  suspend fun extract(context: Context, bitmap: Bitmap, kind: StudioCanvasKind, side: StudioCanvasSide): StudioCanvasDocument {
+    val lines = recognize(bitmap)
     return withContext(Dispatchers.IO) {
       val cleaned = bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: error("Could not read reference")
       try {

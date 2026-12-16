@@ -22,9 +22,6 @@ import com.example.data.model.*
 import com.example.util.UrduAutoTranslator
 import com.example.util.ThermalReceiptImage
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.compose.ui.text.style.TextOverflow
 import com.example.ui.dialogs.*
 import org.json.JSONObject
 import org.json.JSONArray
@@ -33,19 +30,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
-import android.content.Intent
-import android.net.Uri
-import android.provider.OpenableColumns
-import android.provider.DocumentsContract
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
-import java.io.File
-import java.io.FileInputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel, startSection: String? = null, onAddAccount: () -> Unit = {}) {
   val area by viewModel.operationsArea.collectAsState()
@@ -53,8 +39,6 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
   if(area=="advanced") { AdvancedWorkspaceScreen(state,viewModel,{viewModel.operationsArea.value="hub"});return }
   val urdu=state.appLanguage==AppLanguage.URDU
   val receiptContext=LocalContext.current
-  val archiveScope = rememberCoroutineScope()
-  var preparingZip by remember { mutableStateOf(false) }
   fun text(en: String, ur: String)=if(urdu) ur else en
   val sections=linkedMapOf("ROZNAMCHA" to text("Roznamcha","روزنامچہ"),"JOB" to text("Jobs","جاب کارڈ"),"APPOINTMENT" to text("Appointments","اپائنٹمنٹ"),"BOM" to text("Recipes / BOM","ریسپی / بی او ایم"),"PRODUCTION" to text("Production","پیداوار"),"SUPPLIER" to text("Suppliers","سپلائر"),"STAFF" to text("Staff Book","اسٹاف بک"),"MOVEMENTS" to text("Stock history","اسٹاک تاریخ"),"QUOTATION" to text("Quotations","کوٹیشن"),"ORDER" to text("Orders","آرڈر"),"CHALLAN" to text("Challans","چالان"),"PROJECT" to text("Projects","پروجیکٹ"),"RENTAL" to text("Rentals","کرایہ"),"SUBSCRIPTION" to text("Recurring dues","ماہانہ واجبات"),"BRANCH" to text("Branches","برانچ"),"WAREHOUSE" to text("Warehouses","گودام"),"AUDIT" to text("Audit log","آڈٹ لاگ"),"UNITS" to text("Units","یونٹ"),"DEMO" to text("Demo workspaces","ڈیمو کاروبار")).filterKeys {when(it){"BOM","PRODUCTION"->state.features.manufacturing;"RENTAL"->state.features.rentals;"APPOINTMENT"->state.features.appointments;else->true}}.filterKeys { if (startSection == "ROZNAMCHA") it == "ROZNAMCHA" else it !in listOf("ROZNAMCHA","DEMO") }
   var section by remember(startSection) { mutableStateOf(startSection ?: "JOB") }
@@ -103,44 +87,9 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       viewModel.businessAction({ migrateLegacyRoznamchaParties(actor) }) { error -> if(error!=null) message=error }
     }
   }
-  var archiveMessage by remember { mutableStateOf("") }
-  var pendingArchiveId by remember { mutableStateOf("") }
-  var pendingArchiveZip by remember { mutableStateOf("") }
-  val archiveDownload=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { target ->
-    if(target!=null) runCatching {
-      val record=state.businessRecords.firstOrNull { it.id==pendingArchiveId } ?: error("Archive record not found")
-      val path=JSONObject(record.payload).optString("path")
-      receiptContext.contentResolver.openOutputStream(target)?.use { out -> FileInputStream(File(path)).use { it.copyTo(out) } } ?: error("Cannot write destination")
-    }.onSuccess { archiveMessage=text("File downloaded successfully","فائل ڈاؤن لوڈ ہو گئی") }.onFailure { archiveMessage=it.message ?: "Download failed" }
-    pendingArchiveId=""
-  }
-  val archiveZipDownload=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { target ->
-    if(target!=null) runCatching { receiptContext.contentResolver.openOutputStream(target)?.use { out -> FileInputStream(File(pendingArchiveZip)).use { it.copyTo(out) } } ?: error("Cannot write destination") }
-      .onSuccess { archiveMessage=text("Archive ZIP downloaded","آرکائیو ZIP ڈاؤن لوڈ ہو گئی") }.onFailure { archiveMessage=it.message ?: "ZIP export failed" }
-    pendingArchiveZip=""
-  }
-  val archivePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-    var imported=0
-    uris.forEach { uri -> runCatching {
-      val mime=receiptContext.contentResolver.getType(uri) ?: "application/octet-stream"
-      require(mime=="application/pdf" || mime.startsWith("image/")) { "Only image and PDF documents are supported" }
-      var name="document-${UUID.randomUUID()}"
-      var modified=System.currentTimeMillis()
-      receiptContext.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED),null,null,null)?.use { c ->
-        if(c.moveToFirst()) {
-          val ni=c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if(ni>=0) name=c.getString(ni) ?: name
-          val mi=c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED); if(mi>=0 && !c.isNull(mi)) modified=RoznamchaArchiveDates.normalize(c.getLong(mi), modified)
-        }
-      }
-      val folder=File(receiptContext.filesDir,"roznamcha-archive").apply { mkdirs() }
-      val ext=name.substringAfterLast('.',if(mime=="application/pdf")"pdf" else "img").take(12)
-      val dest=File(folder,"${UUID.randomUUID()}.$ext")
-      receiptContext.contentResolver.openInputStream(uri).use { input -> requireNotNull(input){"Cannot read selected file"}.use { source -> dest.outputStream().use { source.copyTo(it) } } }
-      viewModel.businessAction({ addRoznamchaArchive(name,mime,dest.absolutePath,dest.length(),modified,actor) }) { error ->
-        if(error==null) { imported++; archiveMessage=text("Imported $imported document(s)","دستاویزات درآمد ہوئیں: $imported") } else { dest.delete(); archiveMessage=error }
-      }
-    }.onFailure { archiveMessage=it.message ?: "Import failed" } }
-    if(uris.isEmpty()) archiveMessage=text("No files selected","کوئی فائل منتخب نہیں ہوئی")
+  if (startSection == "ROZNAMCHA" && roznamchaSubTab == "RECORDS") {
+    LedgerArchiveScreen(state, viewModel, ArchivedLedger.ROZNAMCHA) { roznamchaSubTab = "PARTIES" }
+    return
   }
   fun result(error: String?) { message=error ?: text("Saved successfully","محفوظ ہو گیا"); if(error==null) {form=false;selected=null} }
   if(section=="STAFF") { StaffBookScreen(state,viewModel){section="JOB"}; return }
@@ -241,113 +190,11 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       }
     }
     if(startSection!="ROZNAMCHA") item { Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) { sections.forEach { (key,label) -> FilterChip(section==key,{section=key;query=""},label={Text(label)}) } } }
-    if(startSection!="ROZNAMCHA" || section=="ROZNAMCHA") item { SearchBox(query,if(section=="ROZNAMCHA" && roznamchaSubTab=="RECORDS") text("Search uploaded records","اپ لوڈ شدہ ریکارڈ تلاش کریں") else if(section=="ROZNAMCHA") text("Search party name or details","پارٹی کا نام یا تفصیل تلاش کریں") else text("Search records","ریکارڈ تلاش کریں")){query=it} }
+    if(startSection!="ROZNAMCHA" || section=="ROZNAMCHA") item { SearchBox(query,if(section=="ROZNAMCHA") text("Search party name or details","پارٹی کا نام یا تفصیل تلاش کریں") else text("Search records","ریکارڈ تلاش کریں")){query=it} }
     if(message.isNotBlank()) item { Text(message,color=MaterialTheme.colorScheme.primary) }
     if(!writable) item { Text(text("Owner access is required to change business records.","کاروباری ریکارڈ تبدیل کرنے کے لیے مالک کی رسائی ضروری ہے۔")) }
     when(section) {
       "ROZNAMCHA" -> {
-        if(roznamchaSubTab=="RECORDS") {
-
-        val archives = state.businessRecords.filter { it.kind == "ROZNAMCHA_ARCHIVE" && !it.archived }
-          .sortedByDescending { RoznamchaArchiveDates.normalize(it.createdAt, it.updatedAt) }
-        val visibleArchives=archives.filter { query.isBlank() || it.title.contains(query,true) || runCatching { JSONObject(it.payload).optString("mime").contains(query,true) }.getOrDefault(false) }
-        item {
-          Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(text("Upload & Download Records","ریکارڈ اپ لوڈ اور ڈاؤن لوڈ"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-            Text(text("Images and PDFs", "تصاویر اور PDF فائلیں"), style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              if (writable) Button(onClick = { archivePicker.launch(arrayOf("image/*", "application/pdf")) }) {
-                Icon(Icons.Default.UploadFile, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(text("Upload files", "فائلیں اپ لوڈ کریں"))
-              }
-              OutlinedButton(onClick = {
-                preparingZip = true
-                archiveScope.launch {
-                  try {
-                    val zip = withContext(Dispatchers.IO) {
-                      val folder = File(receiptContext.cacheDir, "roznamcha-export").apply { mkdirs() }
-                      val file = File.createTempFile("Roznamcha-", ".zip", folder)
-                      try {
-                        ZipOutputStream(file.outputStream().buffered()).use { output ->
-                          val names = mutableSetOf<String>()
-                          archives.forEach { record ->
-                            val payload = JSONObject(record.payload)
-                            val saved = File(payload.optString("path"))
-                            if (saved.isFile) {
-                              val base = record.title.substringAfterLast('/').substringAfterLast('\\').ifBlank { "record" }
-                              var name = base
-                              var suffix = 2
-                              while (!names.add(name)) {
-                                val extension = base.substringAfterLast('.', "")
-                                val stem = if (extension.isEmpty()) base else base.removeSuffix(".$extension")
-                                name = "$stem (${suffix++})" + if (extension.isEmpty()) "" else ".$extension"
-                              }
-                              output.putNextEntry(ZipEntry(name))
-                              saved.inputStream().buffered().use { it.copyTo(output) }
-                              output.closeEntry()
-                            }
-                          }
-                          check(names.isNotEmpty()) { "Saved files are missing" }
-                        }
-                        file
-                      } catch (error: Exception) {
-                        file.delete()
-                        throw error
-                      }
-                    }
-                    pendingArchiveZip = zip.absolutePath
-                    archiveZipDownload.launch("ArshadFinance-Roznamcha-Archive.zip")
-                  } catch (error: kotlinx.coroutines.CancellationException) {
-                    throw error
-                  } catch (error: Exception) {
-                    archiveMessage = error.message ?: text("Archive export failed", "آرکائیو ایکسپورٹ ناکام")
-                  } finally {
-                    preparingZip = false
-                  }
-                }
-              }, enabled = archives.isNotEmpty() && !preparingZip) {
-                Icon(Icons.Default.Download, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (preparingZip) text("Preparing ZIP…", "ZIP تیار ہو رہی ہے…") else text("Download all ZIP", "تمام ZIP ڈاؤن لوڈ"))
-              }
-            }
-            Text(text("${visibleArchives.size} of ${archives.size} files", "${archives.size} میں سے ${visibleArchives.size} فائلیں"),
-              style = MaterialTheme.typography.labelMedium)
-            if(archiveMessage.isNotBlank()) Text(archiveMessage,color=MaterialTheme.colorScheme.primary)
-          }
-        }
-        if(visibleArchives.isEmpty()) item { EmptyList(text("No uploaded records yet","ابھی کوئی ریکارڈ اپ لوڈ نہیں ہوا"),text("Upload images or PDFs and they will appear in this list.","تصاویر یا PDF اپ لوڈ کریں، وہ اسی فہرست میں نظر آئیں گی۔"),Icons.Default.FolderOpen) }
-        items(visibleArchives,key={"archive-${it.id}"}) { record ->
-          val d=JSONObject(record.payload)
-          Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-              Column(Modifier.weight(1f)) {
-                Text(record.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val kind = if (d.optString("mime") == "application/pdf") "PDF" else text("Image", "تصویر")
-                val size = android.text.format.Formatter.formatShortFileSize(receiptContext, d.optLong("size"))
-                val date = RoznamchaArchiveDates.normalize(record.createdAt, record.updatedAt)
-                Text("$kind • $size", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(SimpleDateFormat("dd MMM yyyy, h:mm a", Locale("en", "PK")).apply {
-                  timeZone = TimeZone.getTimeZone("Asia/Karachi")
-                }.format(Date(date)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-              Row {
-                IconButton(onClick={runCatching {
-                  val path=d.optString("path");require(File(path).isFile){"Saved file is missing"}
-                  val uri=FileProvider.getUriForFile(receiptContext,receiptContext.packageName+".fileprovider",File(path))
-                  val view=Intent(Intent.ACTION_VIEW).setDataAndType(uri,d.optString("mime","application/octet-stream")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                  receiptContext.startActivity(Intent.createChooser(view,text("Open record","ریکارڈ کھولیں")))
-                }.onFailure { archiveMessage=it.message ?: "Cannot open file" } }) { Icon(Icons.Default.Visibility,text("Open","کھولیں")) }
-                IconButton(onClick={pendingArchiveId=record.id;archiveDownload.launch(record.title)}) { Icon(Icons.Default.Download,text("Download","ڈاؤن لوڈ")) }
-              }
-            }
-          }
-        }
-
-        } else {
         val all = state.transactions.filter { it.category == "Roznamcha" && inDateRange(it.dateMillis) }.sortedByDescending { it.dateMillis }
         val today = SimpleDateFormat("yyyyMMdd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
         val month = SimpleDateFormat("yyyyMM",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
@@ -405,7 +252,6 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
               }
             }
           }
-        }
         }
       }
       "MOVEMENTS" -> {

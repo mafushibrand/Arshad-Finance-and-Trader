@@ -9,6 +9,13 @@ internal data class StudioLayoutPage(
   val accent: Int = Color.BLACK
 )
 
+internal data class StudioContactBlock(
+  val phone: String, val email: String, val website: String, val address: String
+) {
+  fun rows() = listOf("phone" to phone, "email" to email, "web" to website, "pin" to address)
+    .filter { it.second.isNotBlank() }
+}
+
 internal data class StudioDocumentContent(
   val kind: StudioCanvasKind,
   val business: String,
@@ -25,7 +32,10 @@ internal data class StudioDocumentContent(
   val body: String,
   val footer: String,
   val currency: String,
-  val urdu: Boolean
+  val urdu: Boolean,
+  val contacts: StudioContactBlock? = null,
+  val contactIcons: Boolean = true,
+  val subject: String = ""
 )
 
 internal object StudioLayouts {
@@ -130,7 +140,7 @@ internal object StudioLayouts {
     val title = when (c.kind) {
       StudioCanvasKind.QUOTATION -> w("Quotation", "کوٹیشن")
       StudioCanvasKind.BILL -> w("Bill", "بل")
-      StudioCanvasKind.LETTERHEAD -> w("Correspondence", "مراسلت")
+      StudioCanvasKind.LETTERHEAD -> c.subject.ifBlank { w("Correspondence", "مراسلت") }
       else -> w("Invoice", "انوائس")
     }
     val letter = c.kind == StudioCanvasKind.LETTERHEAD
@@ -189,10 +199,20 @@ internal object StudioLayouts {
         val muted = if (strong) 0xFFE5EEF6.toInt() else MUTED.toInt()
         val logoWidth = if (c.logo.isBlank()) 0f else .095f
         asset("logo", c.logo, left, .065f, .075f, .07f)
-        text("business", c.business, left + logoWidth, .067f, wide - logoWidth, .061f, 21f, ink,
-          bold = true, centered = stationery)
-        text("business-contact", c.businessContact, left + logoWidth, .131f, wide - logoWidth, .035f, 9f, muted,
-          centered = stationery)
+        val contacts = c.contacts?.rows().orEmpty()
+        val brandWidth = if (contacts.isEmpty()) wide - logoWidth else wide * .52f - logoWidth
+        text("business", c.business, left + logoWidth, .063f, brandWidth, .086f, 20f, ink,
+          bold = true, centered = stationery && contacts.isEmpty())
+        if (contacts.isEmpty()) {
+          text("business-contact", c.businessContact, left + logoWidth, .131f, wide - logoWidth, .035f, 9f, muted,
+            centered = stationery)
+        } else contacts.forEachIndexed { row, (key, value) ->
+          val x = right - wide * .43f
+          val y = .055f + row * .026f
+          val offset = if (c.contactIcons) .029f else 0f
+          if (c.contactIcons) shape("issuer-$key-icon", x, y + .001f, .019f, .0135f, ink, "card-$key")
+          text("issuer-$key", value, x + offset, y, wide * .43f - offset, .024f, 9f, muted)
+        }
         text("heading", title, left + if (blocks || counter) .013f else 0f, .195f, wide * .48f, .054f, 25f,
           if (blocks || counter) Color.WHITE else theme.start, bold = true)
         text("reference", listOf(c.number, c.date).filter(String::isNotBlank).joinToString("\n"), right - wide * .38f,
@@ -269,9 +289,9 @@ internal object StudioLayouts {
     val elements = mutableListOf<StudioElement>()
     fun page(rows: List<List<String>> = emptyList()) =
       StudioLayoutPage(StudioCanvasDocument(kind, side, width, height, PAPER, elements.map(StudioElement::normalized)), rows, accent)
-    fun shape(id: String, x: Float, y: Float, w: Float, h: Float, color: Int) {
+    fun shape(id: String, x: Float, y: Float, w: Float, h: Float, color: Int, form: String = "") {
       // Hairlines are allowed in the template. Interactive resizing still has a usable minimum.
-      elements.add(StudioElement(id, StudioElementKind.SHAPE, x = x, y = y, width = w, height = h, color = color.toLong(), zIndex = elements.size))
+      elements.add(StudioElement(id, StudioElementKind.SHAPE, form, x = x, y = y, width = w, height = h, color = color.toLong(), zIndex = elements.size))
     }
     fun frame(id: String, x: Float, y: Float, w: Float, h: Float, color: Int) {
       val horizontal = .003f

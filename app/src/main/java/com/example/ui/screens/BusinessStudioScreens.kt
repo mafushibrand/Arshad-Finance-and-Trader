@@ -92,6 +92,15 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   var cardPhoto by rememberSaveable { mutableStateOf("") }
   var cardEmail by rememberSaveable { mutableStateOf("") }
   var cardWebsite by rememberSaveable { mutableStateOf("") }
+  var cardContactIcons by rememberSaveable { mutableStateOf(true) }
+  var documentPhone by rememberSaveable { mutableStateOf(profile.phone) }
+  var documentEmail by rememberSaveable { mutableStateOf("") }
+  var documentWebsite by rememberSaveable { mutableStateOf("") }
+  var documentAddress by rememberSaveable { mutableStateOf(profile.address) }
+  var documentLogo by rememberSaveable { mutableStateOf(profile.logoImageUri) }
+  var documentContactIcons by rememberSaveable { mutableStateOf(true) }
+  var documentDate by rememberSaveable { mutableStateOf("") }
+  var letterheadSubject by rememberSaveable { mutableStateOf("") }
   var kindMenu by remember { mutableStateOf(false) }
   val canvasEdits = rememberSaveable(saver = listSaver(
     save = { edits: androidx.compose.runtime.snapshots.SnapshotStateMap<String, String> ->
@@ -347,6 +356,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   }
   val cardLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { importCardImage(it) { uri -> cardLogo = uri } }
   val cardPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { importCardImage(it) { uri -> cardPhoto = uri } }
+  val documentLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { importCardImage(it) { uri -> documentLogo = uri } }
 
   val studioPrefs=remember(context){context.getSharedPreferences("business_studio_saved_designs",Context.MODE_PRIVATE)}
   val savedDesigns=remember { mutableStateListOf<String>().apply { runCatching { val arr=JSONArray(studioPrefs.getString("drafts","[]"));for(i in 0 until arr.length())add(arr.getString(i)) } } }
@@ -387,6 +397,15 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     }
     cardEmail = obj.optString("cardEmail")
     cardWebsite = obj.optString("cardWebsite")
+    cardContactIcons = obj.optBoolean("cardContactIcons", true)
+    documentPhone = obj.optString("documentPhone", profile.phone)
+    documentEmail = obj.optString("documentEmail")
+    documentWebsite = obj.optString("documentWebsite")
+    documentAddress = obj.optString("documentAddress", profile.address)
+    documentLogo = obj.optString("documentLogo", profile.logoImageUri)
+    documentContactIcons = obj.optBoolean("documentContactIcons", true)
+    documentDate = obj.optString("documentDate")
+    letterheadSubject = obj.optString("letterheadSubject")
     cardName = obj.optString("cardName", StudioCardSample.name)
     cardOwner = obj.optString("cardOwner", profile.ownerName)
     cardRole = obj.optString("cardRole")
@@ -423,7 +442,10 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     val title = draftTitle.ifBlank { if (kind == "BUSINESS_CARD") cardName.ifBlank { kind } else customer.ifBlank { "$kind $number" } }
     val name=if (asCopy) title+w(" (copy)", " (نقل)") else title
     val obj=JSONObject().put("name",name).put("kind",kind).put("number",number).put("customer",customer).put("phone",phone).put("address",address).put("advance",advance).put("note",note).put("discount",discount).put("taxRate",taxRate).put("validityDays",validityDays).put("quotationTerms",quotationTerms).put("billPaymentStatus",billPaymentStatus).put("billDueDate",billDueDate).put("letterheadFooter",letterheadFooter).put("theme",designId).put("designPrompt",designPrompt).put("aiLayout",aiLayout).put("referencePrimary",referencePrimary).put("referenceAccent",referenceAccent).put("sampleImageUri",studioSampleImageUri).put("samplePdfUri",studioSamplePdfUri).put("samplePdfPage",studioSamplePdfPage) .put("cardEmail",cardEmail).put("cardWebsite",cardWebsite) .put("cardName", cardName).put("cardOwner", cardOwner).put("cardPhone", cardPhone).put("cardAddress", cardAddress)
-      .put("cardRole", cardRole).put("cardTagline", cardTagline).put("cardLogo", cardLogo).put("cardPhoto", cardPhoto)
+      .put("documentPhone", documentPhone).put("documentEmail", documentEmail)
+      .put("documentWebsite", documentWebsite).put("documentAddress", documentAddress).put("documentLogo", documentLogo)
+      .put("documentContactIcons", documentContactIcons).put("documentDate", documentDate).put("letterheadSubject", letterheadSubject)
+      .put("cardContactIcons", cardContactIcons).put("cardRole", cardRole).put("cardTagline", cardTagline).put("cardLogo", cardLogo).put("cardPhoto", cardPhoto)
       .put("canvasEdits", JSONObject(canvasEdits.filterKeys { it.startsWith("$kind-") }))
       .put("rebuiltReferences", JSONObject(rebuiltReferences.filterKeys { it.startsWith("$kind-") }))
       .put("useRebuiltReference", useRebuiltReference)
@@ -737,10 +759,28 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         OutlinedButton(onClick = { cardLogoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text(w("Logo", "لوگو")) }
         OutlinedButton(onClick = { cardPhotoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text(w("Photo", "تصویر")) }
       }
-      OutlinedTextField(value=cardEmail,onValueChange={cardEmail=it},label={Text(w("Business email","کاروباری ای میل"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
-      OutlinedTextField(value=cardWebsite,onValueChange={cardWebsite=it},label={Text(w("Website / social link","ویب سائٹ / سوشل لنک"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+      OutlinedTextField(cardEmail, { cardEmail = it }, Modifier.fillMaxWidth(),
+        label = { Text(w("Business email", "کاروباری ای میل")) }, singleLine = true)
+      OutlinedTextField(cardWebsite, { cardWebsite = it }, Modifier.fillMaxWidth(),
+        label = { Text(w("Website / social link", "ویب سائٹ / سوشل لنک")) }, singleLine = true)
+      FilterChip(cardContactIcons, { cardContactIcons = !cardContactIcons },
+        label = { Text(w("Contact icons", "رابطہ آئیکنز")) })
+    } else {
+      Text(w("Business contact on document", "دستاویز پر کاروباری رابطہ"), fontWeight = FontWeight.Bold)
+      OutlinedTextField(documentPhone, { documentPhone = it }, Modifier.fillMaxWidth(), label = { Text(w("Business phone", "کاروباری فون")) })
+      OutlinedTextField(documentEmail, { documentEmail = it }, Modifier.fillMaxWidth(), label = { Text(w("Business email", "کاروباری ای میل")) })
+      OutlinedTextField(documentWebsite, { documentWebsite = it }, Modifier.fillMaxWidth(), label = { Text(w("Website", "ویب سائٹ")) })
+      OutlinedTextField(documentAddress, { documentAddress = it }, Modifier.fillMaxWidth(), label = { Text(w("Business address", "کاروباری پتہ")) })
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(documentContactIcons, { documentContactIcons = !documentContactIcons },
+          label = { Text(w("Contact icons", "رابطہ آئیکنز")) })
+        OutlinedButton(onClick = { documentLogoPicker.launch("image/*") }) { Text(w("Document logo", "دستاویز کا لوگو")) }
+      }
+      OutlinedTextField(number, { number = it }, Modifier.fillMaxWidth(), label = { Text(w("Document number", "دستاویز نمبر")) })
+      OutlinedTextField(documentDate, { documentDate = it }, Modifier.fillMaxWidth(), label = { Text(w("Document date (optional)", "دستاویز کی تاریخ")) })
+      if (kind == "LETTERHEAD") OutlinedTextField(letterheadSubject, { letterheadSubject = it }, Modifier.fillMaxWidth(),
+        label = { Text(w("Letter subject", "خط کا عنوان")) })
     }
-    if (kind != "BUSINESS_CARD") OutlinedTextField(value=number,onValueChange={number=it},label={Text(w("Document number","دستاویز نمبر"))},modifier=Modifier.fillMaxWidth())
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") Text(w("Customer details","گاہک کی تفصیل"),fontWeight=FontWeight.Bold)
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") OutlinedTextField(value=customer,onValueChange={customer=it},label={Text(w("Customer name","گاہک کا نام"))},modifier=Modifier.fillMaxWidth())
     if(kind!="LETTERHEAD"&&kind!="BUSINESS_CARD") OutlinedTextField(value=phone,onValueChange={phone=it},label={Text(w("Customer contact","گاہک کا رابطہ نمبر"))},modifier=Modifier.fillMaxWidth())
@@ -815,14 +855,15 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       val bill = kind == "BILL"
       val businessPages = remember(kind, cardName, cardOwner, cardRole, cardPhone, cardAddress, cardTagline, cardEmail, cardWebsite,
         cardLogo, cardPhoto, selectedTheme, aiLayout, urdu, number, customer, phone, address, documentLines,
-        totals, paid, due, validityDays, quotationTerms, billDueDate, billPaymentStatus, letterheadFooter, note, date, profile, state.currencySymbol) {
+        totals, paid, due, validityDays, quotationTerms, billDueDate, billPaymentStatus, letterheadFooter, note, date, profile, state.currencySymbol, cardContactIcons, documentPhone, documentEmail,
+        documentWebsite, documentAddress, documentLogo, documentContactIcons, documentDate, letterheadSubject) {
         if (card) {
           StudioLayouts.cards(cardName, cardOwner,
             listOf(cardPhone, cardEmail, cardWebsite, cardAddress).filter(String::isNotBlank).joinToString("\n"),
             cardTagline, cardLogo, cardPhoto, StudioQrPayload.create(cardName, cardOwner, cardPhone, cardAddress, cardEmail, cardWebsite),
-            selectedTheme, aiLayout, urdu, StudioCardFields(cardPhone, cardWebsite, cardEmail, cardAddress, cardRole))
+            selectedTheme, aiLayout, urdu, StudioCardFields(cardPhone, cardWebsite, cardEmail, cardAddress, cardRole, cardContactIcons))
         } else {
-          val contact = listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString("  •  ")
+          val contacts = StudioContactBlock(documentPhone, documentEmail, documentWebsite, documentAddress)
           val customerBlock = listOf(
             when { quote -> w("Prepared for", "جس کے لیے تیار کیا گیا"); bill -> w("Customer", "گاہک"); else -> w("Bill to", "گاہک") },
             customer, phone, address).filter(String::isNotBlank).joinToString("\n")
@@ -837,10 +878,11 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
           }
           val pageTotals = StudioDocumentMath.calculate(documentLines, parsedDiscount, parsedTaxRate)
           StudioLayouts.document(StudioDocumentContent(StudioCanvasKind.valueOf(kind), StudioCardSample.name,
-            contact, profile.logoImageUri, number, date, customerBlock, documentLines,
+            "", documentLogo, number, documentDate.ifBlank { date }, customerBlock, documentLines,
             pageTotals, paid, StudioMath.due(pageTotals.grandTotal, paid), details,
             if (quote) listOf(note, quotationTerms).filter(String::isNotBlank).joinToString("\n\n") else note,
-            letterheadFooter, state.currencySymbol, urdu), selectedTheme, aiLayout)
+            letterheadFooter, state.currencySymbol, urdu, contacts, documentContactIcons, letterheadSubject),
+            selectedTheme, aiLayout)
         }
       }
       val imported = if (useRebuiltReference) rebuiltReferences.filterKeys { it.startsWith("$kind-import-") } else emptyMap()
@@ -854,8 +896,29 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       } }
       if (studioTab == "DESIGN") {
         if (loadingReference) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (imported.isNotEmpty()) Text(w("Imported artwork and editable text", "درآمد شدہ آرٹ ورک اور قابلِ ترمیم متن"),
-          style = MaterialTheme.typography.labelLarge)
+        if (imported.isNotEmpty()) {
+          Text(w("Imported artwork and editable text", "درآمد شدہ آرٹ ورک اور قابلِ ترمیم متن"),
+            style = MaterialTheme.typography.labelLarge)
+          val contactPage = base.indexOfFirst { page -> page.document.elements.any { it.id == REFERENCE_BACKGROUND } }
+          val contactLayers = businessPages.first().document.elements.filter { layer ->
+            layer.id.startsWith("issuer-") || layer.id in setOf("phone", "email", "website", "address",
+              "phone-icon", "email-icon", "website-icon", "address-icon", "phone-disc", "email-disc",
+              "website-disc", "address-disc", "phone-label", "email-label", "website-label", "address-label")
+          }
+          if (contactPage >= 0) OutlinedButton(onClick = {
+            val reference = base[contactPage]
+            val key = studioPageKey(reference, contactPage)
+            var edits = canvasEdits[key].orEmpty()
+            val topLayer = StudioLayoutEdits.apply(reference, edits).document.elements.maxOfOrNull { it.zIndex } ?: 0
+            contactLayers.forEachIndexed { index, layer ->
+              val copy = layer.copy(id = "reference-contact-${layer.id}", zIndex = topLayer + index + 1)
+              edits = StudioLayoutEdits.update(reference, edits, copy, emptySet())
+            }
+            commitCanvasEdit(key, edits)
+          }, enabled = contactLayers.isNotEmpty()) {
+            Text(w("Add business contact layers to reference", "نمونے میں کاروباری رابطہ شامل کریں"))
+          }
+        }
         StudioCanvasEditor(base, canvasEdits, urdu, ::commitCanvasEdit, requestedCanvasPage,
           history = editHistory, onHistoryStep = ::stepCanvasHistory,
           onSave = { saveCurrentDesign() },

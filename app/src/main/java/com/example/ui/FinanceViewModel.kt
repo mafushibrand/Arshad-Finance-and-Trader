@@ -727,6 +727,26 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   fun businessAction(action: suspend com.example.business.BusinessCore.() -> Unit, done: (String?) -> Unit) {
     viewModelScope.launch { try { requireBusinessAccess(); require(ownerVerified && _userRole.value == UserRole.OWNER) { "Owner access required / مالک کی رسائی ضروری ہے" }; businessCore.action(); done(null) } catch(error: Exception) { if(error is kotlinx.coroutines.CancellationException) throw error; done(error.message ?: "Unable to save") } }
   }
+  fun saveLedgerArchive(kind: String, id: String?, name: String, mime: String, path: String,
+    size: Long, entries: List<com.example.business.ArchivedLedgerRow>, done: (String?) -> Unit) {
+    if (kind != com.example.business.ArchivedLedger.PERSONAL) {
+      businessAction({ saveLedgerArchive(kind, id, name, mime, path, size, entries, _userRole.value.name.lowercase()) }, done)
+      return
+    }
+    viewModelScope.launch {
+      try {
+        val state = uiState.value
+        require(state.userAccount.isLoggedIn && state.userAccount.hasSelectedMode &&
+          (state.appMode == AppMode.PERSONAL_KHATA || !state.subscriptionState.hasBusinessAccess))
+        businessCore.saveLedgerArchive(kind, id, name, mime, path, size, entries, "personal")
+        done(null)
+      } catch (error: Exception) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        done(error.message ?: "Unable to save the archive")
+      }
+    }
+  }
+
   fun seedTemplateDemo(templateId: String, done: (String?) -> Unit) {
     if(!ownerVerified || _userRole.value!=UserRole.OWNER) {done("Owner access required / مالک کی رسائی ضروری ہے");return}
     if(!businessAllowed()) {done("Business access required / کاروباری رسائی ضروری ہے");return}

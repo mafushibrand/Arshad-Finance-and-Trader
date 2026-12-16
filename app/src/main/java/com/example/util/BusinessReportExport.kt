@@ -70,6 +70,12 @@ object BusinessReportExport {
   }
 
   fun exportPdf(context: Context, title: String, rows: List<List<String>>) {
+    val file = File(context.cacheDir, ReportExportFormat.fileName(title, "pdf"))
+    writePdf(file, title, rows)
+    saveAndShare(context, file, "application/pdf", title)
+  }
+
+  internal fun writePdf(file: File, title: String, rows: List<List<String>>) {
     val pdf = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
@@ -192,10 +198,8 @@ object BusinessReportExport {
       }
     }
     finishPage()
-    val file = File(context.cacheDir, ReportExportFormat.fileName(title, "pdf"))
-    file.outputStream().use { pdf.writeTo(it) }
-    pdf.close()
-    saveAndShare(context, file, "application/pdf", title)
+    try { file.outputStream().use { pdf.writeTo(it) } }
+    finally { pdf.close() }
   }
 
   private fun saveAndShare(context: Context, source: File, mime: String, title: String) {

@@ -54,7 +54,8 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
   updateContact:(String,String,String,String,String,(String?)->Unit)->Unit = {_,_,_,_,_,done->done("Update unavailable")},
   deleteContact:(String,(String?)->Unit)->Unit = {_,done->done("Delete unavailable")},
   onTranslator:()->Unit = {},
-  onDeveloperConsole:()->Unit = {}) {
+  onDeveloperConsole:()->Unit = {},
+  onOpenArchive: (() -> Unit)? = null) {
   var query by remember {mutableStateOf("")};var newPerson by remember {mutableStateOf(false)};var openedPersonId by remember {mutableStateOf("")}
   var selected by remember {mutableStateOf("")};var direction by remember {mutableStateOf("GAVE")}
   var name by remember {mutableStateOf("")};var phone by remember {mutableStateOf("")};var description by remember {mutableStateOf("")}
@@ -85,6 +86,13 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
         TextButton(onClick=onTheme){Icon(Icons.Default.Palette,null);Text(state.word("Theme","تھیم"))}
         TextButton(onClick=onTranslator){Icon(Icons.Default.Translate,null);Text(state.word("Translate","ترجمہ"))}
       }}
+      if (onOpenArchive != null && openedPerson == null) item {
+        OutlinedButton(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) {
+          Icon(Icons.Default.FolderOpen, null)
+          Spacer(Modifier.width(8.dp))
+          Text(state.word("Uploaded history", "اپ لوڈ شدہ ریکارڈ"))
+        }
+      }
       item {Card {Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(if(state.appMode!=com.example.data.model.AppMode.PERSONAL_KHATA && !state.subscriptionState.hasBusinessAccess)state.word("Business access expired","کاروباری رسائی ختم ہو گئی") else state.word("Need a shop?","دکان کے لیے چاہیے؟"),style=MaterialTheme.typography.titleLarge)
         Text(if(state.subscriptionState.clockBlocked)state.word("Correct your phone date to restore business access.","کاروباری رسائی کے لیے فون کی تاریخ درست کریں۔") else state.word("30 days free, then Rs. ${state.subscriptionState.monthlyPricePkr}/month or Rs. ${state.subscriptionState.yearlyPricePkr}/year. Personal Khata is free.","۳۰ دن مفت، پھر ماہانہ ${state.subscriptionState.monthlyPricePkr} روپے یا سالانہ ${state.subscriptionState.yearlyPricePkr} روپے۔ ذاتی کھاتہ مفت ہے۔"))
