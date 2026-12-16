@@ -37,7 +37,9 @@ data class UserAccount(
   val hasSelectedMode: Boolean = false,
   val registeredDateMillis: Long = System.currentTimeMillis(),
   val lastLoginRegion: String = "",
-  val lastLoginTimeMillis: Long = System.currentTimeMillis()
+  val lastLoginTimeMillis: Long = System.currentTimeMillis(),
+  val identityLocked: Boolean = false,
+  val cnicLastFour: String = ""
 )
 
 data class FbrTaxSummary(

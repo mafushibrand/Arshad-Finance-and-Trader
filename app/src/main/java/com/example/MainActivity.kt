@@ -108,16 +108,51 @@ fun FinanceApp(
   val closePlans: () -> Unit = { viewModel.closeTrialLockDialog(); viewModel.closeUpgradeDialog() }
   var showFeatureTour by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   // Only the separately installed QA package exposes the local test session.
-  val openOwnerQa: (() -> Unit)? = if (BuildConfig.OWNER_QA) viewModel::openOwnerQaWorkspace else null
+  var showOwnerPin by remember { mutableStateOf(false) }
+  var showClientProfile by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  var showFeatureAds by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  val openOwnerQa: (() -> Unit)? = if (BuildConfig.OWNER_QA) ({ showOwnerPin = true }) else null
+  val openClientProfile: () -> Unit = { showClientProfile = true }
+  val canEditFeatureAds = uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
   val openTour: () -> Unit = { showFeatureTour = true }
   val openFreeKhata: () -> Unit = { showFeatureTour = false; closePlans(); viewModel.continueWithFreeKhata() }
   val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
   CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
-    if (showFeatureTour) {
+    if (showOwnerPin && BuildConfig.OWNER_QA) {
+      com.example.ui.screens.OwnerQaPinDialog(
+        uiState.appLanguage == AppLanguage.URDU, viewModel.ownerPinConfigured(),
+        onClose = { showOwnerPin = false },
+        onOpen = { pin -> viewModel.openOwnerQaWorkspace(pin).also { if (it) { showOwnerPin = false; showFeatureTour = false } } }
+      )
+    }
+    if (showClientProfile) {
+      androidx.activity.compose.BackHandler { showClientProfile = false }
+      androidx.compose.material3.Surface(Modifier.fillMaxSize().statusBarsPadding()) {
+        com.example.ui.screens.ClientProfileForm(uiState.userAccount, uiState.appLanguage == AppLanguage.URDU,
+          onSave = { viewModel.saveClientProfile(it, openWorkspace = false).also { saved -> if (saved) showClientProfile = false } },
+          onCancel = { showClientProfile = false })
+      }
+    } else if (showFeatureAds && canEditFeatureAds) {
+      androidx.activity.compose.BackHandler { showFeatureAds = false }
+      androidx.compose.material3.Surface(Modifier.fillMaxSize().statusBarsPadding()) {
+        androidx.compose.foundation.layout.Column {
+          androidx.compose.material3.TextButton(onClick = { showFeatureAds = false }) {
+            Text(if (uiState.appLanguage == AppLanguage.URDU) "واپس" else "Back")
+          }
+          com.example.ui.screens.HomeSliderManagerScreen(uiState, tour = true)
+        }
+      }
+    } else if (showFeatureTour) {
       com.example.ui.components.CustomerFeatureTour(
         uiState.appLanguage == AppLanguage.URDU,
         onClose = { showFeatureTour = false },
         onFree = openFreeKhata,
+        onBusiness = {
+          showFeatureTour = false
+          businessSetup = true
+          if (developerConsole) viewModel.selectTab(FinanceTab.HOME)
+          if (uiState.userAccount.isLoggedIn) viewModel.openModeSelection()
+        },
         onPlans = {
           showFeatureTour = false
           if (developerConsole) viewModel.selectTab(FinanceTab.HOME)
@@ -160,7 +195,7 @@ fun FinanceApp(
       )
     }
   }
-  if (developerConsole || showFeatureTour) return
+  if (developerConsole || showFeatureTour || showClientProfile || showFeatureAds && canEditFeatureAds) return
 
   if(uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode &&
     (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess) && uiState.selectedTab != FinanceTab.DEVELOPER_CONSOLE) {
@@ -182,7 +217,7 @@ fun FinanceApp(
         {id,done->viewModel.personalDeleteContact(id,done)},
         {viewModel.selectTab(FinanceTab.TRANSLATOR)},
         {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true },
-        onFeatureTour = openTour, onOpenOwnerQa = openOwnerQa)
+        onFeatureTour = openTour, onOpenOwnerQa = openOwnerQa, onClientProfile = openClientProfile)
       if(backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
         {uri,password,done->viewModel.exportBusinessBackup(uri,password,done)},
         {uri,password,done->viewModel.restoreBusinessBackup(uri,password,done)}, {backupDialog=false})
@@ -202,6 +237,7 @@ fun FinanceApp(
         },
         launchBusinessSetup = businessSetup,
         onCancelBusinessSetup = { businessSetup = false },
+        onSaveClientProfile = { viewModel.saveClientProfile(it, openWorkspace = true).also { saved -> if (saved) businessSetup = true } },
         onUseFree = openFreeKhata,
         onOpenOwnerQa = openOwnerQa,
         onOpenPlans = viewModel::openTrialLockDialog,
@@ -251,7 +287,8 @@ fun FinanceApp(
           appMode = uiState.appMode,
           appLanguage = uiState.appLanguage,
           features = uiState.features,
-          onFeatureTour = openTour
+          onFeatureTour = openTour,
+          onEditFeatureAds = if (canEditFeatureAds) ({ showFeatureAds = true }) else null
         )
       },
       containerColor = MaterialTheme.colorScheme.background
@@ -426,6 +463,7 @@ fun FinanceApp(
             onExportStock = { viewModel.openStockExportDialog() },
             onImportStock = { viewModel.openStockImportDialog() },
             onOpenAuthDialog = { viewModel.openAuthDialog() },
+            onOpenClientProfile = openClientProfile,
             onToggleFbrTaxMode = { viewModel.toggleFbrTaxMode() },
             onOpenFbrTaxReport = { viewModel.openFbrTaxReportDialog() },
             onOpenModeSelection = { viewModel.openModeSelection() },

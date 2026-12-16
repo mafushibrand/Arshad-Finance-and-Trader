@@ -1071,22 +1071,35 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun loginUser(mobile: String, shopName: String, ownerName: String = "", region: String = "") {
-    _userAccount.value = _userAccount.value.copy(
-      mobileNumber = mobile,
-      shopName = shopName.ifBlank { "Arshad Finance & Traders" },
-      ownerName = ownerName.ifBlank { _userAccount.value.ownerName },
-      cityRegion = region.ifBlank { _userAccount.value.cityRegion },
+    val current = _userAccount.value
+    val next = current.copy(
+      mobileNumber = if (current.identityLocked) current.mobileNumber else mobile,
+      shopName = shopName.ifBlank { current.shopName },
+      ownerName = if (current.identityLocked) current.ownerName else ownerName.ifBlank { current.ownerName },
+      cityRegion = region.ifBlank { current.cityRegion },
       lastLoginRegion = region.trim(),
       isLoggedIn = true,
       hasSelectedMode = false,
       lastLoginTimeMillis = System.currentTimeMillis()
     )
+    _userAccount.value = next
     _businessProfile.value = _businessProfile.value.copy(
-      businessName = shopName.ifBlank { "Arshad Finance & Traders" },
-      ownerName = ownerName.ifBlank { _businessProfile.value.ownerName },
-      phone = mobile
+      businessName = next.shopName, ownerName = next.ownerName.ifBlank { _businessProfile.value.ownerName },
+      phone = next.mobileNumber
     )
     // Local profile access must never load demo data or modify business records.
+  }
+
+  fun saveClientProfile(input: com.example.business.ClientProfileInput, openWorkspace: Boolean): Boolean {
+    val previous = _userAccount.value
+    val next = com.example.business.ClientProfilePolicy.update(previous, input) ?: return false
+    val updated = if (openWorkspace) next.copy(isLoggedIn = true, hasSelectedMode = false) else next
+    preferences.write("user", updated)
+    _userAccount.value = updated
+    _businessProfile.value = _businessProfile.value.copy(
+      businessName = updated.shopName, ownerName = updated.ownerName, phone = updated.mobileNumber
+    )
+    return true
   }
 
   fun applyWorkspaceCategory(category: MultiIndustryCatalog.IndustryInfo) {
@@ -1110,17 +1123,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     confirmAppMode(AppMode.PERSONAL_KHATA)
   }
 
-  fun openOwnerQaWorkspace() {
-    if (!com.example.BuildConfig.OWNER_QA) return
-    ownerVerified = true
-    _ownerAuthRequired.value = false
-    _userRole.value = UserRole.OWNER
+  fun openOwnerQaWorkspace(pin: String): Boolean {
+    if (!com.example.BuildConfig.OWNER_QA || !validateOwnerPin(pin)) return false
     _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
     _appMode.value = AppMode.BUSINESS_RETAIL
     _userAccount.value = _userAccount.value.copy(isLoggedIn = true, hasSelectedMode = true)
     _selectedTab.value = FinanceTab.HOME
     closeTrialLockDialog()
     closeUpgradeDialog()
+    return true
   }
 
   private fun developerPreferences() =

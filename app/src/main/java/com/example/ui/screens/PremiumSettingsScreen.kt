@@ -37,6 +37,7 @@ fun SettingsScreen(
   onExportStock: () -> Unit = {},
   onImportStock: () -> Unit = {},
   onOpenAuthDialog: () -> Unit = {},
+  onOpenClientProfile: (() -> Unit)? = null,
   onToggleFbrTaxMode: () -> Unit = {},
   onOpenFbrTaxReport: () -> Unit = {},
   onOpenModeSelection: () -> Unit = {},
@@ -75,6 +76,8 @@ fun SettingsScreen(
     when (section) {
       "" -> {
         item { SettingsSectionHeading(w("Business", "کاروبار")) }
+        if (onOpenClientProfile != null) item { SettingsRow(w("Client profile", "کلائنٹ پروفائل"),
+          w("Identity and workspace details", "شناخت اور ورک اسپیس کی تفصیل"), Icons.Default.Person, click = onOpenClientProfile) }
         item { SettingsRow(w("Business profile", "کاروبار کی تفصیل"), w("Logo, contacts and invoice branding", "لوگو، رابطہ اور بل کی برانڈنگ"), Icons.Default.Badge, click = onOpenShopProfile) }
         item { SettingsRow(w("Business Builder", "کاروباری سیٹ اپ"), w("Industry, currency and modules", "کاروبار، کرنسی اور فیچرز"), Icons.Default.Storefront, click = onOpenBusinessBuilder) }
         item { SettingsRow(w("Accounts & wallets", "اکاؤنٹس اور والٹس"), w("Balances, payments and transfers", "بیلنس، ادائیگیاں اور منتقلی"), Icons.Default.AccountBalanceWallet, click = onOpenAccounts) }

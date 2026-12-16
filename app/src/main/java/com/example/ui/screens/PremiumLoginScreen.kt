@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.*
 import com.example.ui.*
-import com.example.ui.components.CustomerFeaturePager
+import com.example.ui.components.CustomerFeatureTour
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,7 +43,8 @@ fun LoginScreen(
   onUseFree: (() -> Unit)? = null,
   onOpenPlans: (() -> Unit)? = null,
   onDeveloperSignIn: (() -> Unit)? = null,
-  onOpenOwnerQa: (() -> Unit)? = null
+  onOpenOwnerQa: (() -> Unit)? = null,
+  onSaveClientProfile: ((com.example.business.ClientProfileInput) -> Boolean)? = null
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   fun label(en: String, ur: String) = if (urdu) ur else en
@@ -51,6 +52,18 @@ fun LoginScreen(
   LaunchedEffect(launchBusinessSetup) { if (launchBusinessSetup) setup = true }
   fun cancelSetup() { setup = false; onCancelBusinessSetup() }
   BackHandler(enabled = setup) { cancelSetup() }
+  if (!setup) {
+    CustomerFeatureTour(
+      urdu, onClose = null, onFree = onUseFree, onPlans = onOpenPlans,
+      onBusiness = { setup = true }, onOwnerQa = onOpenOwnerQa,
+      onDeveloperSignIn = onDeveloperSignIn, onLanguage = onToggleLanguage
+    )
+    return
+  }
+  if (onSaveClientProfile != null) {
+    ClientProfileForm(userAccount, urdu, onSaveClientProfile, ::cancelSetup, onboarding = true)
+    return
+  }
   var mobile by rememberSaveable { mutableStateOf(userAccount.mobileNumber) }
   var shop by rememberSaveable { mutableStateOf(userAccount.shopName) }
   var owner by rememberSaveable { mutableStateOf(userAccount.ownerName) }
@@ -70,24 +83,6 @@ fun LoginScreen(
         Text(label("Arshad Finance and Digital Shop Solution", "ارشد فنانس اینڈ ڈیجیٹل شاپ سلوشن"),
           style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
       }
-      if (!setup) {
-        item { CustomerFeaturePager(urdu) }
-        if (onOpenOwnerQa != null) item {
-          Button(onClick = onOpenOwnerQa, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("welcome_open_owner_qa")) {
-            Text(label("Open business testing workspace", "کاروباری ٹیسٹ ورک اسپیس کھولیں"))
-          }
-        }
-        if (onUseFree != null) item {
-          OutlinedButton(onClick = onUseFree, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("welcome_free_khata")) {
-            Text(label("Continue with free Personal Khata", "مفت ذاتی کھاتہ استعمال کریں"))
-          }
-        }
-        if (onOpenPlans != null) item {
-          TextButton(onClick = onOpenPlans, modifier = Modifier.fillMaxWidth().testTag("welcome_customer_plans")) {
-            Text(label("Compare plans and prices", "پلان اور قیمتوں کا موازنہ"))
-          }
-        }
-      }
       if (setup) {
         item { OutlinedTextField(shop, { shop = it }, label = { Text(label("Business name", "کاروبار کا نام")) }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
         item { OutlinedTextField(owner, { owner = it }, label = { Text(label("Owner name", "مالک کا نام")) }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
@@ -99,15 +94,5 @@ fun LoginScreen(
     PremiumButton(if (setup) label("Create my workspace", "اپنا کاروبار بنائیں") else label("Set up my business", "اپنا کاروبار شروع کریں"), {
       if (!setup) setup = true else if (shop.isNotBlank()) onLoginSuccess(mobile.trim(), shop.trim(), owner.trim(), city.trim())
     }, enabled = !setup || shop.isNotBlank())
-    if (!setup && (userAccount.mobileNumber.isNotBlank() || userAccount.ownerName.isNotBlank())) {
-      TextButton(onClick = { onLoginSuccess(mobile, shop, owner, city) }, modifier = Modifier.fillMaxWidth()) {
-        Text(label("Open existing workspace", "موجودہ کاروبار کھولیں"))
-      }
-    }
-    if (onDeveloperSignIn != null && !setup) {
-      TextButton(onClick = onDeveloperSignIn, modifier = Modifier.fillMaxWidth().testTag("developer_sign_in")) {
-        Text(label("Developer sign-in", "ڈیولپر سائن اِن"))
-      }
-    }
   }
 }

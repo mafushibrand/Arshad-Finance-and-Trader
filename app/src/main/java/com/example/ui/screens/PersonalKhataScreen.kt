@@ -57,7 +57,8 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
   onDeveloperConsole:()->Unit = {},
   onOpenArchive: (() -> Unit)? = null,
   onFeatureTour: (() -> Unit)? = null,
-  onOpenOwnerQa: (() -> Unit)? = null) {
+  onOpenOwnerQa: (() -> Unit)? = null,
+  onClientProfile: (() -> Unit)? = null) {
   var query by remember {mutableStateOf("")};var newPerson by remember {mutableStateOf(false)};var openedPersonId by remember {mutableStateOf("")}
   var selected by remember {mutableStateOf("")};var direction by remember {mutableStateOf("GAVE")}
   var name by remember {mutableStateOf("")};var phone by remember {mutableStateOf("")};var description by remember {mutableStateOf("")}
@@ -88,6 +89,11 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
         TextButton(onClick=onTheme){Icon(Icons.Default.Palette,null);Text(state.word("Theme","تھیم"))}
         TextButton(onClick=onTranslator){Icon(Icons.Default.Translate,null);Text(state.word("Translate","ترجمہ"))}
       }}
+      if (openedPerson == null && onClientProfile != null) item {
+        TextButton(onClick = onClientProfile, modifier = Modifier.fillMaxWidth()) {
+          Text(state.word("Client profile", "کلائنٹ پروفائل"))
+        }
+      }
       if (openedPerson == null && onFeatureTour != null) item {
         OutlinedButton(onClick = onFeatureTour, modifier = Modifier.fillMaxWidth().testTag("personal_feature_tour")) {
           Icon(Icons.Default.ViewCarousel, null)
@@ -97,7 +103,7 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
       }
       if (openedPerson == null && onOpenOwnerQa != null) item {
         Button(onClick = onOpenOwnerQa, modifier = Modifier.fillMaxWidth().testTag("personal_owner_qa")) {
-          Text(state.word("Open business testing workspace", "کاروباری ٹیسٹ ورک اسپیس کھولیں"))
+          Text(state.word("Developer sign-in with PIN", "ڈیولپر PIN سے سائن اِن"))
         }
       }
       if (onOpenArchive != null && openedPerson == null) item {

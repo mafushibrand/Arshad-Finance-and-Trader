@@ -1351,7 +1351,7 @@ fun DeveloperConsoleScreen(
     }
     if (onOpenOwnerQa != null) {
       Button(onClick = onOpenOwnerQa, modifier = Modifier.fillMaxWidth().testTag("console_open_owner_qa")) {
-        Text(if (ur) "کاروباری ٹیسٹ ورک اسپیس کھولیں" else "Open business testing workspace")
+        Text(if (ur) "ڈیولپر PIN سے سائن اِن" else "Developer sign-in with PIN")
       }
     }
     OutlinedButton(onClick = onUsePersonalKhata, modifier = Modifier.fillMaxWidth().testTag("console_free_khata")) {

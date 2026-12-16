@@ -65,6 +65,13 @@ class AccessDesignTest {
    compose.onNodeWithText("Personal Khata").assertIsDisplayed()
    compose.onNodeWithText("Next").performClick()
    compose.onNodeWithText("Sales and stock").assertIsDisplayed()
+   repeat(2) { compose.onNodeWithText("Next").performClick() }
+   compose.onNodeWithTag("tour_product_catalog").assertIsDisplayed()
+   val output = File("build/reports/studio-qa").apply { mkdirs() }
+   compose.onRoot().captureRoboImage(filePath = File(output, "feature-tour-products.png").absolutePath)
+   compose.onNodeWithText("Next").performClick()
+   compose.onNodeWithTag("tour_service_catalog").assertIsDisplayed()
+   compose.onRoot().captureRoboImage(filePath = File(output, "feature-tour-services.png").absolutePath)
    compose.onNodeWithTag("tour_open_free_khata").performClick()
    Assert.assertTrue(openedFree)
  }
@@ -83,6 +90,17 @@ class AccessDesignTest {
    compose.onNodeWithTag("console_free_khata").assertIsDisplayed().performClick()
    Assert.assertTrue(openedFree)
    compose.onNodeWithTag("console_open_owner_qa").assertDoesNotExist()
+ }
+ @Test fun qaPinRequiresMatchingConfirmationOnFirstUse() {
+   var confirmed: String? = null
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.screens.OwnerQaPinDialog(false, false, {}, { confirmed = it; true })
+   } }
+   compose.onNodeWithTag("owner_qa_pin").performTextInput("3579")
+   compose.onNodeWithText("Open test workspace").assertIsNotEnabled()
+   compose.onNode(hasSetTextAction() and hasText("Confirm PIN")).performTextInput("3579")
+   compose.onNodeWithText("Open test workspace").assertIsEnabled().performClick()
+   Assert.assertEquals("3579", confirmed)
  }
  private fun headerPlans(urdu:Boolean) {
    var opened=false
