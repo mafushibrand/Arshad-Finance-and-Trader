@@ -134,6 +134,7 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
   val title = if (urdu) slide.titleUr.ifBlank { slide.titleEn } else slide.titleEn.ifBlank { slide.titleUr }
   val subtitle = if (urdu) slide.subtitleUr.ifBlank { slide.subtitleEn } else slide.subtitleEn.ifBlank { slide.subtitleUr }
   BoxWithConstraints(modifier.background(tourInk)) {
+    val compact = maxHeight < 300.dp
     AsyncImage(model = slide.imageUri.ifBlank { "file:///android_asset/tour-owner.webp" },
       contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
@@ -163,7 +164,7 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
       verticalArrangement = Arrangement.spacedBy(6.dp)) {
       if (slide.isSale) Text(w("Advertisement", "اشتہار"), color = Color(0xFFF8D49B), style = MaterialTheme.typography.labelLarge)
-      if (title.isNotBlank()) Text(title, color = Color.White, style = if (maxHeight < 300.dp) MaterialTheme.typography.titleLarge
+      if (title.isNotBlank()) Text(title, color = Color.White, style = if (compact) MaterialTheme.typography.titleLarge
         else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2)
       if (subtitle.isNotBlank()) Text(subtitle, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
     }

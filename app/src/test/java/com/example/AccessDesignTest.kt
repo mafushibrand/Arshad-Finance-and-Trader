@@ -98,9 +98,25 @@ class AccessDesignTest {
    } }
    compose.onNodeWithTag("owner_qa_pin").performTextInput("3579")
    compose.onNodeWithText("Open test workspace").assertIsNotEnabled()
-   compose.onNode(hasSetTextAction() and hasText("Confirm PIN")).performTextInput("3579")
+   compose.onNodeWithTag("owner_qa_pin_confirmation").performTextInput("3579")
    compose.onNodeWithText("Open test workspace").assertIsEnabled().performClick()
    Assert.assertEquals("3579", confirmed)
+ }
+ @Test fun editingTourAdsKeepsHomeSlidesSeparate() {
+   val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+   val prefs = com.example.ui.components.HomeExperiencePrefs
+   val before = prefs.slides(app)
+   val original = prefs.tourSlides(app)
+   val custom = com.example.ui.components.HomePromoSlideConfig("test-ad", titleEn = "Custom shop promotion", isSale = true)
+   try {
+     prefs.saveTourSlides(app, listOf(custom))
+     Assert.assertEquals(listOf(custom), prefs.tourSlides(app))
+     prefs.saveTourSlides(app, emptyList())
+     Assert.assertTrue(prefs.tourSlides(app).isEmpty())
+     Assert.assertEquals(before, prefs.slides(app))
+   } finally {
+     prefs.saveTourSlides(app, original)
+   }
  }
  private fun headerPlans(urdu:Boolean) {
    var opened=false

@@ -26,7 +26,7 @@ internal fun OwnerQaPinDialog(urdu: Boolean, configured: Boolean, onClose: () ->
           Modifier.fillMaxWidth().testTag("owner_qa_pin"), label = { Text(w("PIN", "PIN")) }, singleLine = true,
           visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
         if (!configured) OutlinedTextField(confirmation, { confirmation = it.filter { digit -> digit in '0'..'9' }.take(8) },
-          Modifier.fillMaxWidth(), label = { Text(w("Confirm PIN", "PIN دوبارہ درج کریں")) }, singleLine = true,
+          Modifier.fillMaxWidth().testTag("owner_qa_pin_confirmation"), label = { Text(w("Confirm PIN", "PIN دوبارہ درج کریں")) }, singleLine = true,
           visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
         if (rejected) Text(w("PIN incorrect or temporarily locked.", "PIN درست نہیں یا عارضی طور پر لاک ہے۔"), color = MaterialTheme.colorScheme.error)
       }
