@@ -60,7 +60,7 @@ internal object StudioLayoutDrawing {
         StudioElementKind.SHAPE -> shape(canvas, item.text, width, height, item.color.toInt())
         StudioElementKind.LOGO, StudioElementKind.IMAGE -> image(context, canvas, item.assetUri, width, height, item.assetTint, item.id == STUDIO_BACKGROUND_IMAGE)
         StudioElementKind.QR -> qr(canvas, item.text, width, height)
-        StudioElementKind.TABLE -> table(canvas, page.rows, width, height, page.accent, doc.pageWidth, urdu)
+        StudioElementKind.TABLE -> table(canvas, page.rows, width, height, item.color.toInt(), doc.pageWidth, urdu)
         else -> {
           val font = font(item.fontSize, doc.pageWidth, item.color.toInt(), item.bold)
           val fitted = fit(item.text, font, width.toInt().coerceAtLeast(1), height.toInt(), urdu, item.centered)
@@ -92,7 +92,7 @@ internal object StudioLayoutDrawing {
           }
         }
       }
-      "card-lock", "card-phone", "card-web", "card-email", "card-shield", "card-gear", "card-speed", "card-support" ->
+      "card-lock", "card-phone", "card-web", "card-email", "card-shield", "card-gear", "card-speed", "card-support", "card-pin", "card-sparkle" ->
         cardIcon(canvas, form, width, height, paint)
       "rounded" -> canvas.drawRoundRect(0f, 0f, width, height, height * .25f, height * .25f, paint)
       "triangle-left", "triangle-right", "chevron-left", "chevron-right", "wave-left", "wave-right", "wave-bottom" -> {
@@ -161,6 +161,14 @@ internal object StudioLayoutDrawing {
         canvas.drawLine(3.5f, 12f, 20.5f, 12f, paint)
         canvas.drawLine(5.5f, 7.5f, 18.5f, 7.5f, paint)
         canvas.drawLine(5.5f, 16.5f, 18.5f, 16.5f, paint)
+      }
+      "card-pin" -> {
+        path { moveTo(12f, 22f); cubicTo(9f, 18f, 5f, 14f, 5f, 9f); arcTo(5f, 2f, 19f, 16f, 180f, 180f, false); cubicTo(19f, 14f, 15f, 18f, 12f, 22f); close() }
+        canvas.drawCircle(12f, 9f, 2.4f, paint)
+      }
+      "card-sparkle" -> path {
+        moveTo(12f, 2f); quadTo(13f, 10f, 22f, 12f); quadTo(13f, 14f, 12f, 22f)
+        quadTo(10f, 14f, 2f, 12f); quadTo(10f, 10f, 12f, 2f); close()
       }
       "card-email" -> {
         canvas.drawRoundRect(3f, 5.5f, 21f, 18.5f, 1.5f, 1.5f, paint)

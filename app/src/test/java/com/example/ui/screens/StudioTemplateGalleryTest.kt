@@ -19,7 +19,7 @@ class StudioTemplateGalleryTest {
   fun twentyVisitingCardsRenderBothEditableSidesWithSampleDetails() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val output = File("build/reports/studio-qa").apply { mkdirs() }
-    val cards = StudioVisitingCards.templates
+    val cards = StudioVisitingCards.templates.filterNot { it.layout in studioIndustrySamples }
     assertEquals(20, cards.map(StudioTemplate::layout).distinct().size)
     val compositions = cards.map { template ->
       val pages = studioCardSamplePages(template, false)
@@ -48,6 +48,58 @@ class StudioTemplateGalleryTest {
       pages.map { it.document.toJson() }
     }
     assertEquals(20, compositions.distinct().size)
+  }
+
+  @Test
+  fun industryCardsHaveUniqueDetailsAndDocumentsHaveDistinctEditableLayouts() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val output = File("build/reports/studio-qa").apply { mkdirs() }
+    val cards = StudioVisitingCards.templates.filter { it.layout in studioIndustrySamples }
+    assertEquals(12, cards.size)
+    assertEquals(6, studioIndustrySamples.values.groupBy { it.industry }.size)
+    assertTrue(studioIndustrySamples.values.groupingBy { it.industry }.eachCount().values.all { it == 2 })
+    assertEquals(12, studioIndustrySamples.values.map { it.business }.distinct().size)
+    assertEquals(12, studioIndustrySamples.values.map { it.action }.distinct().size)
+    for (template in cards) {
+      val sample = studioIndustrySamples.getValue(template.layout)
+      val (front, back) = studioCardSamplePages(template, false)
+      assertEquals(sample.business, front.document.elements.first { it.id == "business-name" }.text)
+      assertEquals(sample.role, front.document.elements.first { it.id == "role" }.text)
+      assertEquals(sample.action, back.document.elements.first { it.id == "service-action" }.text)
+      assertEquals(sample.services, back.document.elements.filter {
+        it.id.startsWith("service-") && it.id != "service-action" && it.kind == StudioElementKind.TEXT
+      }.map { it.text })
+      val websiteIcon = front.document.elements.first { it.id == "website-icon" }
+      val colored = websiteIcon.copy(color = 0xFFE02050)
+      val edits = StudioLayoutEdits.update(front, "", colored, setOf("color"))
+      assertEquals(colored.color, StudioLayoutEdits.apply(front, edits).document.elements.first { it.id == colored.id }.color)
+      writePreview(context, output, "industry-${template.layout}-front", front)
+      writePreview(context, output, "industry-${template.layout}-back", back)
+    }
+    for (kind in StudioCanvasKind.entries.filterNot { it == StudioCanvasKind.BUSINESS_CARD }) {
+      val template = studioDocumentTemplates(kind).first()
+      val page = studioTemplateSample(kind, template, false)
+      assertEquals(1240, page.document.pageWidth)
+      assertEquals(1754, page.document.pageHeight)
+      if (kind == StudioCanvasKind.LETTERHEAD) {
+        assertTrue(page.document.elements.any { it.id == "stationery-crest" })
+        assertTrue(page.rows.isEmpty())
+      } else {
+        val table = page.document.elements.first { it.kind == StudioElementKind.TABLE }
+        assertEquals(3, page.rows.size)
+        val colored = table.copy(color = 0xFF8A264A)
+        val edits = StudioLayoutEdits.update(page, "", colored, setOf("color"))
+        assertEquals(colored.color, StudioLayoutEdits.apply(page, edits).document.elements.first { it.id == table.id }.color)
+      }
+      writePreview(context, output, "industry-${kind.name.lowercase()}", page)
+    }
+  }
+
+  private fun writePreview(context: Context, output: File, name: String, page: StudioLayoutPage) {
+    val bitmap = StudioLayoutDrawing.draw(context, page, false, maxSide = 700)
+    try {
+      File(output, "$name.png").outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    } finally { bitmap.recycle() }
   }
 
   @Test

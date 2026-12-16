@@ -6,10 +6,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +37,14 @@ internal val studioTemplates = listOf(
   StudioTemplate("luxury", "midnight", "Midnight", "مڈنائٹ")
 )
 
+internal fun studioDocumentTemplates(kind: StudioCanvasKind): List<StudioTemplate> = when (kind) {
+  StudioCanvasKind.INVOICE -> listOf(StudioTemplate("invoice-account", "royal", "Account Statement", "اکاؤنٹ رسید"))
+  StudioCanvasKind.QUOTATION -> listOf(StudioTemplate("quotation-offer", "royal", "Project Estimate", "منصوبے کا تخمینہ"))
+  StudioCanvasKind.BILL -> listOf(StudioTemplate("bill-counter", "emerald", "Counter Bill", "کاؤنٹر بل"))
+  StudioCanvasKind.LETTERHEAD -> listOf(StudioTemplate("letter-stationery", "midnight", "Formal Stationery", "رسمی لیٹر ہیڈ"))
+  StudioCanvasKind.BUSINESS_CARD -> emptyList()
+} + studioTemplates
+
 internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTemplate, urdu: Boolean): StudioLayoutPage {
   fun label(en: String, ur: String) = if (urdu) ur else en
   val theme = StudioThemes.get(template.palette)
@@ -42,32 +52,65 @@ internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTempla
   if (kind == StudioCanvasKind.BUSINESS_CARD) {
     return studioCardSamplePages(template, urdu).first()
   }
-  val lines = listOf(StudioLine(label("Design consultation", "ڈیزائن مشاورت"), "1", "5000"),
-    StudioLine(label("Project preparation", "پروجیکٹ کی تیاری"), "2", "1200"))
+  val lines = when (kind) {
+    StudioCanvasKind.INVOICE -> listOf(StudioLine(label("Monthly support", "ماہانہ معاونت"), "1", "5000"),
+      StudioLine(label("Service visit", "سروس وزٹ"), "2", "1200"))
+    StudioCanvasKind.QUOTATION -> listOf(StudioLine(label("Campaign audit", "مہم کا جائزہ"), "1", "8000"),
+      StudioLine(label("Launch creatives", "اشتہاری ڈیزائن"), "4", "2500"))
+    StudioCanvasKind.BILL -> listOf(StudioLine(label("Notebook", "نوٹ بک"), "3", "450"),
+      StudioLine(label("Packaging", "پیکنگ"), "1", "250"))
+    else -> emptyList()
+  }
+  val totals = StudioDocumentMath.calculate(lines, 0.0, 0.0)
+  val details = when (kind) {
+    StudioCanvasKind.QUOTATION -> label("Valid for 15 days", "پندرہ دن کے لیے مؤثر")
+    StudioCanvasKind.BILL -> label("Payment received", "ادائیگی وصول ہوگئی")
+    else -> ""
+  }
+  val body = when (kind) {
+    StudioCanvasKind.LETTERHEAD -> label("Dear team,\n\nThis letter confirms our meeting for the upcoming supplier review. Please bring your updated proposal.",
+      "محترم ٹیم،\n\nآنے والے سپلائر جائزے کی ملاقات کی تصدیق کی جاتی ہے۔ براہِ کرم تازہ تجویز ساتھ لائیں۔")
+    StudioCanvasKind.QUOTATION -> label("Scope and schedule subject to written approval.", "کام اور شیڈول تحریری منظوری سے مشروط ہیں۔")
+    else -> ""
+  }
+  val paid = if (kind == StudioCanvasKind.BILL) totals.grandTotal else 0.0
   return StudioLayouts.document(StudioDocumentContent(kind, brand, StudioCardSample.email, "",
-    "AF-001", "15 Dec 2026", label("River Studio", "ریور اسٹوڈیو"), lines,
-    StudioDocumentMath.calculate(lines, 0.0, 0.0), 0.0, 7400.0,
-    if (kind == StudioCanvasKind.QUOTATION) label("Valid for 15 days", "پندرہ دن کے لیے مؤثر") else "",
-    if (kind == StudioCanvasKind.LETTERHEAD) label(
-      "Thank you for discussing your project with us. We look forward to working together.",
-      "اپنے منصوبے پر بات کرنے کا شکریہ۔ ہم آپ کے ساتھ کام کرنے کے منتظر ہیں۔"
-    ) else "", "", "Rs", urdu), theme, template.layout).first()
+    "AF-001", "16 Dec 2026", label("River Studio", "ریور اسٹوڈیو"), lines, totals, paid,
+    totals.grandTotal - paid, details, body, StudioCardSample.address, "Rs", urdu), theme, template.layout).first()
 }
 
-internal fun studioCardSamplePages(template: StudioTemplate, urdu: Boolean): List<StudioLayoutPage> =
-  StudioLayouts.cards(StudioCardSample.name, StudioCardSample.owner,
-    listOf(StudioCardSample.phone, StudioCardSample.email, StudioCardSample.website, StudioCardSample.address).joinToString("\n"),
-    StudioCardSample.tagline, "", "", StudioQrPayload.create(StudioCardSample.name, StudioCardSample.owner, StudioCardSample.phone,
-      StudioCardSample.address, StudioCardSample.email, StudioCardSample.website),
-    StudioThemes.get(template.palette).copy(id = "card-preset"), template.layout, urdu, StudioCardSample.fields)
+internal fun studioCardSamplePages(template: StudioTemplate, urdu: Boolean): List<StudioLayoutPage> {
+  val sample = studioIndustrySamples[template.layout]
+  val name = sample?.business ?: StudioCardSample.name
+  val owner = sample?.person ?: StudioCardSample.owner
+  val tagline = sample?.tagline ?: StudioCardSample.tagline
+  val fields = sample?.fields ?: StudioCardSample.fields
+  val contact = listOf(fields.phone, fields.email, fields.website, fields.address).joinToString("\n")
+  return StudioLayouts.cards(name, owner, contact, tagline, "", "",
+    StudioQrPayload.create(name, owner, fields.phone, fields.address, fields.email, fields.website),
+    StudioThemes.get(template.palette).copy(id = "card-preset"), template.layout, urdu, fields)
+}
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StudioTemplateGallery(
   kind: StudioCanvasKind, layout: String, urdu: Boolean, enabled: Boolean, select: (StudioTemplate) -> Unit
 ) {
   val context = LocalContext.current
   val card = kind == StudioCanvasKind.BUSINESS_CARD
-  val templates = if (card) StudioVisitingCards.templates + studioTemplates else studioTemplates
+  var industryName by rememberSaveable { mutableStateOf("") }
+  val industry = StudioIndustry.entries.firstOrNull { it.name == industryName }
+  if (card) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FilterChip(industryName.isEmpty(), { industryName = "" }, { Text(if (urdu) "تمام" else "All") })
+    StudioIndustry.entries.forEach { category ->
+      FilterChip(industry == category, { industryName = category.name },
+        { Text(if (urdu) category.urdu else category.title) })
+    }
+  }
+  val templates = if (!card) studioDocumentTemplates(kind)
+    else if (industry == null) StudioVisitingCards.templates.filter { it.layout in studioIndustrySamples } +
+      StudioVisitingCards.templates.filterNot { it.layout in studioIndustrySamples } + studioTemplates
+    else StudioVisitingCards.templates.filter { studioIndustrySamples[it.layout]?.industry == industry }
   templates.chunked(2).forEach { row ->
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       row.forEach { template ->

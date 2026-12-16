@@ -445,14 +445,16 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   }
 
   fun useCardSampleDetails() {
-    cardName = StudioCardSample.name
-    cardOwner = StudioCardSample.owner
-    cardRole = StudioCardSample.role
-    cardPhone = StudioCardSample.phone
-    cardEmail = StudioCardSample.email
-    cardWebsite = StudioCardSample.website
-    cardAddress = StudioCardSample.address
-    cardTagline = StudioCardSample.tagline
+    val sample = studioIndustrySamples[aiLayout]
+    val fields = sample?.fields ?: StudioCardSample.fields
+    cardName = sample?.business ?: StudioCardSample.name
+    cardOwner = sample?.person ?: StudioCardSample.owner
+    cardRole = fields.role
+    cardPhone = fields.phone
+    cardEmail = fields.email
+    cardWebsite = fields.website
+    cardAddress = fields.address
+    cardTagline = sample?.tagline ?: StudioCardSample.tagline
   }
 
   fun selectKind(next: String) {
@@ -620,7 +622,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         useCardSampleDetails()
         useRebuiltReference = false
         showTemplateControls = false
-      }, modifier = Modifier.fillMaxWidth()) { Text(w("Use XYZ sample details", "XYZ نمونے کی تفصیل استعمال کریں")) }
+      }, modifier = Modifier.fillMaxWidth()) { Text(w("Use this template’s sample details", "اس ٹیمپلیٹ کے نمونے کی تفصیل استعمال کریں")) }
     }
     StudioTemplateGallery(StudioCanvasKind.valueOf(kind), aiLayout, urdu, !loadingReference) { template ->
       aiLayout = template.layout
@@ -719,6 +721,9 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     val businessContact = listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString(" • ")
     if (businessContact.isNotBlank()) Text(businessContact, style = MaterialTheme.typography.bodySmall)
     if(kind=="BUSINESS_CARD") {
+      TextButton(onClick = { useCardSampleDetails() }) {
+        Text(w("Use template sample details", "ٹیمپلیٹ کے نمونے کی تفصیل استعمال کریں"))
+      }
       OutlinedTextField(cardName, { cardName = it }, Modifier.fillMaxWidth(), label = { Text(w("Business name", "کاروبار کا نام")) })
       OutlinedTextField(cardOwner, { cardOwner = it }, Modifier.fillMaxWidth(), label = { Text(w("Name", "نام")) })
       OutlinedTextField(cardRole, { cardRole = it }, Modifier.fillMaxWidth(), label = { Text(w("Job title", "عہدہ")) })

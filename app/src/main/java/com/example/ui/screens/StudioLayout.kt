@@ -137,14 +137,18 @@ internal object StudioLayouts {
     val framed = style == "frame"
     val blocks = style == "blocks"
     val signature = style == "signature"
+    val account = style == "invoice-account"
+    val estimate = style == "quotation-offer"
+    val counter = style == "bill-counter"
+    val stationery = style == "letter-stationery"
     val left = when (style) {
       "split" -> .12f
-      "frame" -> .095f
+      "frame", "quotation-offer" -> .095f
       else -> .075f
     }
     val right = when (style) {
       "right" -> .87f
-      "frame" -> .905f
+      "frame", "bill-counter" -> .905f
       else -> .925f
     }
     val wide = right - left
@@ -152,7 +156,22 @@ internal object StudioLayouts {
     fun page(index: Int): PageBuilder {
       val page = PageBuilder(c.kind, StudioCanvasSide.PAGE, A4_WIDTH, A4_HEIGHT, theme.accent)
       with(page) {
-        if (framed) {
+        if (account) {
+          shape("account-masthead", 0f, 0f, 1f, .172f, tint(theme.start))
+          shape("account-rule", 0f, .164f, 1f, .008f, theme.accent)
+          shape("account-reference", right - wide * .42f, .182f, wide * .42f, .074f, tint(theme.accent))
+        } else if (estimate) {
+          shape("estimate-spine", 0f, 0f, .064f, 1f, theme.start)
+          shape("estimate-mark", .065f, .435f, .010f, .151f, theme.accent)
+        } else if (counter) {
+          shape("counter-rule", 0f, 0f, 1f, .023f, theme.start)
+          shape("counter-heading", left, .184f, wide * .52f, .071f, theme.start)
+          shape("counter-footer", left, .978f, wide, .006f, theme.accent)
+        } else if (stationery) {
+          frame("stationery-frame", .040f, .028f, .920f, .950f, theme.accent)
+          shape("stationery-crest", .409f, .048f, .182f, .007f, theme.accent)
+          shape("stationery-footer", .208f, .967f, .584f, .005f, theme.start)
+        } else if (framed) {
           frame("page-frame", .040f, .027f, .92f, .946f, theme.accent)
           shape("frame-accent", left, .048f, .12f, .007f, theme.accent)
         } else if (blocks) {
@@ -170,10 +189,12 @@ internal object StudioLayouts {
         val muted = if (strong) 0xFFE5EEF6.toInt() else MUTED.toInt()
         val logoWidth = if (c.logo.isBlank()) 0f else .095f
         asset("logo", c.logo, left, .065f, .075f, .07f)
-        text("business", c.business, left + logoWidth, .067f, wide - logoWidth, .061f, 21f, ink, bold = true)
-        text("business-contact", c.businessContact, left + logoWidth, .131f, wide - logoWidth, .035f, 9f, muted)
-        text("heading", title, left + if (blocks) .013f else 0f, .195f, wide * .48f, .054f, 25f,
-          if (blocks) Color.WHITE else theme.start, bold = true)
+        text("business", c.business, left + logoWidth, .067f, wide - logoWidth, .061f, 21f, ink,
+          bold = true, centered = stationery)
+        text("business-contact", c.businessContact, left + logoWidth, .131f, wide - logoWidth, .035f, 9f, muted,
+          centered = stationery)
+        text("heading", title, left + if (blocks || counter) .013f else 0f, .195f, wide * .48f, .054f, 25f,
+          if (blocks || counter) Color.WHITE else theme.start, bold = true)
         text("reference", listOf(c.number, c.date).filter(String::isNotBlank).joinToString("\n"), right - wide * .38f,
           .198f, wide * .38f, .055f, 10f, MUTED.toInt())
         shape("heading-rule", left, .262f, wide, .0025f, theme.accent)
@@ -208,7 +229,7 @@ internal object StudioLayouts {
         text("details", c.details, right - wide * .38f, .294f, wide * .36f, .085f, 10f, MUTED.toInt())
         val tableHeight = .038f * rows.size
         elements.add(StudioElement("items", StudioElementKind.TABLE, x = left, y = .405f, width = wide,
-          height = tableHeight, fontSize = 10f, zIndex = elements.size))
+          height = tableHeight, fontSize = 10f, color = theme.accent.toLong(), zIndex = elements.size))
         if (index == last) {
           val summaryY = .435f + tableHeight
           val summaryX = right - wide * .46f
@@ -261,10 +282,10 @@ internal object StudioLayouts {
       shape("$id-right", x + w - horizontal, y, horizontal, h, color)
     }
     fun text(id: String, value: String, x: Float, y: Float, w: Float, h: Float, size: Float, color: Int,
-      kind: StudioElementKind = StudioElementKind.TEXT, bold: Boolean = false) {
+      kind: StudioElementKind = StudioElementKind.TEXT, bold: Boolean = false, centered: Boolean = false) {
       if (value.isBlank()) return
       elements.add(StudioElement(id, kind, value, x = x, y = y, width = w, height = h,
-        fontSize = size, color = color.toLong(), bold = bold, zIndex = elements.size))
+        fontSize = size, color = color.toLong(), bold = bold, centered = centered, zIndex = elements.size))
     }
     fun asset(id: String, uri: String, x: Float, y: Float, w: Float, h: Float) {
       if (uri.isNotBlank()) elements.add(StudioElement(id, StudioElementKind.LOGO, assetUri = uri,

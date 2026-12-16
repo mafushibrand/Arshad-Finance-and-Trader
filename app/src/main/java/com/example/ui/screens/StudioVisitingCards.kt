@@ -44,7 +44,19 @@ internal object StudioVisitingCards {
     Design("scarlet-tab", "Scarlet Tab", "قرمزی ٹیب", "tab", 0, 0xFF12151B, 0xFFF9FAFC, 0xFFED4E4C, 0xFF862F39),
     Design("coral-direction", "Coral Direction", "مرجانی سمت", "fold", 1, 0xFFFFF8F3, 0xFF302631, 0xFFDE5229, 0xFFAD321B),
     Design("gold-corner", "Gold Corner", "سنہری کونہ", "corner", 1, 0xFF202328, 0xFFFFF8E5, 0xFFE3B32B, 0xFF8C6A1A),
-    Design("yellow-tab", "Yellow Tab", "پیلا ٹیب", "tab", 2, 0xFFFFF9E6, 0xFF252019, 0xFFF1C21D, 0xFFA06714)
+    Design("yellow-tab", "Yellow Tab", "پیلا ٹیب", "tab", 2, 0xFFFFF9E6, 0xFF252019, 0xFFF1C21D, 0xFFA06714),
+    Design("advisory-line", "Cedar Advisory", "سیڈر ایڈوائزری", "frame", 0, 0xFFF7F5ED, 0xFF182927, 0xFF2D5D52, 0xFFB09050),
+    Design("executive-seal", "Summit Partners", "سمٹ پارٹنرز", "panel", 2, 0xFF141C29, 0xFFFAF5E5, 0xFFDBB96E, 0xFF866539),
+    Design("growth-signal", "Reach District", "ریچ ڈسٹرکٹ", "wave", 1, 0xFF241A4C, 0xFFFAF6FF, 0xFFAE8BFF, 0xFF793BF0),
+    Design("campaign-cut", "Brightline Social", "برائٹ لائن سوشل", "fold", 0, 0xFFFFF1E5, 0xFF291B2E, 0xFFAE3C68, 0xFFFF9A50),
+    Design("code-terminal", "Stackworks", "اسٹیک ورکس", "columns", 1, 0xFF0C2025, 0xFFE9FFF3, 0xFF68DFC0, 0xFF277E77),
+    Design("product-grid", "Pixel Foundry", "پکسل فاؤنڈری", "tab", 2, 0xFFEAF4FF, 0xFF152B42, 0xFF2660A4, 0xFF9DC3EB),
+    Design("market-counter", "Corner Market", "کارنر مارکیٹ", "ribbon", 0, 0xFFFFF4D4, 0xFF332912, 0xFF926217, 0xFFF1B24B),
+    Design("retail-stripe", "North Street Goods", "نارتھ اسٹریٹ گڈز", "panel", 1, 0xFFE6F0E6, 0xFF123B2C, 0xFF3D6657, 0xFF91AD87),
+    Design("salon-appointment", "Bloom Salon", "بلوم سیلون", "arc", 0, 0xFFFFECEA, 0xFF4C2235, 0xFF994964, 0xFFDA9CA9),
+    Design("salon-monogram", "Velvet Studio", "ویلویٹ اسٹوڈیو", "frame", 1, 0xFF352235, 0xFFFDEDE9, 0xFFDEA7A2, 0xFF916B87),
+    Design("training-track", "Peak Strength", "پیک اسٹرینتھ", "chevron", 0, 0xFF151B1C, 0xFFF8F9EA, 0xFFC3E547, 0xFF63812C),
+    Design("fitness-score", "Momentum Fitness", "مومینٹم فٹنس", "corner", 1, 0xFF1E1B23, 0xFFFFF1DE, 0xFFFF8B4F, 0xFFA1482B)
   )
 
   val templates = designs.map { StudioTemplate(it.id, "brand", it.title, it.urdu) }
@@ -136,7 +148,75 @@ internal object StudioVisitingCards {
           shape("tab-pin", edge + .055f, .63f, .09f, .04f, detail, "rounded")
         }
       }
-      if (!back) {
+      val industry = studioIndustrySamples[style]
+      if (industry != null) {
+        val category = industry.industry
+        val x = if (left) .34f else .075f
+        val column = if (left) .58f else .575f
+        val badgeX = if (left) .063f else .736f
+        val contactFields = fields ?: StudioCardFields("", "", "", "", "")
+        val displayMark = when (category) {
+          StudioIndustry.BUSINESS -> initials
+          StudioIndustry.MARKETING -> "↗"
+          StudioIndustry.SOFTWARE -> "</>"
+          StudioIndustry.SHOP -> "▤"
+          StudioIndustry.SALON -> "✦"
+          StudioIndustry.GYM -> "»"
+        }
+        if (!back) {
+          val centered = category == StudioIndustry.SALON || category == StudioIndustry.BUSINESS && design.placement == 2
+          shape("industry-brand-badge", badgeX - .011f, .227f, .210f, .374f, accent,
+            if (category == StudioIndustry.SOFTWARE || category == StudioIndustry.GYM) "rounded" else "card-medallion")
+          if (logo.isNotBlank()) asset("front-mark", logo, badgeX + .018f, .272f, .147f, .266f)
+          else text("industry-mark", displayMark, badgeX + .005f, .327f, .177f, .150f, 28f,
+            true, tintedIcon, centered = true)
+          if (photo.isNotBlank()) asset("portrait", photo, badgeX + .033f, .629f, .127f, .196f, StudioElementKind.IMAGE)
+          text("business-name", name, x, .105f, column, .155f, 31f, true, centered = centered)
+          text("tagline", tagline, x, .265f, column, .100f, 13f, centered = centered)
+          shape("industry-divider", if (centered) x + column * .39f else x, .383f,
+            if (centered) column * .22f else .13f, .010f, accent)
+          text("owner", owner, x, .416f, column, .105f, 22f, true, centered = centered)
+          text("role", contactFields.role, x, .522f, column, .073f, 13f, centered = centered)
+          val contacts = when (category) {
+            StudioIndustry.SHOP, StudioIndustry.SALON, StudioIndustry.GYM ->
+              listOf("phone" to contactFields.phone, "website" to contactFields.website, "address" to contactFields.address)
+            else -> listOf("email" to contactFields.email, "website" to contactFields.website, "phone" to contactFields.phone)
+          }.filter { it.second.isNotBlank() }
+          contacts.forEachIndexed { index, (id, value) ->
+            val row = .632f + index * .081f
+            val form = when (id) { "website" -> "card-web"; "address" -> "card-pin"; else -> "card-$id" }
+            shape("$id-icon", x, row + .007f, .034f, .057f, accent, form)
+            text(id, value, x + .054f, row, column - .06f, .074f, 12f)
+          }
+        } else {
+          shape("service-panel", .244f, .084f, .512f, .766f, design.paper, "rounded")
+          text("back-name", name, .265f, .160f, .470f, .103f, 23f, true, centered = true)
+          text("service-action", industry.action, .268f, .297f, .464f, .103f, 16f, true, centered = true)
+          val icons = when (category) {
+            StudioIndustry.BUSINESS -> listOf("shield", "gear", "support")
+            StudioIndustry.MARKETING -> listOf("speed", "web", "gear")
+            StudioIndustry.SOFTWARE -> listOf("web", "gear", "shield")
+            StudioIndustry.SHOP -> listOf("gear", "web", "pin")
+            StudioIndustry.SALON -> listOf("sparkle", "sparkle", "sparkle")
+            StudioIndustry.GYM -> listOf("speed", "shield", "support")
+          }
+          industry.services.forEachIndexed { index, label ->
+            val itemX = .274f + index * .152f
+            shape("service-$index-icon", itemX + .045f, .438f, .056f, .096f, accent, "card-${icons[index]}")
+            text("service-$index", label, itemX, .551f, .143f, .074f, 11f, centered = true)
+          }
+          if (contactFields.website.isNotBlank()) {
+            shape("website-banner", .304f, .685f, .392f, .104f, accent, "rounded")
+            text("back-website", contactFields.website, .320f, .702f, .360f, .070f, 14f,
+              true, tintedIcon, centered = true)
+          }
+          if (qr.isNotBlank()) {
+            val qrX = if (edge == 0f) .816f else .066f
+            layers.add(StudioElement("qr", StudioElementKind.QR, qr, x = qrX, y = .635f,
+              width = .116f, height = .207f, zIndex = layers.size))
+          }
+        }
+      } else if (!back) {
         val x = if (left) .36f else .078f
         val badgeX = if (left) .048f else .682f
         val logoX = x + .009f

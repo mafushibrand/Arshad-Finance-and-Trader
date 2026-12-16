@@ -237,7 +237,16 @@ internal fun StudioCanvasEditor(
         val label = when (element.kind) {
           StudioElementKind.TABLE -> w("Item table", "آئٹم ٹیبل")
           StudioElementKind.TOTALS -> w("Totals", "مجموعی رقم")
-          StudioElementKind.SHAPE -> if (element.id.startsWith("eraser-")) w("Erased area", "مٹائی ہوئی جگہ") else w("Decoration", "آرائش")
+          StudioElementKind.SHAPE -> when {
+            element.id.startsWith("eraser-") -> w("Erased area", "مٹائی ہوئی جگہ")
+            element.text == "card-phone" -> w("Phone icon", "فون آئیکن")
+            element.text == "card-web" -> w("Website icon", "ویب آئیکن")
+            element.text == "card-email" -> w("Email icon", "ای میل آئیکن")
+            element.text == "card-pin" -> w("Address icon", "پتے کا آئیکن")
+            element.text == "card-lock" || element.id.contains("brand-badge") -> w("Logo artwork", "لوگو آرٹ ورک")
+            element.id.startsWith("service-") && element.id.endsWith("-icon") -> w("Service icon", "سروس آئیکن")
+            else -> w("Decoration", "آرائش")
+          }
           StudioElementKind.QR -> "QR"
           StudioElementKind.LOGO, StudioElementKind.IMAGE -> when (element.id) {
             REFERENCE_BACKGROUND -> w("Reference artwork", "نمونے کا آرٹ ورک")
@@ -268,6 +277,20 @@ internal fun StudioCanvasEditor(
     if (backgroundControls) {
       val entered = backgroundHex.trim().removePrefix("#")
       val color = entered.takeIf { it.length == 6 }?.toLongOrNull(16)?.takeIf { it >= 0L }?.or(0xFF000000L)
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(0xFFFFFFFFL to w("White background", "سفید پس منظر"),
+          0xFFF4EBDD to w("Ivory background", "آئیوری پس منظر"),
+          0xFFE0F0FF to w("Sky background", "آسمانی پس منظر"),
+          0xFF142335L to w("Navy background", "نیوی پس منظر")).forEach { (swatch, title) ->
+          IconButton(onClick = {
+            backgroundHex = "#%06X".format(java.util.Locale.ROOT, swatch and 0xFFFFFFL)
+            onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, swatch))
+          }, modifier = Modifier.size(40.dp).semantics { contentDescription = title }) {
+            Box(Modifier.size(24.dp).background(Color(swatch), CircleShape)
+              .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+          }
+        }
+      }
       OutlinedTextField(backgroundHex, { backgroundHex = it.take(7) }, Modifier.fillMaxWidth(),
         label = { Text(w("Background color (#RRGGBB)", "پس منظر کا رنگ (#RRGGBB)")) }, singleLine = true)
       FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -346,10 +369,16 @@ internal fun StudioCanvasEditor(
       Text(w("Text size", "متن کا سائز"), style = MaterialTheme.typography.labelMedium)
       StudioSizeSlider(selection.fontSize, 3f..96f) { change(selection.copy(fontSize = it), "fontSize") }
     }
-    if ((selection.hasAssetColor() || selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT, StudioElementKind.SHAPE)) && !selection.id.startsWith("eraser-")) {
+    if ((selection.hasAssetColor() || selection.kind in listOf(StudioElementKind.TEXT, StudioElementKind.CONTACT, StudioElementKind.SHAPE,
+      StudioElementKind.TOTALS, StudioElementKind.TABLE)) && !selection.id.startsWith("eraser-")) {
       val selectedColor = if (selection.hasAssetColor()) selection.assetTint else selection.color
       Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (selection.hasAssetColor()) w("Logo color", "لوگو کا رنگ") else w("Color", "رنگ"), style = MaterialTheme.typography.labelMedium)
+        Text(when {
+          selection.hasAssetColor() -> w("Image or logo tint", "تصویر یا لوگو کا رنگ")
+          selection.kind == StudioElementKind.TABLE -> w("Table header color", "ٹیبل سرخی کا رنگ")
+          selection.text.startsWith("card-") && selection.kind == StudioElementKind.SHAPE -> w("Icon color", "آئیکن کا رنگ")
+          else -> w("Color", "رنگ")
+        }, style = MaterialTheme.typography.labelMedium)
         listOf(0xFFFFFFFFL to w("White", "سفید"), 0xFF142335L to w("Navy", "نیوی"),
           0xFF066995L to w("Blue", "نیلا"), 0xFFD6A84BL to w("Gold", "سنہری"),
           (page.accent.toLong() and 0xFFFFFFFFL) to w("Accent", "نمایاں رنگ")).forEach { (color, name) ->
@@ -449,7 +478,8 @@ internal fun studioPageKey(page: StudioLayoutPage, index: Int): String =
 
 private fun studioHit(document: StudioCanvasDocument, x: Float, y: Float): StudioElement? =
   document.elements.asReversed().firstOrNull {
-    it.visible && it.id != REFERENCE_BACKGROUND && it.id != STUDIO_BACKGROUND_IMAGE && (it.kind != StudioElementKind.SHAPE || it.id.startsWith("mask-") || it.id.startsWith("eraser-")) &&
+    it.visible && it.id != REFERENCE_BACKGROUND && it.id != STUDIO_BACKGROUND_IMAGE && (it.kind != StudioElementKind.SHAPE || it.id.startsWith("mask-") || it.id.startsWith("eraser-") ||
+        it.text.startsWith("card-") && (it.id.endsWith("-icon") || it.id == "brand-icon")) &&
       studioContains(it, x, y, document.pageWidth.toFloat() / document.pageHeight)
   }
 
