@@ -48,7 +48,7 @@ internal fun studioDocumentTemplates(kind: StudioCanvasKind): List<StudioTemplat
 internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTemplate, urdu: Boolean): StudioLayoutPage {
   fun label(en: String, ur: String) = if (urdu) ur else en
   val theme = StudioThemes.get(template.palette)
-  val brand = StudioCardSample.documentName
+  val brand = StudioCardSample.name
   if (kind == StudioCanvasKind.BUSINESS_CARD) {
     return studioCardSamplePages(template, urdu).first()
   }
@@ -81,8 +81,8 @@ internal fun studioTemplateSample(kind: StudioCanvasKind, template: StudioTempla
 
 internal fun studioCardSamplePages(template: StudioTemplate, urdu: Boolean): List<StudioLayoutPage> {
   val sample = studioIndustrySamples[template.layout]
-  val name = sample?.business ?: StudioCardSample.name
-  val owner = sample?.person ?: StudioCardSample.owner
+  val name = StudioCardSample.name
+  val owner = StudioCardSample.owner
   val tagline = sample?.tagline ?: StudioCardSample.tagline
   val fields = sample?.fields ?: StudioCardSample.fields
   val contact = listOf(fields.phone, fields.email, fields.website, fields.address).joinToString("\n")

@@ -7,13 +7,12 @@ internal data class StudioCardFields(
 )
 
 internal object StudioCardSample {
-  const val documentName = "Arshad Finance and Digital Business Solution"
-  const val name = "XYZ Digital"
+  const val name = "Arshad Finance and Digital Business Solution"
   const val owner = "Muhammad Arshad"
   const val role = "Marketing Executive"
   const val phone = "+92 300 0000000"
-  const val email = "hello@xyz.example"
-  const val website = "www.xyz.example"
+  const val email = "hello@arshadfinance.example"
+  const val website = "www.arshadfinance.example"
   const val address = "123 Sample Avenue, Lahore, Pakistan"
   const val tagline = "Software & Business Solutions"
   val fields = StudioCardFields(phone, website, email, address, role)
@@ -45,18 +44,18 @@ internal object StudioVisitingCards {
     Design("coral-direction", "Coral Direction", "مرجانی سمت", "fold", 1, 0xFFFFF8F3, 0xFF302631, 0xFFDE5229, 0xFFAD321B),
     Design("gold-corner", "Gold Corner", "سنہری کونہ", "corner", 1, 0xFF202328, 0xFFFFF8E5, 0xFFE3B32B, 0xFF8C6A1A),
     Design("yellow-tab", "Yellow Tab", "پیلا ٹیب", "tab", 2, 0xFFFFF9E6, 0xFF252019, 0xFFF1C21D, 0xFFA06714),
-    Design("advisory-line", "Cedar Advisory", "سیڈر ایڈوائزری", "frame", 0, 0xFFF7F5ED, 0xFF182927, 0xFF2D5D52, 0xFFB09050),
-    Design("executive-seal", "Summit Partners", "سمٹ پارٹنرز", "panel", 2, 0xFF141C29, 0xFFFAF5E5, 0xFFDBB96E, 0xFF866539),
-    Design("growth-signal", "Reach District", "ریچ ڈسٹرکٹ", "wave", 1, 0xFF241A4C, 0xFFFAF6FF, 0xFFAE8BFF, 0xFF793BF0),
-    Design("campaign-cut", "Brightline Social", "برائٹ لائن سوشل", "fold", 0, 0xFFFFF1E5, 0xFF291B2E, 0xFFAE3C68, 0xFFFF9A50),
-    Design("code-terminal", "Stackworks", "اسٹیک ورکس", "columns", 1, 0xFF0C2025, 0xFFE9FFF3, 0xFF68DFC0, 0xFF277E77),
-    Design("product-grid", "Pixel Foundry", "پکسل فاؤنڈری", "tab", 2, 0xFFEAF4FF, 0xFF152B42, 0xFF2660A4, 0xFF9DC3EB),
-    Design("market-counter", "Corner Market", "کارنر مارکیٹ", "ribbon", 0, 0xFFFFF4D4, 0xFF332912, 0xFF926217, 0xFFF1B24B),
-    Design("retail-stripe", "North Street Goods", "نارتھ اسٹریٹ گڈز", "panel", 1, 0xFFE6F0E6, 0xFF123B2C, 0xFF3D6657, 0xFF91AD87),
-    Design("salon-appointment", "Bloom Salon", "بلوم سیلون", "arc", 0, 0xFFFFECEA, 0xFF4C2235, 0xFF994964, 0xFFDA9CA9),
-    Design("salon-monogram", "Velvet Studio", "ویلویٹ اسٹوڈیو", "frame", 1, 0xFF352235, 0xFFFDEDE9, 0xFFDEA7A2, 0xFF916B87),
-    Design("training-track", "Peak Strength", "پیک اسٹرینتھ", "chevron", 0, 0xFF151B1C, 0xFFF8F9EA, 0xFFC3E547, 0xFF63812C),
-    Design("fitness-score", "Momentum Fitness", "مومینٹم فٹنس", "corner", 1, 0xFF1E1B23, 0xFFFFF1DE, 0xFFFF8B4F, 0xFFA1482B)
+    Design("advisory-line", "Business Advisory", "کاروباری مشاورت", "frame", 0, 0xFFF7F5ED, 0xFF182927, 0xFF2D5D52, 0xFFB09050),
+    Design("executive-seal", "Business Executive", "کاروباری ایگزیکٹو", "panel", 2, 0xFF141C29, 0xFFFAF5E5, 0xFFDBB96E, 0xFF866539),
+    Design("growth-signal", "Marketing Strategy", "مارکیٹنگ حکمتِ عملی", "wave", 1, 0xFF241A4C, 0xFFFAF6FF, 0xFFAE8BFF, 0xFF793BF0),
+    Design("campaign-cut", "Social Campaign", "سوشل مہم", "fold", 0, 0xFFFFF1E5, 0xFF291B2E, 0xFFAE3C68, 0xFFFF9A50),
+    Design("code-terminal", "Software Engineering", "سافٹ ویئر انجینئرنگ", "columns", 1, 0xFF0C2025, 0xFFE9FFF3, 0xFF68DFC0, 0xFF277E77),
+    Design("product-grid", "Software Product", "سافٹ ویئر پروڈکٹ", "tab", 2, 0xFFEAF4FF, 0xFF152B42, 0xFF2660A4, 0xFF9DC3EB),
+    Design("market-counter", "Shop Counter", "دکان کاؤنٹر", "ribbon", 0, 0xFFFFF4D4, 0xFF332912, 0xFF926217, 0xFFF1B24B),
+    Design("retail-stripe", "Shop Retail", "ریٹیل دکان", "panel", 1, 0xFFE6F0E6, 0xFF123B2C, 0xFF3D6657, 0xFF91AD87),
+    Design("salon-appointment", "Salon Appointment", "سیلون اپائنٹمنٹ", "arc", 0, 0xFFFFECEA, 0xFF4C2235, 0xFF994964, 0xFFDA9CA9),
+    Design("salon-monogram", "Salon Monogram", "سیلون مونوگرام", "frame", 1, 0xFF352235, 0xFFFDEDE9, 0xFFDEA7A2, 0xFF916B87),
+    Design("training-track", "Gym Strength", "جم اسٹرینتھ", "chevron", 0, 0xFF151B1C, 0xFFF8F9EA, 0xFFC3E547, 0xFF63812C),
+    Design("fitness-score", "Gym Fitness", "جم فٹنس", "corner", 1, 0xFF1E1B23, 0xFFFFF1DE, 0xFFFF8B4F, 0xFFA1482B)
   )
 
   val templates = designs.map { StudioTemplate(it.id, "brand", it.title, it.urdu) }
@@ -151,6 +150,7 @@ internal object StudioVisitingCards {
       val industry = studioIndustrySamples[style]
       if (industry != null) {
         val category = industry.industry
+        val categoryTitle = w(category.title, category.urdu)
         val x = if (left) .34f else .075f
         val column = if (left) .58f else .575f
         val badgeX = if (left) .063f else .736f
@@ -171,8 +171,9 @@ internal object StudioVisitingCards {
           else text("industry-mark", displayMark, badgeX + .005f, .327f, .177f, .150f, 28f,
             true, tintedIcon, centered = true)
           if (photo.isNotBlank()) asset("portrait", photo, badgeX + .033f, .629f, .127f, .196f, StudioElementKind.IMAGE)
-          text("business-name", name, x, .105f, column, .155f, 31f, true, centered = centered)
-          text("tagline", tagline, x, .265f, column, .100f, 13f, centered = centered)
+          text("business-name", name, x, .087f, column, .161f, 26f, true, centered = centered)
+          text("category", categoryTitle, x, .252f, column, .056f, 12f, true, centered = centered)
+          text("tagline", tagline, x, .314f, column, .061f, 11f, centered = centered)
           shape("industry-divider", if (centered) x + column * .39f else x, .383f,
             if (centered) column * .22f else .13f, .010f, accent)
           text("owner", owner, x, .416f, column, .105f, 22f, true, centered = centered)
@@ -190,8 +191,9 @@ internal object StudioVisitingCards {
           }
         } else {
           shape("service-panel", .244f, .084f, .512f, .766f, design.paper, "rounded")
-          text("back-name", name, .265f, .160f, .470f, .103f, 23f, true, centered = true)
-          text("service-action", industry.action, .268f, .297f, .464f, .103f, 16f, true, centered = true)
+          text("back-name", name, .265f, .114f, .470f, .153f, 20f, true, centered = true)
+          text("back-category", categoryTitle, .268f, .268f, .464f, .056f, 12f, true, centered = true)
+          text("service-action", industry.action, .268f, .332f, .464f, .070f, 14f, centered = true)
           val icons = when (category) {
             StudioIndustry.BUSINESS -> listOf("shield", "gear", "support")
             StudioIndustry.MARKETING -> listOf("speed", "web", "gear")
@@ -224,8 +226,8 @@ internal object StudioVisitingCards {
         shape("brand-dot", logoX, .073f, .080f, .142f, accent, "card-medallion")
         if (logo.isNotBlank()) asset("front-mark", logo, logoX + .006f, .085f, .068f, .116f)
         else shape("brand-icon", logoX + .015f, .098f, .050f, .090f, tintedIcon, "card-lock")
-        text("business-name", name, x + .108f, .071f, textWidth - .108f, .108f, 22f, true)
-        text("tagline", tagline, x + .108f, .175f, textWidth - .108f, .070f, 10f)
+        text("business-name", name, x + .108f, .063f, textWidth - .108f, .140f, 18f, true)
+        text("tagline", tagline, x + .108f, .207f, textWidth - .108f, .060f, 10f)
         text("owner", owner.ifBlank { name }, x, .274f, textWidth, .128f, 31f, true)
         text("role", fields?.role.orEmpty(), x, .405f, textWidth, .064f, 17f)
         shape("front-rule", x, .478f, .102f, .012f, accent)
@@ -260,8 +262,8 @@ internal object StudioVisitingCards {
         shape("back-crest", .447f, .073f, .106f, .188f, accent, "card-medallion")
         if (logo.isNotBlank()) asset("back-logo", logo, .460f, .095f, .080f, .144f)
         else shape("back-icon", .465f, .103f, .070f, .128f, tintedIcon, "card-lock")
-        text("back-name", name, .241f, .273f, .518f, .104f, 23f, true, centered = true)
-        text("back-tagline", tagline, .257f, .374f, .486f, .067f, 10f, centered = true)
+        text("back-name", name, .241f, .264f, .518f, .140f, 19f, true, centered = true)
+        text("back-tagline", tagline, .257f, .407f, .486f, .060f, 10f, centered = true)
         val services = listOf("shield" to w("Secure", "محفوظ"), "gear" to w("Reliable", "قابلِ بھروسا"),
           "speed" to w("Fast", "تیز"), "support" to w("Support", "سپورٹ"))
         services.forEachIndexed { index, (icon, label) ->

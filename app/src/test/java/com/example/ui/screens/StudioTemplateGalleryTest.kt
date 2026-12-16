@@ -58,12 +58,15 @@ class StudioTemplateGalleryTest {
     assertEquals(12, cards.size)
     assertEquals(6, studioIndustrySamples.values.groupBy { it.industry }.size)
     assertTrue(studioIndustrySamples.values.groupingBy { it.industry }.eachCount().values.all { it == 2 })
-    assertEquals(12, studioIndustrySamples.values.map { it.business }.distinct().size)
+    assertEquals(12, studioIndustrySamples.values.map { it.role }.distinct().size)
     assertEquals(12, studioIndustrySamples.values.map { it.action }.distinct().size)
     for (template in cards) {
       val sample = studioIndustrySamples.getValue(template.layout)
       val (front, back) = studioCardSamplePages(template, false)
-      assertEquals(sample.business, front.document.elements.first { it.id == "business-name" }.text)
+      assertEquals(StudioCardSample.name, front.document.elements.first { it.id == "business-name" }.text)
+      assertEquals(StudioCardSample.name, back.document.elements.first { it.id == "back-name" }.text)
+      assertEquals(sample.industry.title, front.document.elements.first { it.id == "category" }.text)
+      assertEquals(sample.industry.title, back.document.elements.first { it.id == "back-category" }.text)
       assertEquals(sample.role, front.document.elements.first { it.id == "role" }.text)
       assertEquals(sample.action, back.document.elements.first { it.id == "service-action" }.text)
       assertEquals(sample.services, back.document.elements.filter {
@@ -128,8 +131,7 @@ class StudioTemplateGalleryTest {
       }.distinct().size)
       for ((index, page) in pages.withIndex()) {
         assertEquals(kind, page.document.kind)
-        val expected = if (kind == StudioCanvasKind.BUSINESS_CARD) StudioCardSample.name else StudioCardSample.documentName
-        assertTrue(page.document.elements.any { it.text == expected && it.kind == StudioElementKind.TEXT })
+        assertTrue(page.document.elements.any { it.text == StudioCardSample.name && it.kind == StudioElementKind.TEXT })
         assertEquals(kind !in listOf(StudioCanvasKind.BUSINESS_CARD, StudioCanvasKind.LETTERHEAD), page.rows.isNotEmpty())
         val image = StudioLayoutDrawing.draw(context, page, false, maxSide = 760)
         try {

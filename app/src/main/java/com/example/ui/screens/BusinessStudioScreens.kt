@@ -82,7 +82,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   }
   var aiLayout by rememberSaveable { mutableStateOf("editorial") }
   var draftTitle by rememberSaveable { mutableStateOf("") }
-  var cardName by rememberSaveable { mutableStateOf(profile.businessName) }
+  var cardName by rememberSaveable { mutableStateOf(StudioCardSample.name) }
   var cardOwner by rememberSaveable { mutableStateOf(profile.ownerName) }
   var cardRole by rememberSaveable { mutableStateOf("") }
   var cardPhone by rememberSaveable { mutableStateOf(profile.phone) }
@@ -387,7 +387,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     }
     cardEmail = obj.optString("cardEmail")
     cardWebsite = obj.optString("cardWebsite")
-    cardName = obj.optString("cardName", profile.businessName)
+    cardName = obj.optString("cardName", StudioCardSample.name)
     cardOwner = obj.optString("cardOwner", profile.ownerName)
     cardRole = obj.optString("cardRole")
     cardPhone = obj.optString("cardPhone", profile.phone)
@@ -447,8 +447,8 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
   fun useCardSampleDetails() {
     val sample = studioIndustrySamples[aiLayout]
     val fields = sample?.fields ?: StudioCardSample.fields
-    cardName = sample?.business ?: StudioCardSample.name
-    cardOwner = sample?.person ?: StudioCardSample.owner
+    cardName = StudioCardSample.name
+    cardOwner = StudioCardSample.owner
     cardRole = fields.role
     cardPhone = fields.phone
     cardEmail = fields.email
@@ -628,7 +628,10 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       aiLayout = template.layout
       val visitingCard = kind == "BUSINESS_CARD" && template in StudioVisitingCards.templates
       choosePalette(if (visitingCard) "card-preset" else template.palette)
-      if (visitingCard && cardName.isBlank()) useCardSampleDetails()
+      if (kind == "BUSINESS_CARD") {
+        if (cardName.isBlank()) useCardSampleDetails()
+        else cardName = StudioCardSample.name
+      }
       useRebuiltReference = false
       reflowCanvas()
       showTemplateControls = false
@@ -717,7 +720,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
     } }
     }
     if (studioTab == "EDIT") {
-    Text(profile.businessName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    Text(if (kind == "BUSINESS_CARD") cardName else StudioCardSample.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     val businessContact = listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString(" • ")
     if (businessContact.isNotBlank()) Text(businessContact, style = MaterialTheme.typography.bodySmall)
     if(kind=="BUSINESS_CARD") {
@@ -833,7 +836,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
             else -> ""
           }
           val pageTotals = StudioDocumentMath.calculate(documentLines, parsedDiscount, parsedTaxRate)
-          StudioLayouts.document(StudioDocumentContent(StudioCanvasKind.valueOf(kind), profile.businessName,
+          StudioLayouts.document(StudioDocumentContent(StudioCanvasKind.valueOf(kind), StudioCardSample.name,
             contact, profile.logoImageUri, number, date, customerBlock, documentLines,
             pageTotals, paid, StudioMath.due(pageTotals.grandTotal, paid), details,
             if (quote) listOf(note, quotationTerms).filter(String::isNotBlank).joinToString("\n\n") else note,
@@ -860,7 +863,7 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       } else {
         val pages = base.mapIndexed { index, page -> StudioLayoutEdits.apply(page, canvasEdits[studioPageKey(page, index)].orEmpty()) }
         key(pages) {
-          StudioPagePreview(kind, if (card) cardName else profile.businessName, if (card) "" else number, card, urdu,
+          StudioPagePreview(kind, if (card) cardName else StudioCardSample.name, if (card) "" else number, card, urdu,
             imported.isNotEmpty() || if (card) cardName.isNotBlank() && cardPhone.isNotBlank()
             else number.isNotBlank() && (kind == "LETTERHEAD" || documentLines.isNotEmpty()), pages)
         }
