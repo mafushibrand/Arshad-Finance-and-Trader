@@ -63,6 +63,11 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
   var query by rememberSaveable { mutableStateOf("") }
   var showSources by rememberSaveable { mutableStateOf(false) }
   var busy by remember { mutableStateOf(false) }
+  var preview by remember { mutableStateOf<LedgerFilePreview?>(null) }
+  var sheetPreview by remember { mutableStateOf(false) }
+  var editingEntry by remember { mutableStateOf<LedgerArchiveEntry?>(null) }
+  var deletingEntry by remember { mutableStateOf<LedgerArchiveEntry?>(null) }
+  val expandedParties = remember { mutableStateMapOf<String, Boolean>() }
   var message by remember { mutableStateOf("") }
   var pendingDownload by rememberSaveable { mutableStateOf("") }
   val uploadQueue = remember { mutableStateListOf<Uri>() }
@@ -90,6 +95,45 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
       finally { prepared.delete(); busy = false }
     }
   }
+  fun closePreview() {
+    preview?.takeIf { it.temporary && it.file.absolutePath != pendingDownload }?.file?.delete()
+    preview = null
+  }
+  fun chooseDownload(file: File, name: String, mime: String) {
+    pendingDownload = file.absolutePath
+    saveFile.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+      .setType(mime).putExtra(Intent.EXTRA_TITLE, name))
+  }
+  fun showReceipt(entry: LedgerArchiveEntry) {
+    if (busy) return
+    busy = true
+    scope.launch {
+      try {
+        val image = withContext(Dispatchers.IO) {
+          ThermalReceiptImage.khataStatementImageFile(context, "$section " + w("Archived Receipt", "پرانے ریکارڈ کی رسید"),
+            receiptContent(entry, state), state.businessProfile)
+        }
+        preview = LedgerFilePreview(image, "image/png", "Receipt-${entry.index + 1}.png", temporary = true)
+      } catch (cancelled: CancellationException) { throw cancelled }
+      catch (error: Exception) { message = error.message.orEmpty() }
+      finally { busy = false }
+    }
+  }
+  fun changeEntry(entry: LedgerArchiveEntry, replacement: ArchivedLedgerRow?) {
+    if (busy) return
+    busy = true
+    viewModel.changeArchivedLedgerEntry(kind, entry.source.id, entry.index, entry.row, replacement) { error ->
+      busy = false
+      message = error ?: if (replacement == null) w("Entry deleted", "اندراج حذف ہو گیا") else w("Entry updated", "اندراج بدل دیا گیا")
+      if (error == null) { editingEntry = null; deletingEntry = null }
+    }
+  }
+  val exportRows = remember(entries, urdu) {
+    listOf(listOf(w("Name", "نام"), w("Item", "تفصیل"), w("Date", "تاریخ"),
+      w("Amount", "رقم"), w("Type", "قسم"), w("Source", "اصل فائل"))) + entries.map {
+      listOf(it.row.party, it.row.item, it.row.date, it.row.amount, it.row.direction, it.source.title)
+    }
+  }
   fun prepareExport(format: LedgerArchiveFormat, single: PickedLedgerArchive? = null) {
     if (busy) return
     busy = true
@@ -105,23 +149,19 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
               format == LedgerArchiveFormat.ORIGINALS -> originalFilesZip(result, sources)
               format == LedgerArchiveFormat.IMAGES -> archiveImagesZip(context, result, entries, state, section)
               else -> {
-                val rows = listOf(listOf(w("Name", "نام"), w("Item", "تفصیل"), w("Date", "تاریخ"),
-                  w("Amount", "رقم"), w("Type", "قسم"), w("Source", "اصل فائل"))) + entries.map {
-                  listOf(it.row.party, it.row.item, it.row.date, it.row.amount, it.row.direction, it.source.title)
-                }
-                if (format == LedgerArchiveFormat.EXCEL) result.writeBytes(ReportExportFormat.xlsx(rows))
-                else BusinessReportExport.writePdf(result, "$title uploaded history", rows)
+                if (format == LedgerArchiveFormat.EXCEL) result.writeBytes(ReportExportFormat.xlsx(exportRows))
+                else BusinessReportExport.writePdf(result, "$title uploaded history", exportRows)
               }
             }
             result
           } catch (error: Exception) { result.delete(); throw error }
         }
-        pendingDownload = file.absolutePath
         val name = single?.name?.substringAfterLast('/')?.substringAfterLast('\\')
           ?: "$title-${format.name.lowercase()}.${format.suffix}"
-        saveFile.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-          .setType(single?.mime?.ifBlank { "application/octet-stream" } ?: format.mime)
-          .putExtra(Intent.EXTRA_TITLE, name))
+        val mime = single?.mime?.ifBlank { "application/octet-stream" } ?: format.mime
+        if (format == LedgerArchiveFormat.PDF && single == null) {
+          preview = LedgerFilePreview(file, mime, name, temporary = true)
+        } else chooseDownload(file, name, mime)
       } catch (cancelled: CancellationException) { throw cancelled }
       catch (error: Exception) { message = error.message.orEmpty() }
       finally { busy = false }
@@ -174,9 +214,47 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
       if (draft != null) skipDraft() else onBack()
     }
   }
+  if (sheetPreview) LedgerArchiveSheetPreview(exportRows, ::w, { sheetPreview = false }) {
+    sheetPreview = false
+    prepareExport(LedgerArchiveFormat.EXCEL)
+  }
+  preview?.let { shown ->
+    LedgerArchiveFilePreview(shown, ::w, ::closePreview, onDownload = if (busy) null else {
+      {
+        if (shown.temporary) {
+          chooseDownload(shown.file, shown.name, shown.mime)
+          preview = null
+        } else prepareExport(LedgerArchiveFormat.ORIGINALS, PickedLedgerArchive(shown.name, shown.mime, shown.file))
+      }
+    }, onShare = if (!shown.temporary || shown.mime != "image/png") null else {
+      {
+        runCatching {
+          val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", shown.file)
+          val intent = Intent(Intent.ACTION_SEND).setType(shown.mime).putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          intent.clipData = android.content.ClipData.newUri(context.contentResolver, shown.name, uri)
+          ThermalReceiptImage.shareTransactionImage(context, intent)
+          // Keep the shared file available until the receiving app has read it.
+          preview = null
+        }.onFailure { message = it.message.orEmpty() }
+      }
+    })
+  }
+  editingEntry?.let { entry -> EditLedgerArchiveEntry(entry.row, ::w, { if (!busy) editingEntry = null }) {
+    changeEntry(entry, it)
+  } }
+  deletingEntry?.let { entry ->
+    AlertDialog(onDismissRequest = { if (!busy) deletingEntry = null },
+      title = { Text(w("Delete this entry?", "یہ اندراج حذف کریں؟")) },
+      text = { Text(entry.row.item.ifBlank { entry.row.party }.ifBlank { entry.source.title }) },
+      dismissButton = { TextButton(onClick = { deletingEntry = null }, enabled = !busy) { Text(w("Cancel", "منسوخ")) } },
+      confirmButton = { TextButton(onClick = { changeEntry(entry, null) }, enabled = !busy) { Text(w("Delete", "حذف کریں")) } })
+  }
   val active = draft
   if (active != null) {
-    LedgerArchiveReview(active, busy, message, ::w, ::skipDraft) { rows ->
+    val sourceCanPreview = active.source.mime == "application/pdf" || active.source.mime.startsWith("image/")
+    LedgerArchiveReview(active, busy, message, ::w, ::skipDraft,
+      onPreview = if (sourceCanPreview) ({ preview = LedgerFilePreview(active.source.file, active.source.mime, active.source.name) }) else null) { rows ->
       busy = true
       viewModel.saveLedgerArchive(kind, active.id, active.source.name, active.source.mime, active.source.file.absolutePath,
         active.source.file.length(), rows) { error ->
@@ -213,8 +291,8 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
       if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
       if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodyMedium)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { prepareExport(LedgerArchiveFormat.PDF) }, enabled = entries.isNotEmpty() && !busy) { Text("PDF") }
-        OutlinedButton(onClick = { prepareExport(LedgerArchiveFormat.EXCEL) }, enabled = entries.isNotEmpty() && !busy) { Text("Excel") }
+        OutlinedButton(onClick = { prepareExport(LedgerArchiveFormat.PDF) }, enabled = entries.isNotEmpty() && !busy) { Text(w("Preview PDF", "PDF دیکھیں")) }
+        OutlinedButton(onClick = { sheetPreview = true }, enabled = entries.isNotEmpty() && !busy) { Text(w("Preview Excel", "ایکسل دیکھیں")) }
         OutlinedButton(onClick = { prepareExport(LedgerArchiveFormat.IMAGES) }, enabled = entries.isNotEmpty() && !busy) {
           Text(w("Receipt images (ZIP)", "رسید تصاویر (ZIP)"))
         }
@@ -234,6 +312,10 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
           FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = {
               try {
+                if (mime == "application/pdf" || mime.startsWith("image/")) {
+                  preview = LedgerFilePreview(file, mime, source.title)
+                  return@TextButton
+                }
                 val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                   .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), w("Open uploaded file", "اصل فائل کھولیں")))
@@ -248,6 +330,9 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
               if (existing.isNotEmpty()) draft = LedgerArchiveDraft(picked, source.id, existing)
               else parse(picked, source.id)
             }, enabled = file.isFile && !busy) { Text(w("Read / edit entries", "اندراجات پڑھیں / بدلیں")) }
+            if (writable && ArchivedLedger.entries(source).isNotEmpty()) TextButton(onClick = {
+              parse(PickedLedgerArchive(source.title, mime, file), source.id)
+            }, enabled = file.isFile && !busy) { Text(w("Read again", "دوبارہ پڑھیں")) }
           }
         }
       }
@@ -256,32 +341,23 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(w("Find name or item", "نام یا سامان تلاش کریں")) })
         if (shown.isEmpty()) Text(w("No matching uploaded entries.", "کوئی متعلقہ اندراج موجود نہیں۔"))
       }
-      for ((_, ledger) in shown.toSortedMap()) {
+      for ((partyKey, ledger) in shown.toSortedMap()) {
         val party = ledger.first().row.party.ifBlank { w("Unassigned name", "نام درج نہیں") }
-        item { Text(party, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-        itemsIndexed(ledger, key = { _, entry -> "${entry.source.id}-${entry.index}" }) { _, entry ->
-          val row = entry.row
-          Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text(row.item.ifBlank { entry.source.title }, fontWeight = FontWeight.SemiBold)
-              Text(listOf(row.date, row.amount, row.direction).filter(String::isNotBlank).joinToString("  •  "))
-              Text(entry.source.title, style = MaterialTheme.typography.bodySmall)
-              TextButton(onClick = {
-                busy = true
-                scope.launch {
-                  try {
-                    val intent = withContext(Dispatchers.IO) {
-                      ThermalReceiptImage.singleTransactionReceiptIntent(context, "$section " + w("Archived Receipt", "پرانے ریکارڈ کی رسید"),
-                        receiptContent(entry, state), state.businessProfile)
-                    }
-                    ThermalReceiptImage.shareTransactionImage(context, intent)
-                  } catch (cancelled: CancellationException) { throw cancelled }
-                  catch (error: Exception) { message = error.message.orEmpty() }
-                  finally { busy = false }
-                }
-              }, enabled = !busy) { Text(w("Share receipt image", "رسید کی تصویر شیئر کریں")) }
-            }
+        val expanded = expandedParties[partyKey] ?: (shown.size == 1 || query.isNotBlank())
+        item(key = "party-$partyKey") {
+          FilledTonalButton({ expandedParties[partyKey] = !expanded }, Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Person, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(party, Modifier.weight(1f))
+            Text(ledger.size.toString())
+            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
           }
+        }
+        if (expanded) itemsIndexed(ledger, key = { _, entry -> "${entry.source.id}-${entry.index}" }) { _, entry ->
+          LedgerEntryCard(entry.row, entry.source.title, ::w,
+            onEdit = if (writable && !busy) ({ editingEntry = entry }) else null,
+            onDelete = if (writable && !busy) ({ deletingEntry = entry }) else null,
+            onReceipt = if (!busy) ({ showReceipt(entry) }) else null)
         }
       }
     }
@@ -290,10 +366,20 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
 
 @Composable
 private fun LedgerArchiveReview(draft: LedgerArchiveDraft, busy: Boolean, message: String, w: (String, String) -> String,
-  onBack: () -> Unit, onSave: (List<ArchivedLedgerRow>) -> Unit) {
+  onBack: () -> Unit, onPreview: (() -> Unit)?, onSave: (List<ArchivedLedgerRow>) -> Unit) {
   val rows = remember(draft) { mutableStateListOf<ArchivedLedgerRow>().apply { addAll(draft.rows) } }
-  var party by remember(draft) { mutableStateOf("") }
-  var item by remember(draft) { mutableStateOf("") }
+  var editing by remember(draft) { mutableStateOf<Int?>(null) }
+  var deleting by remember(draft) { mutableStateOf<Int?>(null) }
+  editing?.let { index -> EditLedgerArchiveEntry(rows[index], w, { editing = null }) {
+    rows[index] = it
+    editing = null
+  } }
+  deleting?.let { index ->
+    AlertDialog(onDismissRequest = { deleting = null }, title = { Text(w("Remove this draft entry?", "یہ اندراج ہٹائیں؟")) },
+      text = { Text(rows[index].item.ifBlank { rows[index].party }) },
+      dismissButton = { TextButton(onClick = { deleting = null }) { Text(w("Cancel", "منسوخ")) } },
+      confirmButton = { TextButton(onClick = { rows.removeAt(index); deleting = null }) { Text(w("Remove", "ہٹا دیں")) } })
+  }
   PremiumPage(w("Review uploaded entries", "اپ لوڈ شدہ اندراجات کا جائزہ"), draft.source.name, Icons.Default.FolderOpen,
     footer = {
       Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -305,28 +391,23 @@ private fun LedgerArchiveReview(draft: LedgerArchiveDraft, busy: Boolean, messag
     }) {
     item {
       if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Text(w("Check recognized names and amounts. Uploaded entries stay in archive history.", "پہچانے گئے نام اور رقم چیک کریں۔ یہ اندراجات آرکائیو میں رہیں گے۔"))
-      OutlinedTextField(party, { party = it }, Modifier.fillMaxWidth(), label = { Text(w("Name for blank rows", "خالی قطاروں کے لیے نام")) })
-      OutlinedTextField(item, { item = it }, Modifier.fillMaxWidth(), label = { Text(w("Item for blank rows", "خالی قطاروں کے لیے سامان")) })
-      TextButton(onClick = {
-        rows.indices.forEach { i -> rows[i] = rows[i].copy(party = rows[i].party.ifBlank { party.trim() }, item = rows[i].item.ifBlank { item.trim() }) }
-      }) { Text(w("Fill blank fields", "خالی خانے پُر کریں")) }
-    }
-    itemsIndexed(rows) { index, row ->
-      Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(10.dp)) {
-          Text(w("Entry ${index + 1}", "اندراج ${index + 1}"), fontWeight = FontWeight.Bold)
-          OutlinedTextField(row.party, { rows[index] = row.copy(party = it) }, Modifier.fillMaxWidth(), label = { Text(w("Name / party", "نام / پارٹی")) })
-          OutlinedTextField(row.item, { rows[index] = row.copy(item = it) }, Modifier.fillMaxWidth(), label = { Text(w("Item / details", "سامان / تفصیل")) })
-          OutlinedTextField(row.date, { rows[index] = row.copy(date = it) }, Modifier.fillMaxWidth(), label = { Text(w("Date", "تاریخ")) })
-          OutlinedTextField(row.amount, { rows[index] = row.copy(amount = it) }, Modifier.fillMaxWidth(), label = { Text(w("Amount", "رقم")) })
-          OutlinedTextField(row.direction, { rows[index] = row.copy(direction = it) }, Modifier.fillMaxWidth(), label = { Text(w("Type", "قسم")) })
-          TextButton(onClick = { rows.removeAt(index) }) { Text(w("Remove entry", "اندراج ہٹائیں")) }
-        }
+      Text(w("${rows.size} entries · Check names, items and amounts before saving.",
+        "${rows.size} اندراجات · محفوظ کرنے سے پہلے نام، آئٹم اور رقم چیک کریں۔"), style = MaterialTheme.typography.bodySmall)
+      if (onPreview != null) OutlinedButton(onClick = onPreview) {
+        Icon(Icons.Default.Visibility, null, Modifier.size(17.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(w("Preview original file", "اصل فائل دیکھیں"))
       }
     }
+    itemsIndexed(rows) { index, row ->
+      LedgerEntryCard(row, "", w, onEdit = if (busy) null else ({ editing = index }),
+        onDelete = if (busy) null else ({ deleting = index }))
+    }
     item {
-      TextButton(onClick = { rows.add(ArchivedLedgerRow()) }, enabled = rows.size < 2500) { Text(w("Add another entry", "مزید اندراج شامل کریں")) }
+      TextButton(onClick = { rows.add(ArchivedLedgerRow()); editing = rows.lastIndex }, enabled = rows.size < 2500 && !busy) {
+        Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+        Text(w("Add another entry", "مزید اندراج شامل کریں"))
+      }
     }
   }
 }

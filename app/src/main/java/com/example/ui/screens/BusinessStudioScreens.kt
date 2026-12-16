@@ -752,6 +752,13 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
       OutlinedTextField(cardName, { cardName = it }, Modifier.fillMaxWidth(), label = { Text(w("Business name", "کاروبار کا نام")) })
       OutlinedTextField(cardOwner, { cardOwner = it }, Modifier.fillMaxWidth(), label = { Text(w("Name", "نام")) })
       OutlinedTextField(cardRole, { cardRole = it }, Modifier.fillMaxWidth(), label = { Text(w("Job title", "عہدہ")) })
+      Text(w("Contact printed on this card", "کارڈ پر دکھائی دینے والا رابطہ"), fontWeight = FontWeight.SemiBold)
+      OutlinedTextField(cardEmail, { cardEmail = it }, Modifier.fillMaxWidth(),
+        label = { Text(w("Business email", "کاروباری ای میل")) }, singleLine = true)
+      OutlinedTextField(cardWebsite, { cardWebsite = it }, Modifier.fillMaxWidth(),
+        label = { Text(w("Website / social link", "ویب سائٹ / سوشل لنک")) }, singleLine = true)
+      FilterChip(cardContactIcons, { cardContactIcons = !cardContactIcons },
+        label = { Text(w("Contact icons", "رابطہ آئیکنز")) })
       OutlinedTextField(cardPhone, { cardPhone = it }, Modifier.fillMaxWidth(), label = { Text(w("Phone", "فون")) })
       OutlinedTextField(cardAddress, { cardAddress = it }, Modifier.fillMaxWidth(), label = { Text(w("Address", "پتہ")) })
       OutlinedTextField(cardTagline, { cardTagline = it }, Modifier.fillMaxWidth(), label = { Text(w("Tagline", "تعارف")) })
@@ -759,14 +766,14 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         OutlinedButton(onClick = { cardLogoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text(w("Logo", "لوگو")) }
         OutlinedButton(onClick = { cardPhotoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text(w("Photo", "تصویر")) }
       }
-      OutlinedTextField(cardEmail, { cardEmail = it }, Modifier.fillMaxWidth(),
-        label = { Text(w("Business email", "کاروباری ای میل")) }, singleLine = true)
-      OutlinedTextField(cardWebsite, { cardWebsite = it }, Modifier.fillMaxWidth(),
-        label = { Text(w("Website / social link", "ویب سائٹ / سوشل لنک")) }, singleLine = true)
-      FilterChip(cardContactIcons, { cardContactIcons = !cardContactIcons },
-        label = { Text(w("Contact icons", "رابطہ آئیکنز")) })
     } else {
       Text(w("Business contact on document", "دستاویز پر کاروباری رابطہ"), fontWeight = FontWeight.Bold)
+      TextButton(onClick = {
+        if (documentPhone.isBlank()) documentPhone = StudioCardSample.phone
+        if (documentEmail.isBlank()) documentEmail = StudioCardSample.email
+        if (documentWebsite.isBlank()) documentWebsite = StudioCardSample.website
+        if (documentAddress.isBlank()) documentAddress = StudioCardSample.address
+      }) { Text(w("Fill blank contact fields with sample details", "خالی رابطہ خانے نمونے سے پُر کریں")) }
       OutlinedTextField(documentPhone, { documentPhone = it }, Modifier.fillMaxWidth(), label = { Text(w("Business phone", "کاروباری فون")) })
       OutlinedTextField(documentEmail, { documentEmail = it }, Modifier.fillMaxWidth(), label = { Text(w("Business email", "کاروباری ای میل")) })
       OutlinedTextField(documentWebsite, { documentWebsite = it }, Modifier.fillMaxWidth(), label = { Text(w("Website", "ویب سائٹ")) })
@@ -895,12 +902,21 @@ fun BusinessDocumentStudioScreen(state: FinanceUiState, initialKind: String = "I
         }
       } }
       if (studioTab == "DESIGN") {
+        val missingEmail = if (card) cardEmail.isBlank() else documentEmail.isBlank()
+        val missingWebsite = if (card) cardWebsite.isBlank() else documentWebsite.isBlank()
+        OutlinedButton(onClick = { studioTab = "EDIT" }, modifier = Modifier.fillMaxWidth()) {
+          val missing = listOfNotNull(w("email", "ای میل").takeIf { missingEmail },
+            w("website", "ویب سائٹ").takeIf { missingWebsite }).joinToString(" / ")
+          Text(if (missing.isBlank()) w("Edit contact details", "رابطہ تبدیل کریں")
+            else w("Add $missing", "$missing شامل کریں"))
+        }
         if (loadingReference) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (imported.isNotEmpty()) {
           Text(w("Imported artwork and editable text", "درآمد شدہ آرٹ ورک اور قابلِ ترمیم متن"),
             style = MaterialTheme.typography.labelLarge)
           val contactPage = base.indexOfFirst { page -> page.document.elements.any { it.id == REFERENCE_BACKGROUND } }
-          val contactLayers = businessPages.first().document.elements.filter { layer ->
+          val contactLayers = (if (card && businessPages.first().document.elements.none { it.id == "phone" || it.id == "email" || it.id == "website" })
+            businessPages.last() else businessPages.first()).document.elements.filter { layer ->
             layer.id.startsWith("issuer-") || layer.id in setOf("phone", "email", "website", "address",
               "phone-icon", "email-icon", "website-icon", "address-icon", "phone-disc", "email-disc",
               "website-disc", "address-disc", "phone-label", "email-label", "website-label", "address-label")

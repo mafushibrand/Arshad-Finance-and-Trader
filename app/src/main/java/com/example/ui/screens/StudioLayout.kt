@@ -84,7 +84,7 @@ internal object StudioLayouts {
         shape("front-band", 0f, .84f, 1f, .16f, theme.start)
         shape("front-band-accent", .70f, .84f, .30f, .16f, theme.accent)
       } else if (darkFront) {
-        shape("front-ink", 0f, 0f, 1f, 1f, theme.start)
+        paperColor = theme.start.toLong() and 0xFFFFFFFFL
         shape("front-edge", .96f, 0f, .04f, 1f, theme.accent)
         if (ribbon) shape("front-band", 0f, .89f, .96f, .11f, theme.end)
       } else if (split) {
@@ -127,7 +127,17 @@ internal object StudioLayouts {
       }
       shape("back-rule", detailsLeft, .285f, .09f, .012f, theme.accent)
       text("back-name", name, detailsLeft, .105f, .55f, .16f, 21f, INK.toInt(), bold = true)
-      text("contact", contact, detailsLeft, .34f, .54f, .55f, 15f, MUTED.toInt(), StudioElementKind.CONTACT)
+      val values = fields?.let { StudioContactBlock(it.phone, it.email, it.website, it.address).rows() }
+      if (values.isNullOrEmpty()) {
+        text("contact", contact, detailsLeft, .34f, .54f, .55f, 13f, INK.toInt(), StudioElementKind.CONTACT)
+      } else values.forEachIndexed { index, (icon, value) ->
+        val y = .365f + index * .108f
+        val id = when (icon) { "web" -> "website"; "pin" -> "address"; else -> icon }
+        val icons = fields?.showIcons != false
+        val offset = if (icons) .054f else 0f
+        if (icons) shape("$id-icon", detailsLeft, y, .035f, .062f, theme.accent, "card-$icon")
+        text(id, value, detailsLeft + offset, y, .49f - offset, .082f, 12f, INK.toInt(), StudioElementKind.CONTACT)
+      }
       elements.add(StudioElement("qr", StudioElementKind.QR, qr, x = qrLeft, y = .26f, width = .225f, height = .40f, zIndex = elements.size))
       text("scan", if (urdu) "رابطہ محفوظ کریں" else "Save contact", qrLeft, .70f, .225f, .08f, 10f, MUTED.toInt())
     }
@@ -287,8 +297,9 @@ internal object StudioLayouts {
     val accent: Int
   ) {
     val elements = mutableListOf<StudioElement>()
+    var paperColor = PAPER
     fun page(rows: List<List<String>> = emptyList()) =
-      StudioLayoutPage(StudioCanvasDocument(kind, side, width, height, PAPER, elements.map(StudioElement::normalized)), rows, accent)
+      StudioLayoutPage(StudioCanvasDocument(kind, side, width, height, paperColor, elements.map(StudioElement::normalized)), rows, accent)
     fun shape(id: String, x: Float, y: Float, w: Float, h: Float, color: Int, form: String = "") {
       // Hairlines are allowed in the template. Interactive resizing still has a usable minimum.
       elements.add(StudioElement(id, StudioElementKind.SHAPE, form, x = x, y = y, width = w, height = h, color = color.toLong(), zIndex = elements.size))

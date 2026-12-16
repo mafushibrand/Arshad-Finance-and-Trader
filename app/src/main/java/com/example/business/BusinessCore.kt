@@ -208,6 +208,18 @@ class BusinessCore(private val db: FinanceDatabase) {
     else dao.update(previous.copy(payload = payload, updatedAt = System.currentTimeMillis()))
   }
 
+  suspend fun changeArchivedLedgerEntry(kind: String, sourceId: String, index: Int,
+    expected: ArchivedLedgerRow, replacement: ArchivedLedgerRow?) = db.withTransaction {
+    val dao = db.businessDao()
+    val source = requireNotNull(dao.record(sourceId)) { "Archived file no longer exists" }
+    require(source.kind == kind && !source.archived)
+    val entries = ArchivedLedger.entries(source).toMutableList()
+    require(entries.getOrNull(index) == expected) { "This entry changed. Open the latest version and try again." }
+    if (replacement == null) entries.removeAt(index) else entries[index] = replacement
+    val payload = JSONObject(source.payload).put("entries", ArchivedLedger.encode(entries))
+    dao.update(source.copy(payload = payload.toString(), updatedAt = System.currentTimeMillis()))
+  }
+
   private suspend fun audit(action: String, id: String, actor: String) { db.businessDao().insert(BusinessRecord(kind="AUDIT",title=action,party=id,createdBy=actor,status="RECORDED")) }
   suspend fun complete(id: String, actor: String) = db.withTransaction {
     val record = db.businessDao().record(id) ?: error("Record no longer exists")

@@ -135,6 +135,57 @@ internal fun StudioCanvasEditor(
     editingText?.let { change(it.copy(text = textDraft), "text") }
     editingText = null
   }
+  if (crop == null) {
+    OutlinedButton(onClick = {
+      applyPendingText()
+      selectedId = ""
+      backgroundHex = "#%06X".format(java.util.Locale.ROOT, page.document.backgroundColor and 0xFFFFFFL)
+      backgroundControls = !backgroundControls
+    }) { Text(w("Background & color", "پس منظر اور رنگ")) }
+    if (backgroundControls) {
+      val entered = backgroundHex.trim().removePrefix("#")
+      val color = entered.takeIf { it.length == 6 }?.toLongOrNull(16)?.takeIf { it >= 0L }?.or(0xFF000000L)
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(0xFFFFFFFFL to w("White background", "سفید پس منظر"),
+          0xFFF4EBDD to w("Ivory background", "آئیوری پس منظر"),
+          0xFFE0F0FF to w("Sky background", "آسمانی پس منظر"),
+          0xFF142335L to w("Navy background", "نیوی پس منظر")).forEach { (swatch, title) ->
+          IconButton(onClick = {
+            backgroundHex = "#%06X".format(java.util.Locale.ROOT, swatch and 0xFFFFFFL)
+            onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, swatch))
+          }, modifier = Modifier.size(40.dp).semantics { contentDescription = title }) {
+            Box(Modifier.size(24.dp).background(Color(swatch), CircleShape)
+              .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+          }
+        }
+      }
+      OutlinedTextField(backgroundHex, { backgroundHex = it.take(7) }, Modifier.fillMaxWidth(),
+        label = { Text(w("Background color (#RRGGBB)", "پس منظر کا رنگ (#RRGGBB)")) }, singleLine = true)
+      FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton(onClick = {
+          if (color != null) onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, color))
+        }, enabled = color != null) { Text(w("Apply color", "رنگ لگائیں")) }
+        TextButton(onClick = {
+          onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, null))
+          backgroundHex = "#%06X".format(java.util.Locale.ROOT, sheet.document.backgroundColor and 0xFFFFFFL)
+        }) { Text(w("Original color", "اصل رنگ")) }
+        TextButton(onClick = {
+          pickingBackground = true
+          imagePicker.launch("image/*")
+        }) { Text(w("Upload background image", "پس منظر کی تصویر اپ لوڈ کریں")) }
+        val artwork = page.document.elements.firstOrNull { it.id == REFERENCE_BACKGROUND }
+        if (artwork != null) TextButton(onClick = { change(artwork.copy(visible = !artwork.visible), "visible") }) {
+          Text(if (artwork.visible) w("Hide reference artwork", "نمونے کی تصویر چھپائیں")
+            else w("Show reference artwork", "نمونے کی تصویر دکھائیں"))
+        }
+        val background = page.document.elements.firstOrNull { it.id == STUDIO_BACKGROUND_IMAGE && it.visible }
+        if (background != null) TextButton(onClick = { change(background.copy(visible = false), "visible") }) {
+          Text(w("Remove background image", "پس منظر کی تصویر ہٹائیں"))
+        }
+      }
+    }
+  }
+
   val timeline = history[pageKey]
   FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
     TextButton(onClick = { editingText = null; onHistoryStep(pageKey, false) }, enabled = timeline?.canUndo == true) {
@@ -264,51 +315,6 @@ internal fun StudioCanvasEditor(
             if (element.visible) openText(element)
           }
         )
-      }
-    }
-  }
-  if (crop == null) {
-    OutlinedButton(onClick = {
-      applyPendingText()
-      selectedId = ""
-      backgroundHex = "#%06X".format(java.util.Locale.ROOT, page.document.backgroundColor and 0xFFFFFFL)
-      backgroundControls = !backgroundControls
-    }) { Text(w("Background", "پس منظر")) }
-    if (backgroundControls) {
-      val entered = backgroundHex.trim().removePrefix("#")
-      val color = entered.takeIf { it.length == 6 }?.toLongOrNull(16)?.takeIf { it >= 0L }?.or(0xFF000000L)
-      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(0xFFFFFFFFL to w("White background", "سفید پس منظر"),
-          0xFFF4EBDD to w("Ivory background", "آئیوری پس منظر"),
-          0xFFE0F0FF to w("Sky background", "آسمانی پس منظر"),
-          0xFF142335L to w("Navy background", "نیوی پس منظر")).forEach { (swatch, title) ->
-          IconButton(onClick = {
-            backgroundHex = "#%06X".format(java.util.Locale.ROOT, swatch and 0xFFFFFFL)
-            onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, swatch))
-          }, modifier = Modifier.size(40.dp).semantics { contentDescription = title }) {
-            Box(Modifier.size(24.dp).background(Color(swatch), CircleShape)
-              .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
-          }
-        }
-      }
-      OutlinedTextField(backgroundHex, { backgroundHex = it.take(7) }, Modifier.fillMaxWidth(),
-        label = { Text(w("Background color (#RRGGBB)", "پس منظر کا رنگ (#RRGGBB)")) }, singleLine = true)
-      FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        TextButton(onClick = {
-          if (color != null) onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, color))
-        }, enabled = color != null) { Text(w("Apply color", "رنگ لگائیں")) }
-        TextButton(onClick = {
-          onEdit(pageKey, StudioLayoutEdits.backgroundColor(raw, null))
-          backgroundHex = "#%06X".format(java.util.Locale.ROOT, sheet.document.backgroundColor and 0xFFFFFFL)
-        }) { Text(w("Original color", "اصل رنگ")) }
-        TextButton(onClick = {
-          pickingBackground = true
-          imagePicker.launch("image/*")
-        }) { Text(w("Upload background image", "پس منظر کی تصویر اپ لوڈ کریں")) }
-        val background = page.document.elements.firstOrNull { it.id == STUDIO_BACKGROUND_IMAGE && it.visible }
-        if (background != null) TextButton(onClick = { change(background.copy(visible = false), "visible") }) {
-          Text(w("Remove background image", "پس منظر کی تصویر ہٹائیں"))
-        }
       }
     }
   }

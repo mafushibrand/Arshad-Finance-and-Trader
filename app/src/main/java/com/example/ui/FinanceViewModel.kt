@@ -728,9 +728,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     viewModelScope.launch { try { requireBusinessAccess(); require(ownerVerified && _userRole.value == UserRole.OWNER) { "Owner access required / مالک کی رسائی ضروری ہے" }; businessCore.action(); done(null) } catch(error: Exception) { if(error is kotlinx.coroutines.CancellationException) throw error; done(error.message ?: "Unable to save") } }
   }
   fun saveLedgerArchive(kind: String, id: String?, name: String, mime: String, path: String,
-    size: Long, entries: List<com.example.business.ArchivedLedgerRow>, done: (String?) -> Unit) {
+    size: Long, entries: List<com.example.business.ArchivedLedgerRow>, done: (String?) -> Unit) =
+    ledgerArchiveAction(kind, { saveLedgerArchive(kind, id, name, mime, path, size, entries,
+      if (kind == com.example.business.ArchivedLedger.PERSONAL) "personal" else _userRole.value.name.lowercase()) }, done)
+
+  fun changeArchivedLedgerEntry(kind: String, sourceId: String, index: Int,
+    expected: com.example.business.ArchivedLedgerRow, replacement: com.example.business.ArchivedLedgerRow?, done: (String?) -> Unit) =
+    ledgerArchiveAction(kind, { changeArchivedLedgerEntry(kind, sourceId, index, expected, replacement) }, done)
+
+  private fun ledgerArchiveAction(kind: String, action: suspend com.example.business.BusinessCore.() -> Unit,
+    done: (String?) -> Unit) {
     if (kind != com.example.business.ArchivedLedger.PERSONAL) {
-      businessAction({ saveLedgerArchive(kind, id, name, mime, path, size, entries, _userRole.value.name.lowercase()) }, done)
+      businessAction(action, done)
       return
     }
     viewModelScope.launch {
@@ -738,7 +747,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val state = uiState.value
         require(state.userAccount.isLoggedIn && state.userAccount.hasSelectedMode &&
           (state.appMode == AppMode.PERSONAL_KHATA || !state.subscriptionState.hasBusinessAccess))
-        businessCore.saveLedgerArchive(kind, id, name, mime, path, size, entries, "personal")
+        businessCore.action()
         done(null)
       } catch (error: Exception) {
         if (error is kotlinx.coroutines.CancellationException) throw error

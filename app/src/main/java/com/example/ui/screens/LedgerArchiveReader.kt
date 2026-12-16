@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import android.util.Xml
 import com.example.business.ArchivedLedger
 import com.example.business.ArchivedLedgerRow
+import com.example.business.ArchivedReceiptReader
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.InputStream
@@ -102,17 +103,7 @@ internal object LedgerArchiveReader {
     }
     val parsed = ArchivedLedger.rows(cells)
     if (parsed.any { it.party.isNotBlank() }) return parsed.filter { it.party.isNotBlank() || it.amount.isNotBlank() }
-    fun firstLabel(pattern: String): String = lines.firstNotNullOfOrNull {
-      Regex("^($pattern)\\s*[:#-]\\s*(.+)$", RegexOption.IGNORE_CASE).find(it.text.trim())?.groupValues?.get(2)
-    }.orEmpty()
-    val party = firstLabel("name|party|customer|supplier")
-    val amount = firstLabel("amount|grand total|total")
-    val date = firstLabel("date")
-    if (party.isNotBlank() || amount.isNotBlank()) {
-      val description = firstLabel("item|description|particulars|details|note")
-      return listOf(ArchivedLedgerRow(party, description.ifBlank { lines.joinToString("\n") { it.text } }, date, amount))
-    }
-    return listOf(ArchivedLedgerRow(item = lines.joinToString("\n") { it.text }))
+    return ArchivedReceiptReader.read(cells.map { it.joinToString(" ") })
   }
 
   private fun workbook(file: File): List<ArchivedLedgerRow> = ZipFile(file).use { zip ->
