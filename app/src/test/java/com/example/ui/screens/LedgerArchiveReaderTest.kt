@@ -32,7 +32,7 @@ class LedgerArchiveReaderTest {
       file.writeBytes(ReportExportFormat.xlsx(listOf(
         listOf("Name", "Item", "Date", "Amount", "Type"),
         listOf("Amina", "Order", "2026-12-15", "400", "Received"),
-        listOf("Amina", "Return", "2026-12-16", "25.5", "Paid")
+        listOf("Amina", "Return", "46372", "25.5", "Paid")
       )))
       assertEquals(listOf(
         ArchivedLedgerRow("Amina", "Order", "2026-12-15", "400.0", "Received"),

@@ -3,6 +3,7 @@ package com.example.business
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import java.time.LocalDate
 
 data class ArchivedLedgerRow(
   val party: String = "", val item: String = "", val date: String = "",
@@ -23,7 +24,7 @@ internal object ArchivedLedger {
   private val received = setOf("received", "credit", "cashin", "income", "وصول")
   private val paid = setOf("paid", "debit", "cashout", "expense", "ادا", "ادائیگی")
 
-  fun rows(cells: List<List<String>>): List<ArchivedLedgerRow> {
+  fun rows(cells: List<List<String>>, excelDatesFrom: LocalDate? = null): List<ArchivedLedgerRow> {
     var columns = emptyList<String>()
     var lastParty = ""
     return buildList {
@@ -43,7 +44,9 @@ internal object ArchivedLedger {
         if (key(party) in setOf("total", "grandtotal", "subtotal", "balance", "کل")) continue
         if (party.isNotBlank()) lastParty = party
         val item = field(items)
-        val date = field(dates)
+        val rawDate = field(dates)
+        val serial = rawDate.toDoubleOrNull()?.takeIf { it in 1.0..2958465.0 }?.toLong()
+        val date = if (serial != null && excelDatesFrom != null) excelDatesFrom.plusDays(serial).toString() else rawDate
         val amount = field(amounts)
         val cashIn = field(received).takeUnless { it.toDoubleOrNull() == 0.0 }.orEmpty()
         val cashOut = field(paid).takeUnless { it.toDoubleOrNull() == 0.0 }.orEmpty()

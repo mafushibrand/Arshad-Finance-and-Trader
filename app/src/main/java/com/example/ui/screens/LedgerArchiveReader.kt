@@ -11,6 +11,7 @@ import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.InputStream
 import java.util.Locale
+import java.time.LocalDate
 import java.util.zip.ZipFile
 
 internal data class PickedLedgerArchive(val name: String, val mime: String, val file: File)
@@ -129,11 +130,21 @@ internal object LedgerArchiveReader {
         }
       }
     }
+    val date1904 = zip.getEntry("xl/workbook.xml")?.let { entry ->
+      require(entry.size in 0..1_000_000) { "Excel workbook metadata is too large" }
+      zip.getInputStream(entry).use { input ->
+        val parser = xml(input)
+        while (parser.eventType != XmlPullParser.END_DOCUMENT &&
+          !(parser.eventType == XmlPullParser.START_TAG && parser.name == "workbookPr")) parser.next()
+        parser.eventType != XmlPullParser.END_DOCUMENT && parser.getAttributeValue(null, "date1904") in setOf("1", "true")
+      }
+    } == true
+    val dateOrigin = if (date1904) LocalDate.of(1904, 1, 1) else LocalDate.of(1899, 12, 30)
     val sheets = zip.entries().asSequence().filter { it.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml")) }.toList()
     require(sheets.isNotEmpty()) { "No readable Excel worksheets were found" }
     sheets.flatMap { entry ->
       require(entry.size in 0..16_000_000) { "Excel worksheet is too large" }
-      zip.getInputStream(entry).use { input -> ArchivedLedger.rows(sheet(xml(input), shared)) }
+      zip.getInputStream(entry).use { input -> ArchivedLedger.rows(sheet(xml(input), shared), dateOrigin) }
     }
   }
 

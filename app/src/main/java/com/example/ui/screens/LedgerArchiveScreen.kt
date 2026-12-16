@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -60,21 +61,17 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
   }
   var draft by remember { mutableStateOf<LedgerArchiveDraft?>(null) }
   var query by rememberSaveable { mutableStateOf("") }
-  var selectedSource by rememberSaveable { mutableStateOf("") }
   var showSources by rememberSaveable { mutableStateOf(false) }
   var busy by remember { mutableStateOf(false) }
   var message by remember { mutableStateOf("") }
   var pendingDownload by rememberSaveable { mutableStateOf("") }
+  val uploadQueue = remember { mutableStateListOf<Uri>() }
   fun discardDraft() {
     draft?.takeIf { it.id == null }?.source?.file?.delete()
     draft = null
   }
-  BackHandler {
-    if (!busy) {
-      if (draft != null) discardDraft() else onBack()
-    }
-  }
-  val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+  val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
+    val uri = answer.data?.data
     val prepared = pendingDownload.takeIf(String::isNotBlank)?.let(::File)
     pendingDownload = ""
     if (prepared != null) scope.launch {
@@ -93,7 +90,7 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
       finally { prepared.delete(); busy = false }
     }
   }
-  fun prepareExport(format: LedgerArchiveFormat, single: File? = null) {
+  fun prepareExport(format: LedgerArchiveFormat, single: PickedLedgerArchive? = null) {
     if (busy) return
     busy = true
     scope.launch {
@@ -104,7 +101,7 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
           val result = File.createTempFile("$title-", ".${format.suffix}", folder)
           try {
             when {
-              single != null -> single.copyTo(result, overwrite = true)
+              single != null -> single.file.copyTo(result, overwrite = true)
               format == LedgerArchiveFormat.ORIGINALS -> originalFilesZip(result, sources)
               format == LedgerArchiveFormat.IMAGES -> archiveImagesZip(context, result, entries, state, section)
               else -> {
@@ -120,7 +117,11 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
           } catch (error: Exception) { result.delete(); throw error }
         }
         pendingDownload = file.absolutePath
-        saveFile.launch(if (single != null) selectedSource.ifBlank { single.name } else "$title-${format.name.lowercase()}.${format.suffix}")
+        val name = single?.name?.substringAfterLast('/')?.substringAfterLast('\\')
+          ?: "$title-${format.name.lowercase()}.${format.suffix}"
+        saveFile.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+          .setType(single?.mime?.ifBlank { "application/octet-stream" } ?: format.mime)
+          .putExtra(Intent.EXTRA_TITLE, name))
       } catch (cancelled: CancellationException) { throw cancelled }
       catch (error: Exception) { message = error.message.orEmpty() }
       finally { busy = false }
@@ -142,21 +143,40 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
       } finally { busy = false }
     }
   }
-  val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-    if (uri != null && writable && !busy) {
-      busy = true
-      scope.launch {
+  fun nextUpload() {
+    if (uploadQueue.isEmpty()) return
+    busy = true
+    scope.launch {
+      while (uploadQueue.isNotEmpty()) {
+        val next = uploadQueue.removeAt(0)
         try {
-          val source = withContext(Dispatchers.IO) { LedgerArchiveReader.copy(context, uri) }
+          val source = withContext(Dispatchers.IO) { LedgerArchiveReader.copy(context, next) }
           parse(source, null)
+          return@launch
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { message = error.message.orEmpty(); busy = false }
+        catch (error: Exception) { message = error.message.orEmpty() }
       }
+      busy = false
+    }
+  }
+  val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    if (uris.isNotEmpty() && writable && !busy) {
+      uploadQueue.addAll(uris)
+      nextUpload()
+    }
+  }
+  fun skipDraft() {
+    discardDraft()
+    nextUpload()
+  }
+  BackHandler {
+    if (!busy) {
+      if (draft != null) skipDraft() else onBack()
     }
   }
   val active = draft
   if (active != null) {
-    LedgerArchiveReview(active, busy, message, ::w, ::discardDraft) { rows ->
+    LedgerArchiveReview(active, busy, message, ::w, ::skipDraft) { rows ->
       busy = true
       viewModel.saveLedgerArchive(kind, active.id, active.source.name, active.source.mime, active.source.file.absolutePath,
         active.source.file.length(), rows) { error ->
@@ -165,6 +185,7 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
           draft = null
           showSources = false
           message = w("Uploaded records saved", "اپ لوڈ شدہ ریکارڈ محفوظ ہو گیا")
+          nextUpload()
         } else message = error
       }
     }
@@ -173,7 +194,7 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
   val shown = entries.filter { entry ->
     val row = entry.row
     query.isBlank() || listOf(row.party, row.item, row.date, row.amount, entry.source.title).any { it.contains(query, true) }
-  }.groupBy { it.row.party.ifBlank { w("Unassigned name", "نام درج نہیں") } }
+  }.groupBy { it.row.party.trim().lowercase(Locale.ROOT) }
   PremiumPage(w("$section uploaded history", "$section اپ لوڈ شدہ ریکارڈ"),
     w("Review entries, open receipts and save downloads", "اندراجات، رسیدیں اور ڈاؤن لوڈ"), Icons.Default.FolderOpen,
     footer = { OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(12.dp)) {
@@ -184,7 +205,7 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
         if (writable) Button(onClick = { picker.launch(LedgerArchiveReader.mimeTypes) }, enabled = !busy) {
           Icon(Icons.Default.UploadFile, null)
           Spacer(Modifier.width(6.dp))
-          Text(w("Upload file", "فائل اپ لوڈ کریں"))
+          Text(w("Upload files", "فائلیں اپ لوڈ کریں"))
         }
         FilterChip(showSources, { showSources = !showSources }, { Text(w("Original files", "اصل فائلیں")) }, enabled = !busy)
       }
@@ -219,13 +240,7 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
               } catch (error: Exception) { message = error.message.orEmpty() }
             }, enabled = file.isFile && !busy) { Text(w("Open", "کھولیں")) }
             TextButton(onClick = {
-              selectedSource = source.title.substringAfterLast('/').substringAfterLast('\\')
-              val downloadFormat = when (mime) {
-                "application/pdf" -> LedgerArchiveFormat.PDF
-                LedgerArchiveReader.XLSX -> LedgerArchiveFormat.EXCEL
-                else -> LedgerArchiveFormat.ORIGINALS
-              }
-              prepareExport(downloadFormat, file)
+              prepareExport(LedgerArchiveFormat.ORIGINALS, PickedLedgerArchive(source.title, mime, file))
             }, enabled = file.isFile && !busy) { Text(w("Download", "ڈاؤن لوڈ")) }
             if (writable) TextButton(onClick = {
               val picked = PickedLedgerArchive(source.title, mime, file)
@@ -241,7 +256,8 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(w("Find name or item", "نام یا سامان تلاش کریں")) })
         if (shown.isEmpty()) Text(w("No matching uploaded entries.", "کوئی متعلقہ اندراج موجود نہیں۔"))
       }
-      for ((party, ledger) in shown.toSortedMap(String.CASE_INSENSITIVE_ORDER)) {
+      for ((_, ledger) in shown.toSortedMap()) {
+        val party = ledger.first().row.party.ifBlank { w("Unassigned name", "نام درج نہیں") }
         item { Text(party, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         itemsIndexed(ledger, key = { _, entry -> "${entry.source.id}-${entry.index}" }) { _, entry ->
           val row = entry.row
