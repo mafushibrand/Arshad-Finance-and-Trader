@@ -107,18 +107,20 @@ class StudioReferenceAnalyzerTest {
         pages.forEachIndexed { index, page ->
           val preview = StudioLayoutDrawing.draw(context, page, urdu)
           val exported = context.contentResolver.openInputStream(pngs[index])!!.use { BitmapFactory.decodeStream(it) }
+          val printPage = Bitmap.createBitmap(preview.width, preview.height, Bitmap.Config.ARGB_8888)
           try {
-            assertTrue("$name $language page ${index + 1}", preview.sameAs(exported))
+            assertTrue("$name $language PNG page ${index + 1}", preview.sameAs(exported))
+            StudioLayoutDrawing.drawOnPrintPage(context, Canvas(printPage), page, urdu, printPage.width, printPage.height)
+            assertTrue("$name $language print drawing page ${index + 1}", preview.sameAs(printPage))
             val proof = File(output, "bilingual-$language-$name-${index + 1}.png")
             proof.outputStream().use { assertTrue(preview.compress(Bitmap.CompressFormat.PNG, 100, it)) }
           } finally {
+            printPage.recycle()
             exported.recycle()
             preview.recycle()
           }
         }
-        val pdf = StudioRenderer.writeLayoutExport(context, pages, "QA", png = false, card = card, urdu = urdu).single()
-        val pdfBytes = context.contentResolver.openInputStream(pdf)!!.use { it.readBytes() }
-        assertTrue(String(pdfBytes.take(5).toByteArray(), Charsets.US_ASCII).startsWith("%PDF"))
+
       }
     }
   }

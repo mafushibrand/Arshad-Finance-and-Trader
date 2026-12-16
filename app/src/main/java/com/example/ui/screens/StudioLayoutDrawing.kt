@@ -33,6 +33,20 @@ internal object StudioLayoutDrawing {
     return bitmap
   }
 
+  fun drawOnPrintPage(
+    context: Context, canvas: Canvas, page: StudioLayoutPage, urdu: Boolean, width: Int, height: Int
+  ) {
+    val doc = page.document
+    val scale = minOf(width.toFloat() / doc.pageWidth, height.toFloat() / doc.pageHeight)
+    canvas.drawColor(Color.WHITE)
+    val saved = canvas.save()
+    canvas.translate((width - doc.pageWidth * scale) / 2f, (height - doc.pageHeight * scale) / 2f)
+    canvas.scale(scale, scale)
+    canvas.clipRect(0, 0, doc.pageWidth, doc.pageHeight)
+    drawInto(context, canvas, page, urdu)
+    canvas.restoreToCount(saved)
+  }
+
   fun drawInto(context: Context, canvas: Canvas, page: StudioLayoutPage, urdu: Boolean) {
     val doc = page.document
     canvas.drawColor(doc.backgroundColor.toInt())

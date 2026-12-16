@@ -116,17 +116,8 @@ internal object StudioRenderer {
       val pdf = PdfDocument()
       try {
         pages.forEachIndexed { index, layout ->
-          val doc = layout.document
           val page = pdf.startPage(PdfDocument.PageInfo.Builder(width, height, index + 1).create())
-          val scale = minOf(width.toFloat() / doc.pageWidth, height.toFloat() / doc.pageHeight)
-          val canvas = page.canvas
-          canvas.drawColor(android.graphics.Color.WHITE)
-          canvas.save()
-          canvas.translate((width - doc.pageWidth * scale) / 2f, (height - doc.pageHeight * scale) / 2f)
-          canvas.scale(scale, scale)
-          canvas.clipRect(0, 0, doc.pageWidth, doc.pageHeight)
-          StudioLayoutDrawing.drawInto(context, canvas, layout, urdu)
-          canvas.restore()
+          StudioLayoutDrawing.drawOnPrintPage(context, page.canvas, layout, urdu, width, height)
           pdf.finishPage(page)
         }
         file.outputStream().use { pdf.writeTo(it) }
