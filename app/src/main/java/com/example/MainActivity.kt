@@ -119,13 +119,12 @@ fun FinanceApp(
   val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
   CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
     if (showOwnerPin && BuildConfig.OWNER_QA) {
-      com.example.ui.screens.OwnerQaPinDialog(
+      com.example.ui.screens.OwnerQaPinScreen(
         uiState.appLanguage == AppLanguage.URDU, viewModel.ownerPinConfigured(),
         onClose = { showOwnerPin = false },
         onOpen = { pin -> viewModel.openOwnerQaWorkspace(pin).also { if (it) { showOwnerPin = false; showFeatureTour = false } } }
       )
-    }
-    if (showClientProfile) {
+    } else if (showClientProfile) {
       androidx.activity.compose.BackHandler { showClientProfile = false }
       androidx.compose.material3.Surface(Modifier.fillMaxSize().statusBarsPadding()) {
         com.example.ui.screens.ClientProfileForm(uiState.userAccount, uiState.appLanguage == AppLanguage.URDU,
@@ -195,7 +194,7 @@ fun FinanceApp(
       )
     }
   }
-  if (developerConsole || showFeatureTour || showClientProfile || showFeatureAds && canEditFeatureAds) return
+  if (developerConsole || showFeatureTour || showClientProfile || showOwnerPin || showFeatureAds && canEditFeatureAds) return
 
   if(uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode &&
     (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess) && uiState.selectedTab != FinanceTab.DEVELOPER_CONSOLE) {

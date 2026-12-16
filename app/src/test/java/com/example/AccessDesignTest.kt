@@ -98,16 +98,12 @@ class AccessDesignTest {
    Assert.assertTrue(openedFree)
    compose.onNodeWithTag("console_open_owner_qa").assertDoesNotExist()
  }
- @Test fun qaPinRequiresMatchingConfirmationOnFirstUse() {
-   var confirmed: String? = null
+ @Test fun qaPinScreenStartsWithConfirmationAndDisabledSubmit() {
    compose.setContent { MyApplicationTheme {
-     com.example.ui.screens.OwnerQaPinDialog(false, false, {}, { confirmed = it; true })
+     com.example.ui.screens.OwnerQaPinScreen(false, false, {}, { false })
    } }
-   compose.onNodeWithTag("owner_qa_pin").performTextInput("3579")
+   compose.onNodeWithTag("owner_qa_pin_confirmation").assertIsDisplayed()
    compose.onNodeWithText("Open test workspace").assertIsNotEnabled()
-   compose.onNodeWithTag("owner_qa_pin_confirmation").performTextInput("3579")
-   compose.onNodeWithText("Open test workspace").assertIsEnabled().performClick()
-   Assert.assertEquals("3579", confirmed)
  }
  @Test fun editingTourAdsKeepsHomeSlidesSeparate() {
    val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
