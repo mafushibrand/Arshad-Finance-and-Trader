@@ -25,6 +25,13 @@ import java.io.File
 @Config(qualifiers=RobolectricDeviceQualifiers.Pixel8,sdk=[35])
 class AccessDesignTest {
  @get:Rule val compose=createComposeRule()
+  @org.junit.Before
+  fun keepTourStillForScreenshotTests() {
+    val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    val prefs = com.example.ui.components.HomeExperiencePrefs
+    prefs.put(app, prefs.TOUR_AUTOPLAY, false)
+  }
+
  private fun screen(personal:Boolean,urdu:Boolean) {
    val language=if(urdu)AppLanguage.URDU else AppLanguage.ENGLISH
    compose.setContent {MyApplicationTheme {CompositionLocalProvider(LocalLayoutDirection provides if(urdu)LayoutDirection.Rtl else LayoutDirection.Ltr) {

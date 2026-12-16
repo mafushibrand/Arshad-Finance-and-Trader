@@ -1091,14 +1091,19 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun saveClientProfile(input: com.example.business.ClientProfileInput, openWorkspace: Boolean): Boolean {
+    if (_userRole.value == UserRole.EMPLOYEE) return false
     val previous = _userAccount.value
     val next = com.example.business.ClientProfilePolicy.update(previous, input) ?: return false
     val updated = if (openWorkspace) next.copy(isLoggedIn = true, hasSelectedMode = false) else next
     preferences.write("user", updated)
     _userAccount.value = updated
-    _businessProfile.value = _businessProfile.value.copy(
-      businessName = updated.shopName, ownerName = updated.ownerName, phone = updated.mobileNumber
-    )
+    if (openWorkspace && !previous.isLoggedIn) {
+      _businessProfile.value = _businessProfile.value.copy(
+        businessName = updated.shopName, ownerName = updated.ownerName, phone = updated.mobileNumber
+      )
+    } else if (ownerVerified) {
+      _businessProfile.value = _businessProfile.value.copy(businessName = updated.shopName)
+    }
     return true
   }
 

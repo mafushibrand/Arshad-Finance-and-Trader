@@ -26,6 +26,13 @@ import java.io.File
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel8, sdk = [35])
 class InternalDesignTest {
   @get:Rule val compose = createComposeRule()
+  @org.junit.Before
+  fun keepTourStillForScreenshotTests() {
+    val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    val prefs = com.example.ui.components.HomeExperiencePrefs
+    prefs.put(app, prefs.TOUR_AUTOPLAY, false)
+  }
+
   private fun screen(route: String, urdu: Boolean) {
     var added = false
     val state = FinanceUiState(appLanguage = if (urdu) AppLanguage.URDU else AppLanguage.ENGLISH,
