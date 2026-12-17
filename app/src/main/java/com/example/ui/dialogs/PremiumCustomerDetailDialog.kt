@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.*
+import com.example.business.PaymentPromise
+import com.example.ui.components.PaymentReminderActions
 import com.example.util.BusinessProfile
 import com.example.util.BusinessUtils
 import com.example.util.ThermalReceiptImage
@@ -53,10 +55,14 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
   var runningBalance=0.0
   val allLedgerRows=ledgerEntries.map { entry -> runningBalance += if(entry.kind=="CUSTOMER_DEBIT") entry.amount else -entry.amount; entry to runningBalance }
   val ledgerRows=allLedgerRows.filter { inDateRange(it.first.createdAt) }
-  fun shareLedgerReceipt(entry: com.example.business.BusinessRecord, balance: Double) {
+  fun shareLedgerReceipt(entry: com.example.business.BusinessRecord, balance: Double, pdf: Boolean = false) {
     val debit=entry.kind=="CUSTOMER_DEBIT"
     val date=java.text.SimpleDateFormat("dd MMM yyyy • hh:mm a",java.util.Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(java.util.Date(entry.createdAt))
-    ThermalReceiptImage.shareSingleTransactionReceipt(context=context,title=label("Khata Transaction Receipt","کھاتہ لین دین کی رسید"),businessName=businessProfile.businessName,receiptRef="KH-"+entry.id.takeLast(8).uppercase(),partyLabel=label(if(isSupplier) "Supplier" else "Customer",if(isSupplier) "سپلائر" else "گاہک"),partyName=customer.name,transactionLabel=label("Transaction","لین دین"),transactionValue=if(debit) label("Debit / payable","ادھار / واجب الادا") else label("Credit / payment received","جمع / رقم وصول"),amountLabel=label("Amount","رقم"),amount=money(entry.amount),dateLabel=label("Date","تاریخ"),date=date,detailsLabel=label("Details","تفصیل"),details=entry.title,balanceLabel=label("Running balance","مسلسل بقایا"),balance=money(balance),stamp=if(debit) "DUE" else "RECEIVED",profile=businessProfile)
+    val invoice = invoices.firstOrNull { it.customerId == customer.id &&
+      it.id.toString() == runCatching { JSONObject(entry.payload).optString("invoiceId") }.getOrDefault("") }
+    val detail = listOfNotNull(entry.title,
+      invoice?.let { PaymentPromise.read(it.detailsJson) }?.takeIf { debit }?.let { PaymentPromise.label(it, urdu) }).joinToString("\n")
+    ThermalReceiptImage.shareSingleTransactionReceipt(context=context,title=label("Khata Transaction Receipt","کھاتہ لین دین کی رسید"),businessName=businessProfile.businessName,receiptRef="KH-"+entry.id.takeLast(8).uppercase(),partyLabel=label(if(isSupplier) "Supplier" else "Customer",if(isSupplier) "سپلائر" else "گاہک"),partyName=customer.name,transactionLabel=label("Transaction","لین دین"),transactionValue=if(debit) label("Debit / payable","ادھار / واجب الادا") else label("Credit / payment received","جمع / رقم وصول"),amountLabel=label("Amount","رقم"),amount=money(entry.amount),dateLabel=label("Date","تاریخ"),date=date,detailsLabel=label("Details","تفصیل"),details=detail,balanceLabel=label("Running balance","مسلسل بقایا"),balance=money(balance),stamp=if(debit) "DUE" else "RECEIVED",profile=businessProfile,pdf=pdf)
   }
   var billSearch by remember { mutableStateOf("") }
   var receive by remember { mutableStateOf(false) }
@@ -67,7 +73,10 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf("") }
   fun resetEntry(){amount="";note="";error="";busy=false;receive=false;supplierBill=false;supplierPayment=false}
-  val bills = invoices.filter { it.customerId == customer.id && inDateRange(it.dateMillis) }.sortedByDescending { it.dateMillis }
+  val allBills = invoices.filter { it.customerId == customer.id }.sortedByDescending { it.dateMillis }
+  val bills = allBills.filter { inDateRange(it.dateMillis) }
+  val nextDueBill = allBills.filter { it.remainingBalance > .000001 && it.paymentStatus != "PENDING_APPROVAL" }
+    .mapNotNull { bill -> PaymentPromise.read(bill.detailsJson)?.let { bill to it } }.minByOrNull { it.second }
   MaterialTheme(colorScheme=khataScheme) { BusinessForm(label(if(isSupplier) "Supplier Ledger" else "Customer Khata",if(isSupplier) "سپلائر کھاتہ" else "گاہک کا کھاتہ"),if(isSupplier) label("Record purchase / payable","خریداری / واجب الادا درج کریں") else label("New Bill / Udhar","نیا بل / ادھار"),onDismiss,{if(isSupplier){amount="";note="";supplierBill=true}else onNewBillForCustomer(customer)}) {
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
       FilledTonalIconButton(onClick = { onEditCustomer(customer) }) { Icon(Icons.Default.Person, null) }
@@ -91,9 +100,9 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
       OutlinedButton(onClick={showEndPicker=true},modifier=Modifier.weight(1f)){Text(rangeEndMillis?.let{rangeDateFormat.format(java.util.Date(it))} ?: label("End date","آخری تاریخ"),maxLines=1)}
       if(rangeStartMillis!=null || rangeEndMillis!=null) IconButton(onClick={rangeStartMillis=null;rangeEndMillis=null}){Icon(Icons.Default.Close,label("Clear date filter","تاریخ فلٹر صاف کریں"))}
     }
-    if(customer.currentBalance > .000001 && customer.phone.isNotBlank()) OutlinedButton(onClick = {
-      ThermalReceiptImage.sharePaymentReminder(context,businessProfile,customer.name,kotlin.math.abs(customer.currentBalance),currencySymbol,urdu,isSupplier)
-    },modifier=Modifier.fillMaxWidth().height(50.dp)) { Icon(Icons.Default.NotificationsActive,null); Spacer(Modifier.width(8.dp)); Text(label(if(isSupplier) "Send supplier payment reminder" else "Send payment reminder",if(isSupplier) "سپلائر ادائیگی کی یاد دہانی بھیجیں" else "ادائیگی کی یاد دہانی بھیجیں")) }
+    PaymentReminderActions(customer.name, customer.currentBalance, currencySymbol, businessProfile, urdu,
+      nextDueBill?.takeIf { kotlin.math.abs(it.first.remainingBalance - customer.currentBalance) < .000001 }?.second,
+      customerMetadata.optString("email"), customer.phone, isSupplier)
     if(isSupplier) {
       Button(onClick={amount="";note="";error="";supplierBill=true},modifier=Modifier.fillMaxWidth().height(52.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(label("Record purchase / new payable","خریداری / نیا واجب الادا درج کریں"))}
       OutlinedButton(onClick={amount="";note="";error="";supplierPayment=true},enabled=customer.currentBalance>0.000001,modifier=Modifier.fillMaxWidth().height(52.dp)){Icon(Icons.Default.Payments,null);Spacer(Modifier.width(8.dp));Text(label("Pay supplier","سپلائر کو ادائیگی کریں"))}
@@ -111,18 +120,7 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
       else {
         val latestBill = bills.firstOrNull()
         if (latestBill != null) {
-          val receipt = buildString {
-            appendLine(businessProfile.businessName)
-            appendLine(label("KHATA BILL RECEIPT", "کھاتہ بل رسید"))
-            appendLine(label("Customer: ", "گاہک: ") + customer.name)
-            appendLine(label("Bill No: ", "بل نمبر: ") + latestBill.invoiceNumber)
-            appendLine(label("Bill total: ", "کل بل: ") + money(latestBill.netTotal()))
-            appendLine(label("Received: ", "وصول شدہ: ") + money(latestBill.amountPaid))
-            appendLine(label("Bill due: ", "بل بقایا: ") + money(latestBill.remainingBalance))
-            appendLine(label("Date: ", "تاریخ: ") + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(latestBill.dateMillis)))
-            appendLine("Stamp: " + if (latestBill.remainingBalance <= 0.0) "PAID" else "DUE")
-          }
-          ThermalReceiptImage.shareKhataStatement(context, label("Khata Bill Receipt", "کھاتہ بل رسید"), receipt,businessProfile)
+          ThermalReceiptImage.share(context, latestBill, businessProfile, currencySymbol)
         }
       }
     }, enabled = ledgerRows.isNotEmpty() || bills.isNotEmpty(), modifier = Modifier.fillMaxWidth().testTag("khata_share_receipt")) {
@@ -141,7 +139,12 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
           Text(entry.title,style=MaterialTheme.typography.bodySmall)
           Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
             Text(label("Running balance: ","مسلسل بقایا: ")+money(balance),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
-            TextButton(onClick = { shareLedgerReceipt(entry, balance) }) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(4.dp)); Text(label("Receipt","رسید")) }
+            IconButton(onClick = { shareLedgerReceipt(entry, balance, pdf = true) }) {
+              Icon(Icons.Default.PictureAsPdf, label("Share PDF receipt", "پی ڈی ایف رسید شیئر کریں"))
+            }
+            IconButton(onClick = { shareLedgerReceipt(entry, balance) }) {
+              Icon(Icons.Default.Share, label("Share receipt image", "رسید کی تصویر شیئر کریں"))
+            }
           }
         }
       }
@@ -153,6 +156,7 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
       bills.filter { it.invoiceNumber.contains(billSearch, true) }.forEach { bill -> Surface(onClick = { onSelectInvoice(bill) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
           Row { Text(bill.invoiceNumber, Modifier.weight(1f), fontWeight = FontWeight.SemiBold); Text(money(bill.netTotal())) }
+          if (bill.remainingBalance > .000001) PaymentPromise.read(bill.detailsJson)?.let { Text(PaymentPromise.label(it, urdu)) }
           Text(java.text.SimpleDateFormat("d MMM yyyy • hh:mm a", java.util.Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(java.util.Date(bill.dateMillis)), style = MaterialTheme.typography.bodySmall)
           Text(label("Received: ", "وصول شدہ: ") + money(bill.amountPaid) + " • " + label("Due: ", "بقایہ: ") + money(bill.remainingBalance), color = MaterialTheme.colorScheme.primary)
         }

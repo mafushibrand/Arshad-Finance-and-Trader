@@ -51,6 +51,7 @@ fun AddCustomerDialog(
   var address by remember { mutableStateOf(editingCustomer?.address ?: "") }
   var type by remember { mutableStateOf(editingCustomer?.customerType ?: "Regular") }
   val metadata=remember {org.json.JSONObject(editingCustomer?.detailsJson ?: "{}")}
+  var email by remember { mutableStateOf(metadata.optString("email")) }
   var partyRole by remember { mutableStateOf(metadata.optString("partyRole","CUSTOMER").ifBlank { "CUSTOMER" }) }
   var opening by remember {mutableStateOf(metadata.optDouble("openingBalance",0.0).toString())}
   var credit by remember {mutableStateOf(metadata.optDouble("creditLimit",0.0).toString())}
@@ -84,6 +85,7 @@ fun AddCustomerDialog(
   }
   BusinessForm(if (!isEditingCustomer) label(if(partyRole=="SUPPLIER") "Add Supplier" else "Add Customer",if(partyRole=="SUPPLIER") "نیا سپلائر شامل کریں" else "نیا گاہک شامل کریں") else label("Edit Account", "کھاتے کی ترمیم"), label(if(partyRole=="SUPPLIER") "Save Supplier" else "Save Customer",if(partyRole=="SUPPLIER") "سپلائر محفوظ کریں" else "گاہک محفوظ کریں"), onDismiss, {
     if (name.isBlank()) error = label("Enter the customer name.", "گاہک کا نام درج کریں۔")
+    else if (email.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) error = label("Enter a valid email address.", "درست ای میل درج کریں۔")
     else if(opening.toDoubleOrNull()?.isFinite()!=true || credit.toDoubleOrNull()?.let {it.isFinite()&&it>=0}!=true) error=label("Enter valid opening balance and credit limit.","ابتدائی بقایا اور ادھار کی حد درست درج کریں۔")
     else if(!translating) {
       translating=true
@@ -94,7 +96,7 @@ fun AddCustomerDialog(
           val savedDescription=UrduAutoTranslator.translateOrOriginal(description,urdu) { error=it }
           val savedNote=UrduAutoTranslator.translateOrOriginal(note,urdu) { error=it }
           val savedType=UrduAutoTranslator.translateOrOriginal(type,urdu) { error=it }
-          metadata.put("partyRole",partyRole).put("openingBalance",opening.toDouble()).put("creditLimit",credit.toDouble()).put("cnic",cnic.trim()).put("ntn",ntn.trim()).put("profilePhotoUri",profilePhotoUri).put("description",savedDescription)
+          metadata.put("partyRole",partyRole).put("openingBalance",opening.toDouble()).put("creditLimit",credit.toDouble()).put("cnic",cnic.trim()).put("ntn",ntn.trim()).put("profilePhotoUri",profilePhotoUri).put("description",savedDescription).put("email",email.trim())
           onSaveCustomer((editingCustomer ?: Customer(name=savedName.trim())).copy(name=savedName.trim(),phone=phone.trim(),address=savedAddress.trim(),customerType=savedType.trim(),note=savedNote.trim(),detailsJson=metadata.toString()))
           if(originalPhotoUri.isNotBlank() && originalPhotoUri!=profilePhotoUri)removeOldPhoto(originalPhotoUri)
           onDismiss()
@@ -123,6 +125,7 @@ fun AddCustomerDialog(
     BusinessField(address, label("Address", "پتہ")) { address = it }
     BusinessField(description,label("Customer description","گاہک کی تفصیل")){description=it}
     BusinessField(type, label("Customer type", "گاہک کی قسم")) { type = it }
+    BusinessField(email, label("Email (optional)", "ای میل (اختیاری)")) { email = it }
     BusinessField(opening,label(if(partyRole=="SUPPLIER") "Opening payable (+ you owe supplier)" else "Opening balance (+ customer owes you)",if(partyRole=="SUPPLIER") "ابتدائی واجب الادا (+ آپ نے سپلائر کو دینا ہے)" else "ابتدائی بقایا (+ گاہک آپ کو ادا کرے گا)")) {opening=it}
     BusinessField(credit,label("Credit limit (0 = unlimited)","ادھار کی حد (0 = کوئی حد نہیں)")) {credit=it}
     BusinessField(cnic,label("CNIC (optional)","شناختی کارڈ (اختیاری)")) {cnic=it}

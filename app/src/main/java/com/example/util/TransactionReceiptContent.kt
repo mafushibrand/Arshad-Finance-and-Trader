@@ -7,7 +7,7 @@ object TransactionReceiptContent {
   if(account.isNotBlank())appendLine(accountLabel+": "+account)
   if(details.isNotBlank())appendLine(detailsLabel+": "+details)
   if(balance.isNotBlank())appendLine(balanceLabel+": "+balance)
-  appendLine("Stamp: "+stamp)
+  if (stamp.isNotBlank()) appendLine("Stamp: "+stamp)
   if (receiptRef.isNotBlank()) appendLine("Receipt No: "+receiptRef)
  }
 }

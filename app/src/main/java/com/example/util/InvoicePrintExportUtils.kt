@@ -112,13 +112,14 @@ object InvoicePrintExportUtils {
       canvas.drawText("DATE & TIME: $dateFormatted", 340f, 168f, paint)
       canvas.drawText("PAYMENT METHOD: ${invoice.paymentMethod}", 340f, 186f, paint)
 
-      val isPaid = invoice.remainingBalance <= 0.0
-      val statusBadgeColor = if (isPaid) Color.rgb(16, 185, 129) else Color.rgb(239, 68, 68)
-      val statusText = if (isPaid) "● PAID" else "● UDHAR / DUE: $currencySymbol ${"%,.0f".format(invoice.remainingBalance)}"
-      paint.color = statusBadgeColor
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-      paint.textSize = 11f
-      canvas.drawText(statusText, 340f, 206f, paint)
+      val urdu = com.example.data.local.BusinessPreferences(context).read("language", com.example.data.model.AppLanguage.URDU) == com.example.data.model.AppLanguage.URDU
+      ReceiptSeal.invoice(invoice).draw(canvas, 516f, 183f, 32f, invoice.businessName.ifBlank { businessProfile.businessName }, urdu)
+      if (invoice.remainingBalance > .000001) {
+        com.example.business.PaymentPromise.read(invoice.detailsJson)?.let { promised ->
+          paint.textSize = 10f
+          canvas.drawText(com.example.business.PaymentPromise.label(promised, urdu), 340f, 207f, paint)
+        }
+      }
 
       // 3. Items Table Header
       var currentY = 240f

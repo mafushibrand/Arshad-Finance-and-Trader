@@ -50,4 +50,17 @@ class ReceiptImageTest {
    decoded.recycle()
  }
 
+ @Test fun promisedDateAndPaymentSealsFollowTheInvoice() {
+   val details = com.example.business.PaymentPromise.write("""{"source":"pos"}""", 1797465600000L)
+   val due = bill().copy(detailsJson = details, amountPaid = 0.0, paymentStatus = "UNPAID")
+   val paid = due.copy(amountPaid = due.grandTotal, remainingBalance = 0.0, paymentStatus = "PAID")
+   val profile = BusinessProfile(businessName = "My shop")
+   Assert.assertEquals(ReceiptSeal.CREDIT, ReceiptSeal.invoice(due))
+   Assert.assertEquals(ReceiptSeal.SPLIT, ReceiptSeal.invoice(paid.copy(paymentMethod = "Split")))
+   Assert.assertEquals(ReceiptSeal.PAID, ReceiptSeal.invoice(paid))
+   Assert.assertEquals(ReceiptSeal.PENDING, ReceiptSeal.invoice(paid.copy(paymentStatus = "PENDING_APPROVAL")))
+   Assert.assertTrue(ThermalReceiptImage.text(due, profile, "Rs", AppLanguage.ENGLISH).contains("17 Dec 2026"))
+   Assert.assertFalse(ThermalReceiptImage.text(paid, profile, "Rs", AppLanguage.ENGLISH).contains("Promised payment date"))
+   Assert.assertEquals("pos", org.json.JSONObject(details).getString("source"))
+ }
 }

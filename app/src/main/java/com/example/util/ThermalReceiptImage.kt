@@ -12,6 +12,7 @@ import android.text.TextPaint
 import androidx.core.content.FileProvider
 import com.example.data.model.Invoice
 import com.example.business.PaymentReminderCopy
+import com.example.business.PaymentPromise
 import com.example.data.model.AppLanguage
 import com.example.data.local.BusinessPreferences
 import java.io.File
@@ -51,7 +52,9 @@ object ThermalReceiptImage {
       appendLine("Received / وصول: ${money(invoice.amountPaid)}")
       appendLine("Due / بقایا: ${money(invoice.remainingBalance)}")
       appendLine("Payment / ادائیگی: ${invoice.paymentMethod}")
-      appendLine(if(invoice.remainingBalance<=0.0)"[ PAID / وصول شدہ ]" else "[ DUE / بقایا ]")
+      if (invoice.remainingBalance > .000001) PaymentPromise.read(invoice.detailsJson)?.let {
+        appendLine(PaymentPromise.label(it, isUrdu))
+      }
       if(invoice.note.isNotBlank())appendLine("Note / نوٹ: ${invoice.note}")
       appendLine("────────────────────────")
       appendLine("Thank you / شکریہ")
@@ -90,15 +93,18 @@ object ThermalReceiptImage {
         .replace("Thank you / شکریہ", "Thank you")
   }
   /** Original WhatsApp/thermal receipt layout retained for Product invoices and single entries. */
-  private fun legacyThermalBitmap(receiptText:String):Bitmap {
+  private fun legacyThermalBitmap(receiptText:String, seal: ReceiptSeal? = null, shop: String = "", urdu: Boolean = false):Bitmap {
     val paint=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(25,35,30); textSize=27f; typeface=Typeface.MONOSPACE }
     val layout=StaticLayout.Builder.obtain(receiptText,0,receiptText.length,paint,632).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(true).setLineSpacing(7f,1f).build()
-    val bmp=Bitmap.createBitmap(720,layout.height+88,Bitmap.Config.ARGB_8888)
-    val canvas=Canvas(bmp);canvas.drawColor(Color.WHITE);canvas.save();canvas.translate(44f,44f);layout.draw(canvas);canvas.restore();return bmp
+    val bmp=Bitmap.createBitmap(720,layout.height+88+(if (seal == null) 0 else 200),Bitmap.Config.ARGB_8888)
+    val canvas=Canvas(bmp);canvas.drawColor(Color.WHITE);canvas.save();canvas.translate(44f,44f);layout.draw(canvas);canvas.restore()
+    seal?.draw(canvas, 360f, layout.height + 146f, 77f, shop, urdu)
+    return bmp
   }
   fun bitmap(invoice:Invoice,profile:BusinessProfile,currency:String,appLanguage: AppLanguage = AppLanguage.URDU,accentColor:Int = Color.rgb(8,107,77),context:Context?=null):Bitmap {
     val heading=if(appLanguage==AppLanguage.URDU) "رسید / INVOICE" else "INVOICE RECEIPT"
-    return receiptBitmap(heading,text(invoice,profile,currency,appLanguage),profile,context)
+    return receiptBitmap(heading,text(invoice,profile,currency,appLanguage),profile,context,
+      ReceiptSeal.invoice(invoice), invoice.businessName.ifBlank { profile.businessName }, appLanguage == AppLanguage.URDU)
   }
   private fun selectedAccent(context:Context):Int {
     val id=context.getSharedPreferences("app_theme",Context.MODE_PRIVATE).getString("selected_theme","default") ?: "default"
@@ -191,7 +197,9 @@ object ThermalReceiptImage {
    * Keep the same white paper, dark monospaced text and measured wrapping used by the
    * earlier receipt design; reminders intentionally use their own premium renderer.
    */
-  private fun receiptBitmap(title: String, statement: String, profile:BusinessProfile?=null, context:Context?=null): Bitmap {
+  private fun receiptBitmap(title: String, statement: String, profile:BusinessProfile?=null, context:Context?=null,
+    seal: ReceiptSeal? = null, shop: String = profile?.businessName.orEmpty(),
+    urdu: Boolean = context?.let { BusinessPreferences(it).read("language", AppLanguage.URDU) == AppLanguage.URDU } ?: false): Bitmap {
     val content = buildString {
       appendLine(title.trim())
       appendLine("────────────────────────────────")
@@ -200,7 +208,7 @@ object ThermalReceiptImage {
       appendLine("────────────────────────────────")
       appendLine("Thank you / شکریہ")
     }
-    return legacyThermalBitmap(content)
+    return legacyThermalBitmap(content, seal, shop, urdu)
   }
 
   internal fun khataStatementImageFile(context: Context, title: String, statement: String, profile:BusinessProfile?=null): File {
@@ -212,29 +220,47 @@ object ThermalReceiptImage {
     return image
   }
   /** Share one transaction from fixed fields; statement rows cannot enter this API. */
-  fun shareSingleTransactionReceipt(context:Context,title:String,businessName:String,receiptRef:String,partyLabel:String,partyName:String,transactionLabel:String,transactionValue:String,amountLabel:String,amount:String,dateLabel:String,date:String,accountLabel:String="Account",account:String="",detailsLabel:String="Details",details:String="",balanceLabel:String="Balance",balance:String="",stamp:String,profile:BusinessProfile?=null) {
-    val content=TransactionReceiptContent.build(businessName,receiptRef,partyLabel,partyName,transactionLabel,transactionValue,amountLabel,amount,dateLabel,date,accountLabel,account,detailsLabel,details,balanceLabel,balance,stamp)
-    val send = singleTransactionReceiptIntent(context, title, content, profile ?: BusinessProfile(businessName = businessName))
+  fun shareSingleTransactionReceipt(context:Context,title:String,businessName:String,receiptRef:String,partyLabel:String,partyName:String,transactionLabel:String,transactionValue:String,amountLabel:String,amount:String,dateLabel:String,date:String,accountLabel:String="Account",account:String="",detailsLabel:String="Details",details:String="",balanceLabel:String="Balance",balance:String="",stamp:String,profile:BusinessProfile?=null,pdf:Boolean=false) {
+    val content=TransactionReceiptContent.build(businessName,receiptRef,partyLabel,partyName,transactionLabel,transactionValue,amountLabel,amount,dateLabel,date,accountLabel,account,detailsLabel,details,balanceLabel,balance,stamp = "")
+    val send = singleTransactionReceiptIntent(context, title, content, profile ?: BusinessProfile(businessName = businessName), ReceiptSeal.transaction(stamp), pdf)
     shareTransactionImage(context, send)
   }
 
-  internal fun singleTransactionReceiptIntent(context: Context, title: String, content: String, profile: BusinessProfile): Intent {
-    val bitmap = receiptBitmap(title, content, profile, context)
+  internal fun singleTransactionReceiptIntent(
+    context: Context, title: String, content: String, profile: BusinessProfile, seal: ReceiptSeal? = null, pdf: Boolean = false
+  ): Intent {
+    val bitmap = receiptBitmap(title, content, profile, context, seal)
     val folder = File(context.cacheDir, "khata-whatsapp").apply { mkdirs() }
-    val image = File(folder, "TransactionReceipt_${UUID.randomUUID()}.png")
+    val image = File(folder, "TransactionReceipt_${UUID.randomUUID()}.${if (pdf) "pdf" else "png"}")
     try {
       image.outputStream().use { out ->
-        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) { "Receipt image creation failed" }
+        if (pdf) writeReceiptPdf(bitmap, out)
+        else check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) { "Receipt image creation failed" }
       }
     } finally {
       bitmap.recycle()
     }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", image)
     return Intent(Intent.ACTION_SEND).apply {
-      type = "image/png"
+      type = if (pdf) "application/pdf" else "image/png"
       putExtra(Intent.EXTRA_STREAM, uri)
       clipData = android.content.ClipData.newUri(context.contentResolver, "Single transaction receipt", uri)
       addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+  }
+
+  private fun writeReceiptPdf(bitmap: Bitmap, out: java.io.OutputStream) {
+    val document = android.graphics.pdf.PdfDocument()
+    try {
+      val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, 1).create())
+      val scale = minOf(547f / bitmap.width, 794f / bitmap.height)
+      val left = (595f - bitmap.width * scale) / 2
+      page.canvas.drawBitmap(bitmap, null, RectF(left, 24f, left + bitmap.width * scale, 24f + bitmap.height * scale),
+        Paint(Paint.FILTER_BITMAP_FLAG))
+      document.finishPage(page)
+      document.writeTo(out)
+    } finally {
+      document.close()
     }
   }
 
@@ -243,20 +269,22 @@ object ThermalReceiptImage {
   }
 
   /** Branded reminder card for WhatsApp; includes a caption and a shareable image. */
-  fun sharePaymentReminder(context:Context,profile:BusinessProfile,partyName:String,amount:Double,currency:String,isUrdu:Boolean,isSupplier:Boolean=false) {
+  fun sharePaymentReminder(context:Context,profile:BusinessProfile,partyName:String,amount:Double,currency:String,isUrdu:Boolean,isSupplier:Boolean=false,
+    promisedDate: Long? = null, email: String = "") {
     val date=SimpleDateFormat("dd MMM yyyy",Locale("en","PK")).apply { timeZone=TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
-    val caption=PaymentReminderCopy.message(partyName,amount,currency,profile.businessName,profile.phone,date,isUrdu,isSupplier)
-    val bmp = paymentReminderBitmap(context, profile, partyName, amount, currency, date, isUrdu, isSupplier)
+    val caption=PaymentReminderCopy.message(partyName,amount,currency,profile.businessName,profile.phone,date,isUrdu,isSupplier,promisedDate)
+    val bmp = paymentReminderBitmap(context, profile, partyName, amount, currency, date, isUrdu, isSupplier, promisedDate)
     val folder=File(context.cacheDir,"payment-reminders").apply { mkdirs() };val image=File(folder,"Reminder_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
     try { image.outputStream().use { out -> check(bmp.compress(Bitmap.CompressFormat.PNG,100,out)) { "Reminder image creation failed" } } } finally { bmp.recycle() }
     val uri=FileProvider.getUriForFile(context,context.packageName+".fileprovider",image)
-    val send=Intent(Intent.ACTION_SEND).apply { type="image/png";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,caption);clipData=android.content.ClipData.newUri(context.contentResolver,"Payment reminder card",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    val send=Intent(Intent.ACTION_SEND).apply { type="image/png";putExtra(Intent.EXTRA_STREAM,uri);putExtra(Intent.EXTRA_TEXT,caption);if(email.isNotBlank())putExtra(Intent.EXTRA_EMAIL,arrayOf(email));putExtra(Intent.EXTRA_SUBJECT,if(isUrdu) "ادائیگی کی یاد دہانی" else "Payment reminder");clipData=android.content.ClipData.newUri(context.contentResolver,"Payment reminder card",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
     context.startActivity(Intent.createChooser(send,if(isUrdu) "ادائیگی کی یاد دہانی شیئر کریں" else "Share payment reminder").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     Toast.makeText(context,if(isUrdu) "خوبصورت یاددہانی کارڈ تیار ہے" else "Branded reminder card is ready",Toast.LENGTH_SHORT).show()
   }
 
   internal fun paymentReminderBitmap(context: Context, profile: BusinessProfile, partyName: String,
-    amount: Double, currency: String, date: String, urdu: Boolean, supplier: Boolean): Bitmap {
+    amount: Double, currency: String, date: String, urdu: Boolean, supplier: Boolean,
+    promisedDate: Long? = null): Bitmap {
     fun w(en: String, ur: String) = if (urdu) ur else en
     val width = 1080
     val inset = 88
@@ -289,13 +317,12 @@ object ThermalReceiptImage {
     val amountLabel = text(if (supplier) w("Amount payable to you", "آپ کو قابلِ ادائیگی رقم")
       else w("Outstanding balance", "واجب الادا رقم"), 29f, muted, maxWidth = textWidth - 64)
     val amountLine = text(String.format(Locale.US, "%s %,.2f",currency,amount), 65f, darkBrand, true, textWidth - 64)
-    val instructions = text(if (supplier)
-      w("Please confirm this amount. If it has already been settled, thank you.", "براہِ کرم اس رقم کی تصدیق کریں۔ اگر ادائیگی ہو چکی ہے تو شکریہ۔")
-      else w("Please arrange payment at your convenience. If you have already paid, thank you.", "براہِ کرم اپنی سہولت کے مطابق ادائیگی کریں۔ اگر ادائیگی ہو چکی ہے تو شکریہ۔"), 34f, ink)
+    val promiseLine = promisedDate?.let { text(PaymentPromise.label(it, urdu), 32f, darkBrand, true) }
+    val instructions = text(PaymentReminderCopy.instructions(urdu, supplier, promisedDate != null), 34f, ink)
     val contact = text(listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString("\n"), 28f, muted)
     val banner = 72 + maxOf(title.height, if (logo == null) 0 else 92) + heading.height + 52
     val amountHeight = 54 + amountLabel.height + amountLine.height
-    val height = banner + recipient.height + dateLine.height + amountHeight + instructions.height + contact.height + 248
+    val height = banner + recipient.height + dateLine.height + amountHeight + instructions.height + contact.height + 248 + (promiseLine?.let { it.height + 16 } ?: 0)
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -326,6 +353,10 @@ object ThermalReceiptImage {
     draw(amountLabel, inset + 32f, y + 20f)
     draw(amountLine, inset + 32f, y + 25f + amountLabel.height)
     y += amountHeight + 38
+    if (promiseLine != null) {
+      draw(promiseLine, inset.toFloat(), y)
+      y += promiseLine.height + 16
+    }
     draw(instructions, inset.toFloat(), y)
     y += instructions.height + 47
     paint.color = 0xFFDCE4E6.toInt()

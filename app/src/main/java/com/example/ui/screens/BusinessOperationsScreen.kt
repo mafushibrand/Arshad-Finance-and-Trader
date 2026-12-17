@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.business.PaymentPromise
+import com.example.ui.components.PaymentPromiseField
+import com.example.ui.components.PaymentReminderActions
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -110,11 +113,19 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       val ledgerAll=state.transactions.filter { it.category=="Roznamcha" }.sortedBy { it.dateMillis }
       val master=state.businessRecords.firstOrNull { it.kind=="ROZNAMCHA_PARTY" && it.title.equals(selectedRoznamchaParty,true) }
       val masterData=runCatching { JSONObject(master?.payload ?: "{}") }.getOrDefault(JSONObject())
-      val history=ledgerAll.filter { (it.recipientInfo.equals(selectedRoznamchaParty,true) || (master!=null && it.paymentMethod=="ROZNAMCHA_PARTY:${master.id}")) && inDateRange(it.dateMillis) }
+      val partyHistory = ledgerAll.filter {
+        if (master != null && it.paymentMethod.startsWith("ROZNAMCHA_PARTY:")) {
+          it.paymentMethod == "ROZNAMCHA_PARTY:${master.id}"
+        } else it.recipientInfo.equals(selectedRoznamchaParty, true)
+      }
+      val history = partyHistory.filter { inDateRange(it.dateMillis) }
       val received=history.filter { it.type==TransactionType.INCOME }.sumOf { it.amount }
       val paid=history.filter { it.type==TransactionType.EXPENSE }.sumOf { it.amount }
       val isClient=masterData.optString("type").equals("CLIENT",true)
       val due=if(isClient) paid-received else received-paid
+      val currentNet = partyHistory.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
+      val currentDue = if (isClient) -currentNet else currentNet
+      val promise = PaymentPromise.read(master?.payload ?: "{}")
       val dateFormat=SimpleDateFormat("dd MMM yyyy",Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }
       val timeFormat=SimpleDateFormat("hh:mm a",Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }
       item {
@@ -142,19 +153,39 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       }
       item {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-          if(due>0 && masterData.optString("phone").isNotBlank()) Button(onClick={
-            ThermalReceiptImage.sharePaymentReminder(receiptContext,state.businessProfile,selectedRoznamchaParty,kotlin.math.abs(due),state.currencySymbol,state.appLanguage==com.example.data.model.AppLanguage.URDU,false)
-          },modifier=Modifier.weight(1f)) { Icon(Icons.Default.NotificationsActive,null); Spacer(Modifier.width(5.dp)); Text(text("Reminder","یاد دہانی")) }
           OutlinedButton(onClick={
             val statement=buildString { appendLine(state.businessProfile.businessName);appendLine(text("PARTY LEDGER STATEMENT","پارٹی کھاتہ اسٹیٹمنٹ"));appendLine(text("Party: ","پارٹی: ")+selectedRoznamchaParty);appendLine(text("Phone: ","فون: ")+masterData.optString("phone"));appendLine(text("Cash In: ","نقد وصولی: ")+state.money(received));appendLine(text("Cash Out: ","نقد ادائیگی: ")+state.money(paid));appendLine(text("Pending: ","بقایا: ")+state.money(kotlin.math.abs(due)));history.forEach { tx -> appendLine(dateFormat.format(Date(tx.dateMillis))+" "+timeFormat.format(Date(tx.dateMillis))+" • "+(if(tx.type==TransactionType.INCOME) text("Cash In","وصولی") else text("Cash Out","ادائیگی"))+" • "+state.money(tx.amount)+if(tx.note.isBlank()) "" else " • "+tx.note) }; }
             ThermalReceiptImage.shareKhataStatement(receiptContext,text("Party Ledger Statement","پارٹی کھاتہ اسٹیٹمنٹ"),statement,state.businessProfile)
           },modifier=Modifier.weight(1f)) { Icon(Icons.Default.ReceiptLong,null); Spacer(Modifier.width(5.dp)); Text(text("Share Statement","اسٹیٹمنٹ شیئر")) }
         }
       }
+      item {
+        if (master != null && writable) {
+          var email by remember(master.id, master.payload) { mutableStateOf(masterData.optString("email")) }
+          if (currentDue > .000001) {
+            PaymentPromiseField(promise, urdu) { chosen ->
+              viewModel.businessAction({ updateRoznamchaPromise(master.id, chosen, email) }) { result(it) }
+            }
+            OutlinedTextField(email, { email = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+              label = { Text(text("Reminder email", "یاد دہانی کی ای میل")) })
+            if (email.trim() != masterData.optString("email")) TextButton(onClick = {
+              viewModel.businessAction({ updateRoznamchaPromise(master.id, promise, email) }) { result(it) }
+            }) { Text(text("Save email", "ای میل محفوظ کریں")) }
+          }
+        }
+        PaymentReminderActions(selectedRoznamchaParty, currentDue, state.currencySymbol, state.businessProfile,
+          urdu, promise, masterData.optString("email"), masterData.optString("phone"), supplier = !isClient)
+      }
       if(history.isEmpty()) item { EmptyList(text("No transactions yet","ابھی کوئی لین دین نہیں"),text("Entries for this party will appear here.","اس پارٹی کے اندراجات یہاں نظر آئیں گے۔"),Icons.Default.ReceiptLong) }
       items(history.sortedByDescending { it.dateMillis },key={"ledger-${it.id}"}) { tx ->
         val incoming=tx.type==TransactionType.INCOME
         val stamp=SimpleDateFormat("dd MMM yyyy • hh:mm a",Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(tx.dateMillis))
+        fun shareReceipt(pdf: Boolean) {
+                val receiptRef="RZ-"+SimpleDateFormat("yyMMdd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(tx.dateMillis))+"-"+tx.id.toString().padStart(4,'0')
+                ThermalReceiptImage.shareSingleTransactionReceipt(context=receiptContext,title=text("Roznamcha Receipt","روزنامچہ رسید"),businessName=state.businessProfile.businessName,receiptRef=receiptRef,partyLabel=text("Party","پارٹی"),partyName=selectedRoznamchaParty,transactionLabel=text("Entry","اندراج"),transactionValue=if(incoming) text("Cash received","نقد وصولی") else text("Cash paid","نقد ادائیگی"),amountLabel=text("Amount","رقم"),amount=state.money(tx.amount),dateLabel=text("Date & time","تاریخ اور وقت"),date=stamp,accountLabel=text("Account","اکاؤنٹ"),account=tx.accountName,detailsLabel=text("Description","تفصیل"),details=listOfNotNull(tx.note.takeIf(String::isNotBlank),
+                  promise?.takeIf { currentDue > .000001 && (if (isClient) !incoming else incoming) }?.let { PaymentPromise.label(it, urdu) }).joinToString("\n"),
+                  stamp=if ((if (isClient) !incoming else incoming) && currentDue > .000001) "DUE" else "PAID",profile=state.businessProfile,pdf=pdf)
+        }
         Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
           Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -165,10 +196,8 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
             if(tx.note.isNotBlank()) Text(tx.note,style=MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
               TextButton(onClick={editingRoznamcha=tx}) { Icon(Icons.Default.Edit,null);Text(text("Edit","ترمیم")) }
-              TextButton(onClick={
-                val receiptRef="RZ-"+SimpleDateFormat("yyMMdd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(tx.dateMillis))+"-"+tx.id.toString().padStart(4,'0')
-                ThermalReceiptImage.shareSingleTransactionReceipt(context=receiptContext,title=text("Roznamcha Receipt","روزنامچہ رسید"),businessName=state.businessProfile.businessName,receiptRef=receiptRef,partyLabel=text("Party","پارٹی"),partyName=selectedRoznamchaParty,transactionLabel=text("Entry","اندراج"),transactionValue=if(incoming) text("Cash received","نقد وصولی") else text("Cash paid","نقد ادائیگی"),amountLabel=text("Amount","رقم"),amount=state.money(tx.amount),dateLabel=text("Date & time","تاریخ اور وقت"),date=stamp,accountLabel=text("Account","اکاؤنٹ"),account=tx.accountName,detailsLabel=text("Description","تفصیل"),details=tx.note,stamp=if(incoming) "RECEIVED" else "PAID",profile=state.businessProfile)
-              }) { Icon(Icons.Default.Share,null);Text(text("Receipt","رسید")) }
+              IconButton(onClick={ shareReceipt(true) }) { Icon(Icons.Default.PictureAsPdf,text("Share PDF receipt","پی ڈی ایف رسید شیئر کریں")) }
+              IconButton(onClick={ shareReceipt(false) }) { Icon(Icons.Default.Share,text("Share receipt image","رسید کی تصویر شیئر کریں")) }
               IconButton(onClick={deletingRoznamcha=tx}) { Icon(Icons.Default.Delete,text("Delete","حذف"),tint=MaterialTheme.colorScheme.error) }
             }
           }

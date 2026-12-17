@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.*
 import com.example.util.BusinessProfile
 import com.example.business.*
+import com.example.ui.components.PaymentPromiseField
 import java.util.UUID
 
 @Composable
@@ -28,7 +29,8 @@ fun AddEditInvoiceDialog(businessProfile:BusinessProfile,customers:List<Customer
   var method by remember {mutableStateOf(editingInvoice?.paymentMethod ?: "Cash")};var note by remember {mutableStateOf(editingInvoice?.note ?: "")}
   var error by remember {mutableStateOf("")};var saving by remember {mutableStateOf(false)};var advanced by remember {mutableStateOf(false)}
   val subtotal=lines.sumOf {it.total};val discountValue=discount.toDoubleOrNull() ?: 0.0;val tax=subtotal*(taxRate.toDoubleOrNull() ?: 0.0)/100;val grand=(subtotal-discountValue+tax+(labour.toDoubleOrNull() ?: 0.0)).coerceAtLeast(0.0)
-  if(advanced){LegacyAddEditInvoiceDialog(businessProfile,customers,inventoryItems,editingInvoice,initialCustomer,currencySymbol,onOpenShopProfile,onSaveInvoice,onAddNewProductToInventory,onDismiss);return}
+  var promisedDate by remember(editingInvoice?.id) { mutableStateOf(editingInvoice?.let { PaymentPromise.read(it.detailsJson) }) }
+  if(advanced){LegacyAddEditInvoiceDialog(businessProfile,customers,inventoryItems,editingInvoice,initialCustomer,currencySymbol,onOpenShopProfile,onSaveInvoice,onAddNewProductToInventory,onDismiss,appLanguage);return}
   BusinessForm(if(editingInvoice==null)t("New Invoice","نیا بل") else t("Edit Invoice","بل کی ترمیم"),if(saving)t("Saving…","محفوظ ہو رہا ہے…") else t("Save Invoice","بل محفوظ کریں"),onDismiss,{
     if(!saving) {
       val payment=paid.toDoubleOrNull();val values=listOf(discount.toDoubleOrNull(),taxRate.toDoubleOrNull(),labour.toDoubleOrNull(),payment)
@@ -36,7 +38,8 @@ fun AddEditInvoiceDialog(businessProfile:BusinessProfile,customers:List<Customer
       else if(payment<grand && name.isBlank())error=t("Select or enter a customer for Khata","کھاتے کے لیے گاہک کا نام درج کریں")
       else {
         val invoice=(editingInvoice ?: Invoice(invoiceNumber=com.example.util.InvoiceNumberGenerator.next(context,businessProfile.invoicePrefix.ifBlank { "AF" }),customerName=""))
-          .copy(customerId=customerId,customerName=name.ifBlank {"Walk-in"},customerPhone=phone,customerAddress=address,itemsJson=InvoiceItemEntry.toJsonString(lines),subtotal=subtotal,discountAmount=discountValue,taxAmount=tax,deliveryOrLabour=labour.toDouble(),grandTotal=grand,amountPaid=payment,remainingBalance=grand-payment,paymentStatus=if(payment>=grand)"PAID" else if(payment>0)"PARTIAL" else "UNPAID",paymentMethod=method,businessName=businessProfile.businessName,businessPhone=businessProfile.phone,businessAddress=businessProfile.address,businessLogoEmoji=businessProfile.logoEmoji,shopType=businessProfile.shopType,note=note)
+          .copy(customerId=customerId,customerName=name.ifBlank {"Walk-in"},customerPhone=phone,customerAddress=address,itemsJson=InvoiceItemEntry.toJsonString(lines),subtotal=subtotal,discountAmount=discountValue,taxAmount=tax,deliveryOrLabour=labour.toDouble(),grandTotal=grand,amountPaid=payment,remainingBalance=grand-payment,paymentStatus=if(payment>=grand)"PAID" else if(payment>0)"PARTIAL" else "UNPAID",paymentMethod=method,businessName=businessProfile.businessName,businessPhone=businessProfile.phone,businessAddress=businessProfile.address,businessLogoEmoji=businessProfile.logoEmoji,shopType=businessProfile.shopType,note=note,
+            detailsJson=PaymentPromise.write(editingInvoice?.detailsJson ?: "{}", promisedDate.takeIf { payment < grand || editingInvoice != null }))
         saving=true;onSaveInvoice(invoice,lines,true){saved -> saving=false;if(saved!=null)onDismiss() else error=t("Invoice could not be saved. Check stock and amounts.","بل محفوظ نہیں ہوا۔ اسٹاک اور رقم درست کریں۔")}
       }
     }
@@ -45,6 +48,9 @@ fun AddEditInvoiceDialog(businessProfile:BusinessProfile,customers:List<Customer
       val customer=customers.firstOrNull{it.name==selected};customerId=customer?.id ?: 0L;name=customer?.name ?: "";phone=customer?.phone ?: "";address=customer?.address ?: ""
     }
     BusinessField(name,t("Customer name","گاہک کا نام")){name=it};BusinessField(phone,t("Phone","فون")){phone=it};BusinessField(address,t("Address","پتہ")){address=it}
+    if ((paid.toDoubleOrNull() ?: 0.0) < grand) {
+      PaymentPromiseField(promisedDate, urdu) { promisedDate = it }
+    }
     Text(t("Add products / services","سامان / سروس شامل کریں"),style=MaterialTheme.typography.titleMedium)
     BusinessChoice(inventoryItems.find {it.id==itemId}?.name ?: "",t("Item","سامان"),inventoryItems.map {it.name}) {selected -> itemId=inventoryItems.first {it.name==selected}.id}
     BusinessField(qty,t("Quantity / weight (decimal)","مقدار / وزن (اعشاریہ)"),true){qty=it}

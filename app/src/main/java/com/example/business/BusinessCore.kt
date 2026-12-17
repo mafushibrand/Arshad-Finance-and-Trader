@@ -116,7 +116,7 @@ class BusinessCore(private val db: FinanceDatabase) {
     require(type in listOf("CLIENT","VENDOR","SUPPLIER","DEALER","OTHER"))
     val dao=db.businessDao()
     val old=dao.allRecords().firstOrNull { it.kind=="ROZNAMCHA_PARTY" && it.title.equals(clean,true) }
-    val payload=JSONObject().put("type",type).put("phone",phone.trim()).put("address",address.trim())
+    val payload=JSONObject(old?.payload ?: "{}").put("type",type).put("phone",phone.trim()).put("address",address.trim())
     if(old!=null) {
       val updated=old.copy(title=clean,party=type,payload=payload.toString(),updatedAt=System.currentTimeMillis())
       dao.update(updated); return updated
@@ -157,6 +157,17 @@ class BusinessCore(private val db: FinanceDatabase) {
     require(name.isNotBlank()) { "Enter party name / پارٹی کا نام درج کریں" }
     saveRoznamchaParty(name,type,phone,address,actor) ?: error("Party name is required / پارٹی کا نام ضروری ہے")
   }
+  suspend fun updateRoznamchaPromise(id: String, date: Long?, email: String) = db.withTransaction {
+    val dao = db.businessDao()
+    val party = dao.record(id) ?: error("Party no longer exists")
+    require(party.kind == "ROZNAMCHA_PARTY" && !party.archived)
+    require(email.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+      "Enter a valid email address / درست ای میل درج کریں"
+    }
+    val payload = JSONObject(PaymentPromise.write(party.payload, date)).put("email", email.trim())
+    dao.update(party.copy(payload = payload.toString(), updatedAt = System.currentTimeMillis()))
+  }
+
   suspend fun migrateLegacyRoznamchaParties(actor:String) = db.withTransaction {
     val dao=db.businessDao()
     val txs=db.financeDao().getAllTransactions().first().filter { it.category=="Roznamcha" && it.recipientInfo.isNotBlank() }

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.business.PaymentPromise
+import com.example.ui.components.PaymentPromiseField
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -724,6 +726,7 @@ internal fun PosCheckoutModal(
 
   var discountStr by remember { mutableStateOf("0") }
   var paymentMethod by remember { mutableStateOf("Cash") }
+  var promisedDate by remember { mutableStateOf<Long?>(null) }
   var isUdhar by remember { mutableStateOf(false) }
   var isFbrTaxMode by remember { mutableStateOf(fbrTaxModeEnabled || businessProfile.isFbrTaxEnabled) }
   var isSplitPayment by remember { mutableStateOf(false) }
@@ -1048,6 +1051,10 @@ internal fun PosCheckoutModal(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        if (remainingBalance > 0.0) {
+          PaymentPromiseField(promisedDate, appLanguage == AppLanguage.URDU) { promisedDate = it }
+        }
+
         // Generate Bill Button
         Button(
           enabled = !copyingReceipt && !submittingSale && cartItems.isNotEmpty(),
@@ -1088,7 +1095,8 @@ internal fun PosCheckoutModal(
               itemsJson = InvoiceItemEntry.toJsonString(entries),
               paymentStatus = if (hasAttachedScreenshot) "PENDING_APPROVAL" else if (remainingBalance <= 0.0) "PAID" else if (amountPaid > 0.0) "PARTIAL" else "UNPAID / UDHAR",
               note = if (isFbrTaxMode) "Counter POS Sale • recorded tax rate ${"%.2f".format(configuredTaxRate)}%" else "Counter POS Sale",
-              syncWithInventory = true
+              syncWithInventory = true,
+              detailsJson = PaymentPromise.write("{}", promisedDate.takeIf { remainingBalance > 0.0 })
             )
 
             if (hasAttachedScreenshot) {

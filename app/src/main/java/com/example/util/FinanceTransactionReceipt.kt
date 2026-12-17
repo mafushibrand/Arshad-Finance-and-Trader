@@ -13,10 +13,11 @@ internal object FinanceTransactionReceipt {
     context: Context, tx: Transaction, currency: String, profile: BusinessProfile, urdu: Boolean
   ): Intent {
     val title = if (urdu) "لین دین کی رسید" else "Transaction receipt"
-    return ThermalReceiptImage.singleTransactionReceiptIntent(context, title, content(tx, currency, profile, urdu), profile)
+    return ThermalReceiptImage.singleTransactionReceiptIntent(context, title, content(tx, currency, profile, urdu, includeTextStamp = tx.type == TransactionType.TRANSFER), profile,
+      if (tx.type == TransactionType.TRANSFER) null else ReceiptSeal.PAID)
   }
 
-  fun content(tx: Transaction, currency: String, profile: BusinessProfile, urdu: Boolean): String {
+  fun content(tx: Transaction, currency: String, profile: BusinessProfile, urdu: Boolean, includeTextStamp: Boolean = true): String {
     fun label(en: String, ur: String) = if (urdu) ur else en
     val (action, status) = when (tx.type) {
       TransactionType.EXPENSE -> label("Payment", "ادائیگی") to "PAID"
@@ -44,7 +45,7 @@ internal object FinanceTransactionReceipt {
       account = tx.accountName,
       detailsLabel = label("Details", "تفصیل"),
       details = details,
-      stamp = status
+      stamp = if (includeTextStamp) status else ""
     )
   }
 }

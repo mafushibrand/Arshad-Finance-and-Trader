@@ -1,5 +1,7 @@
 package com.example.ui.dialogs
 
+import com.example.business.PaymentPromise
+import com.example.ui.components.PaymentPromiseField
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,7 +99,8 @@ fun LegacyAddEditInvoiceDialog(
   onOpenShopProfile: () -> Unit = {},
   onSaveInvoice: (Invoice, List<InvoiceItemEntry>, Boolean, (Invoice?) -> Unit) -> Unit,
   onAddNewProductToInventory: ((InventoryItem) -> Unit)? = null,
-  onDismiss: () -> Unit
+  onDismiss: () -> Unit,
+  appLanguage: com.example.data.model.AppLanguage = com.example.data.model.AppLanguage.ENGLISH
 ) {
   val context = LocalContext.current
   val isEditing = editingInvoice != null
@@ -140,6 +143,7 @@ fun LegacyAddEditInvoiceDialog(
   var paymentMethod by remember { mutableStateOf(editingInvoice?.paymentMethod ?: "Cash") }
   var syncWithInventory by remember { mutableStateOf(editingInvoice?.syncWithInventory ?: true) }
   var note by remember { mutableStateOf(editingInvoice?.note ?: "") }
+  var promisedDate by remember(editingInvoice?.id) { mutableStateOf(editingInvoice?.let { PaymentPromise.read(it.detailsJson) }) }
 
   val subtotal = billItems.sumOf { it.total }
   val discount = discountStr.toDoubleOrNull() ?: 0.0
@@ -184,7 +188,8 @@ fun LegacyAddEditInvoiceDialog(
       businessLogoEmoji = businessProfile.logoEmoji,
       shopType = businessProfile.shopType,
       note = note.trim(),
-      syncWithInventory = syncWithInventory
+      syncWithInventory = syncWithInventory,
+      detailsJson = PaymentPromise.write(editingInvoice?.detailsJson ?: "{}", promisedDate.takeIf { remainingBalance > 0.0 || isEditing })
     )
   }
 
@@ -1021,6 +1026,10 @@ fun LegacyAddEditInvoiceDialog(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
+
+                if (remainingBalance > 0.0) {
+                  PaymentPromiseField(promisedDate, appLanguage == com.example.data.model.AppLanguage.URDU) { promisedDate = it }
+                }
 
                 // Sync with Inventory Checkbox
                 Row(

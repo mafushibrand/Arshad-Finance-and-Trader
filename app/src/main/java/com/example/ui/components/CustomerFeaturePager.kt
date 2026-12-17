@@ -158,15 +158,44 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
     "tour-backup" -> Icons.Default.Shield
     else -> Icons.Default.MenuBook
   }
+  fun benefit(icon: androidx.compose.ui.graphics.vector.ImageVector, en: String, ur: String,
+    detailEn: String, detailUr: String) = TourBenefit(icon, w(en, ur), w(detailEn, detailUr))
   val tools = when (slide.id) {
-    "tour-sales" -> listOf(Icons.Default.ShoppingCart to w("Fast checkout", "تیز بلنگ"), Icons.Default.Inventory2 to w("Stock updates", "اسٹاک اپڈیٹ"))
-    "tour-studio" -> listOf(Icons.Default.Badge to w("Visiting cards", "وزٹنگ کارڈ"), Icons.Default.Description to w("Letterheads and invoices", "لیٹرہیڈ اور انوائس"), Icons.Default.ReceiptLong to w("Bills and quotations", "بل اور کوٹیشن"))
-    "tour-cash" -> listOf(Icons.Default.Payments to w("Cash in and out", "آمدن اور ادائیگی"), Icons.Default.CalendarToday to w("Daily history", "روزانہ حساب"))
-    "tour-budget" -> listOf(Icons.Default.CalendarToday to w("Monthly targets", "ماہانہ ہدف"), Icons.Default.Event to w("Yearly targets", "سالانہ ہدف"))
-    "tour-reports" -> listOf(Icons.Default.Insights to w("Sales trends", "فروخت کا رجحان"), Icons.Default.BarChart to w("Spending", "اخراجات"), Icons.Default.Payments to w("Cash flow", "کیش فلو"))
-    "tour-import" -> listOf(Icons.Default.MenuBook to w("Khata", "کھاتہ"), Icons.Default.Inventory2 to w("Products", "مصنوعات"), Icons.Default.Payments to w("Roznamcha", "روزنامچہ"))
-    "tour-backup" -> listOf(Icons.Default.Lock to w("Encrypted backup", "محفوظ بیک اپ"), Icons.Default.Restore to w("Restore records", "ریکارڈ بحال کریں"))
-    else -> listOf(Icons.Default.Person to w("Customers & suppliers", "گاہک اور سپلائر"), Icons.Default.ReceiptLong to w("Receipts", "رسیدیں"))
+    "tour-products" -> listOf(
+      benefit(Icons.Default.Storefront, "Digital shop", "ڈیجیٹل دکان", "Show products from any trade", "ہر کاروبار کی مصنوعات دکھائیں"),
+      benefit(Icons.Default.Inventory2, "Catalog", "کیٹلاگ", "Organize items and prices", "اشیا اور قیمتیں ترتیب دیں"))
+    "tour-services" -> listOf(
+      benefit(Icons.Default.Handyman, "Services", "سروسز", "List the work you offer", "اپنی خدمات دکھائیں"),
+      benefit(Icons.Default.Event, "Bookings", "بکنگ", "Plan jobs and appointments", "کام اور ملاقاتیں ترتیب دیں"))
+    "tour-sales" -> listOf(
+      benefit(Icons.Default.ShoppingCart, "Fast checkout", "تیز بلنگ", "Create a bill at the counter", "کاؤنٹر سے بل بنائیں"),
+      benefit(Icons.Default.Inventory2, "Stock updates", "اسٹاک اپڈیٹ", "Deduct sold quantities", "فروخت پر اسٹاک کم کریں"))
+    "tour-studio" -> listOf(
+      benefit(Icons.Default.Badge, "Visiting cards", "وزٹنگ کارڈ", "Design both sides", "دونوں رخ ڈیزائن کریں"),
+      benefit(Icons.Default.Description, "Letterheads", "لیٹرہیڈ", "Use your business branding", "اپنی کاروباری شناخت شامل کریں"),
+      benefit(Icons.Default.ReceiptLong, "Invoices and bills", "انوائس اور بل", "Share a clear payment record", "ادائیگی کی واضح تفصیل بھیجیں"),
+      benefit(Icons.Default.RequestQuote, "Quotations", "کوٹیشن", "Send a price estimate", "قیمت کا تخمینہ بھیجیں"))
+    "tour-cash" -> listOf(
+      benefit(Icons.Default.Payments, "Cash in and out", "آمدن اور ادائیگی", "Record every cash movement", "ہر نقد لین دین درج کریں"),
+      benefit(Icons.Default.CalendarToday, "Daily history", "روزانہ حساب", "See transactions by date", "تاریخ وار لین دین دیکھیں"))
+    "tour-budget" -> listOf(
+      benefit(Icons.Default.CalendarToday, "Monthly budget", "ماہانہ بجٹ", "Plan regular spending", "روزمرہ خرچ کی حد مقرر کریں"),
+      benefit(Icons.Default.Event, "Yearly budget", "سالانہ بجٹ", "Track longer-term targets", "سالانہ ہدف کی پیش رفت دیکھیں"))
+    "tour-reports" -> listOf(
+      benefit(Icons.Default.Insights, "Sales trends", "فروخت کا رجحان", "Compare sales by date", "تاریخ وار فروخت کا موازنہ کریں"),
+      benefit(Icons.Default.BarChart, "Spending", "اخراجات", "See where money goes", "اخراجات کی تفصیل دیکھیں"),
+      benefit(Icons.Default.Payments, "Cash flow", "کیش فلو", "Track money coming in and out", "آمدن اور ادائیگی دیکھیں"))
+    "tour-import" -> listOf(
+      benefit(Icons.Default.MenuBook, "Khata", "کھاتہ", "Bring in older ledgers", "پرانے کھاتے درآمد کریں"),
+      benefit(Icons.Default.Inventory2, "Products", "مصنوعات", "Import and export product lists", "مصنوعات کی فہرست درآمد اور برآمد کریں"),
+      benefit(Icons.Default.Payments, "Roznamcha", "روزنامچہ", "Keep a copy of cash entries", "نقد اندراجات کی کاپی رکھیں"))
+    "tour-backup" -> listOf(
+      benefit(Icons.Default.Lock, "Encrypted backup", "محفوظ بیک اپ", "Save a protected copy", "ریکارڈ کی محفوظ کاپی رکھیں"),
+      benefit(Icons.Default.Restore, "Restore records", "ریکارڈ بحال کریں", "Recover from a saved backup", "محفوظ بیک اپ سے ریکارڈ واپس لائیں"))
+    "tour-khata" -> listOf(
+      benefit(Icons.Default.Person, "Customers and suppliers", "گاہک اور سپلائر", "See each party’s balance", "ہر فریق کا بقایا دیکھیں"),
+      benefit(Icons.Default.ReceiptLong, "Receipts", "رسیدیں", "Share a dated payment record", "تاریخ کے ساتھ رسید بھیجیں"))
+    else -> emptyList()
   }
   BoxWithConstraints(modifier.background(tourCream).statusBarsPadding().padding(top = 61.dp)) {
     val availableHeight = maxHeight
@@ -174,30 +203,50 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
       .padding(horizontal = 20.dp, vertical = 15.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
       Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(shape = CircleShape, color = tourMint, contentColor = tourAccent) {
-          Box(Modifier.size(51.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(27.dp)) }
-        }
         if (title.isNotBlank()) Text(title, color = tourInk,
           style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         if (subtitle.isNotBlank()) Text(subtitle, color = tourInk.copy(alpha = .85f), style = MaterialTheme.typography.bodyLarge)
       }
-      when {
-        slide.imageUri.isNotBlank() -> AsyncImage(model = slide.imageUri, contentDescription = null,
+      if (tools.isNotEmpty()) TourBenefitDiagram(icon, tools)
+      if (slide.imageUri.isNotBlank()) {
+        AsyncImage(model = slide.imageUri, contentDescription = null,
           contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 290.dp).clip(RoundedCornerShape(20.dp)))
-        slide.id in setOf("tour-products", "tour-services") -> DigitalShopPreview(slide.id == "tour-services", urdu, Modifier)
-        else -> Surface(shape = RoundedCornerShape(22.dp), color = Color.White, contentColor = tourInk) {
-          Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            tools.forEach { (toolIcon, label) ->
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = CircleShape, color = tourMint, contentColor = tourAccent) {
-                  Box(Modifier.size(39.dp), contentAlignment = Alignment.Center) { Icon(toolIcon, null, Modifier.size(20.dp)) }
-                }
-                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-              }
-            }
-          }
-        }
+      } else if (slide.id in setOf("tour-products", "tour-services")) {
+        DigitalShopPreview(slide.id == "tour-services", urdu, Modifier)
       }
+    }
+  }
+}
+
+private data class TourBenefit(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val detail: String)
+
+@Composable
+private fun TourBenefitDiagram(hub: androidx.compose.ui.graphics.vector.ImageVector, benefits: List<TourBenefit>) {
+  val split = (benefits.size + 1) / 2
+  Row(Modifier.fillMaxWidth().testTag("tour_feature_diagram"), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      benefits.take(split).forEach { TourBenefitCard(it) }
+    }
+    HorizontalDivider(Modifier.width(8.dp), color = tourAccent.copy(alpha = .45f))
+    Surface(shape = CircleShape, color = tourAccent, contentColor = Color.White) {
+      Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { Icon(hub, null, Modifier.size(24.dp)) }
+    }
+    HorizontalDivider(Modifier.width(8.dp), color = tourAccent.copy(alpha = .45f))
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      benefits.drop(split).forEach { TourBenefitCard(it) }
+    }
+  }
+}
+
+@Composable
+private fun TourBenefitCard(benefit: TourBenefit) {
+  Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = Color.White, contentColor = tourInk) {
+    Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Surface(shape = CircleShape, color = tourMint, contentColor = tourAccent) {
+        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { Icon(benefit.icon, null, Modifier.size(16.dp)) }
+      }
+      Text(benefit.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+      Text(benefit.detail, style = MaterialTheme.typography.labelSmall)
     }
   }
 }
