@@ -1,5 +1,6 @@
 package com.example.ui.dialogs
 
+import com.example.business.AppBrand
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -332,7 +333,7 @@ fun ThermalSlipDialog(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = t("Powered by", "بذریعہ") + " ${businessProfile.businessName}",
+              text = AppBrand.name + "\n" + AppBrand.footer,
               fontSize = 9.sp,
               fontFamily = FontFamily.Monospace,
               color = Color(0xFF94A3B8),

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.business.AppBrand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -99,6 +100,11 @@ fun HomePromoBannerSlider(
               Text(if (isUrdu) "سیل" else "SALE", Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
             }
+          }
+          Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(AppBrand.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            Text(AppBrand.footer, style = MaterialTheme.typography.labelSmall)
           }
         }
       }

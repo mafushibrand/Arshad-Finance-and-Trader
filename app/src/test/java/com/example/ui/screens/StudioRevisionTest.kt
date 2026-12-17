@@ -55,8 +55,8 @@ class StudioRevisionTest {
       x = 0f, y = 0f, width = 1f, height = 1f)
     val eraser = StudioElement("eraser-test", StudioElementKind.SHAPE, x = .1f, y = .1f, width = .4f, height = .3f)
     val original = StudioLayoutPage(doc.copy(elements = listOf(artwork, eraser)))
-    val cut = StudioLayoutDrawing.draw(app, original, false)
-    val restored = StudioLayoutDrawing.draw(app, original.copy(document = original.document.update(eraser.copy(visible = false))), false)
+    val cut = StudioLayoutDrawing.draw(app, original, false, branded = false)
+    val restored = StudioLayoutDrawing.draw(app, original.copy(document = original.document.update(eraser.copy(visible = false))), false, branded = false)
     try {
       assertEquals(Color.WHITE, cut.getPixel(35, 52))
       assertEquals(Color.BLUE, cut.getPixel(190, 290))

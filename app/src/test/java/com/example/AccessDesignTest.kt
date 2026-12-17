@@ -71,6 +71,8 @@ class AccessDesignTest {
    } }
    compose.onNodeWithTag("tour_page_dots").assertIsDisplayed()
    compose.onNodeWithTag("tour_feature_diagram").assertIsDisplayed()
+   compose.onNodeWithTag("tour_app_brand").assertTextEquals(com.example.business.AppBrand.name)
+   compose.onNodeWithTag("tour_developer_footer").assertTextEquals(com.example.business.AppBrand.footer)
    compose.onNodeWithTag("tour_preview_khata").assertExists()
    compose.onNodeWithText("1 / 10").assertDoesNotExist()
    compose.onNodeWithText("Khata").assertIsDisplayed()

@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.business.AppBrand
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
@@ -94,7 +95,7 @@ object BusinessUtils {
     isUrdu: Boolean = true
   ): String {
     val dateStr = SimpleDateFormat("dd-MMM-yyyy", Locale.getDefault()).format(Date())
-    return if (isUrdu) {
+    val body = if (isUrdu) {
       """
       *📋 ادھار و کھاتہ یاد دہانی (Payment Reminder)*
       ----------------------------------------
@@ -127,6 +128,7 @@ object BusinessUtils {
       📞 Contact: ${businessProfile.phone}
       """.trimIndent()
     }
+    return "${AppBrand.name}\n\n$body\n\n${AppBrand.footer}"
   }
 
   /**
@@ -152,6 +154,7 @@ object BusinessUtils {
       // 1. Header Banner
       paint.color = Color.rgb(10, 37, 64) // Deep Navy
       canvas.drawRect(0f, 0f, 595f, 130f, paint)
+      DocumentBranding.heading(canvas, 595f, 18f, 10f, Color.WHITE)
 
       // Header Text
       paint.color = Color.WHITE
@@ -236,7 +239,7 @@ object BusinessUtils {
 
       paint.textSize = 9f
       paint.color = Color.rgb(148, 163, 184)
-      canvas.drawText("Generated electronically via Arshad Finance Management System. Valid without physical stamp.", 70f, 810f, paint)
+      DocumentBranding.footer(canvas, 595f, 819f, 9f)
 
       document.finishPage(page)
 
@@ -290,6 +293,7 @@ object BusinessUtils {
       // Header Banner
       paint.color = Color.rgb(10, 37, 64)
       canvas.drawRect(0f, 0f, 595f, 120f, paint)
+      DocumentBranding.heading(canvas, 595f, 18f, 10f, Color.WHITE)
 
       paint.color = Color.WHITE
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -370,7 +374,7 @@ object BusinessUtils {
       paint.color = Color.rgb(148, 163, 184)
       paint.textSize = 9f
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-      canvas.drawText("Report produced automatically by Arshad Finance App. For accounts queries call ${businessProfile.phone}.", 45f, 810f, paint)
+      DocumentBranding.footer(canvas, 595f, 819f, 9f)
 
       document.finishPage(page)
 
@@ -416,6 +420,7 @@ object BusinessUtils {
         val page=document.startPage(PdfDocument.PageInfo.Builder(595,842,pageIndex+1).create())
         val canvas=page.canvas;val paint=Paint().apply {isAntiAlias=true}
         paint.color=Color.rgb(15,54,43);canvas.drawRect(0f,0f,595f,122f,paint)
+        DocumentBranding.heading(canvas, 595f, 18f, 10f, Color.WHITE)
         paint.color=Color.WHITE;paint.typeface=Typeface.create(Typeface.DEFAULT,Typeface.BOLD);paint.textSize=22f
         canvas.drawText(businessProfile.businessName.take(42),36f,44f,paint)
         paint.textSize=13f;canvas.drawText(if(isSupplier) "SUPPLIER LEDGER STATEMENT" else "CUSTOMER KHATA STATEMENT",36f,72f,paint)
@@ -439,7 +444,8 @@ object BusinessUtils {
           canvas.drawText(if(!debit) String.format(Locale.US,"%.2f",entry.amount) else "-",455f,y+15f,paint)
           canvas.drawText(String.format(Locale.US,"%.2f",balance),510f,y+15f,paint);y+=24f
         }
-        paint.color=Color.rgb(100,116,139);paint.textSize=9f;canvas.drawText("Page ${pageIndex+1} of $pageCount  •  Arshad Finance",36f,810f,paint)
+        paint.color=Color.rgb(100,116,139);paint.textSize=9f;canvas.drawText("Page ${pageIndex+1} of $pageCount",36f,810f,paint)
+        DocumentBranding.footer(canvas, 595f, 823f, 8.5f)
         document.finishPage(page)
       }
       val file=File(context.cacheDir,"${if(isSupplier) "Supplier" else "Customer"}_Ledger_${System.currentTimeMillis()}.pdf")

@@ -10,6 +10,8 @@ object PaymentReminderCopy {
     val formatted = String.format(Locale.US, "%s %,.2f", currency, amount)
     val name = partyName.ifBlank { label("customer", "صارف") }
     return buildString {
+      appendLine(AppBrand.name)
+      appendLine()
       appendLine(label("Dear $name,", "محترم $name، السلام علیکم۔"))
       appendLine()
       appendLine(if (isSupplier)
@@ -21,7 +23,8 @@ object PaymentReminderCopy {
       appendLine()
       appendLine(businessName)
       if (businessPhone.isNotBlank()) appendLine(label("Contact: $businessPhone", "رابطہ: $businessPhone"))
-      append(label("Issued: $date", "جاری ہونے کی تاریخ: $date"))
+      appendLine(label("Issued: $date", "جاری ہونے کی تاریخ: $date"))
+      append(AppBrand.footer)
     }
   }
 

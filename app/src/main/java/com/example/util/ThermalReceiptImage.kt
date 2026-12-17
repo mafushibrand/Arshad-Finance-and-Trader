@@ -96,9 +96,11 @@ object ThermalReceiptImage {
   private fun legacyThermalBitmap(receiptText:String, seal: ReceiptSeal? = null, shop: String = "", urdu: Boolean = false):Bitmap {
     val paint=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(25,35,30); textSize=27f; typeface=Typeface.MONOSPACE }
     val layout=StaticLayout.Builder.obtain(receiptText,0,receiptText.length,paint,632).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(true).setLineSpacing(7f,1f).build()
-    val bmp=Bitmap.createBitmap(720,layout.height+88+(if (seal == null) 0 else 200),Bitmap.Config.ARGB_8888)
-    val canvas=Canvas(bmp);canvas.drawColor(Color.WHITE);canvas.save();canvas.translate(44f,44f);layout.draw(canvas);canvas.restore()
+    val bmp=Bitmap.createBitmap(720,layout.height+140+(if (seal == null) 0 else 200),Bitmap.Config.ARGB_8888)
+    val canvas=Canvas(bmp);canvas.drawColor(Color.WHITE);canvas.save();canvas.translate(44f,59f);layout.draw(canvas);canvas.restore()
+    DocumentBranding.heading(canvas, 720f, 34f, 24f)
     seal?.draw(canvas, 360f, layout.height + 146f, 77f, shop, urdu)
+    DocumentBranding.footer(canvas, 720f, bmp.height - 25f, 19f)
     return bmp
   }
   fun bitmap(invoice:Invoice,profile:BusinessProfile,currency:String,appLanguage: AppLanguage = AppLanguage.URDU,accentColor:Int = Color.rgb(8,107,77),context:Context?=null):Bitmap {
@@ -322,7 +324,7 @@ object ThermalReceiptImage {
     val contact = text(listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString("\n"), 28f, muted)
     val banner = 72 + maxOf(title.height, if (logo == null) 0 else 92) + heading.height + 52
     val amountHeight = 54 + amountLabel.height + amountLine.height
-    val height = banner + recipient.height + dateLine.height + amountHeight + instructions.height + contact.height + 248 + (promiseLine?.let { it.height + 16 } ?: 0)
+    val height = banner + recipient.height + dateLine.height + amountHeight + instructions.height + contact.height + 292 + (promiseLine?.let { it.height + 16 } ?: 0)
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -341,6 +343,7 @@ object ThermalReceiptImage {
         Paint(Paint.FILTER_BITMAP_FLAG))
       logo.recycle()
     }
+    DocumentBranding.heading(canvas, width.toFloat(), 35f, 27f, Color.WHITE)
     draw(title, if (logo == null) inset.toFloat() else inset + 118f, 48f)
     draw(heading, inset.toFloat(), banner - heading.height - 30f)
     var y = banner + 35f
@@ -362,6 +365,7 @@ object ThermalReceiptImage {
     paint.color = 0xFFDCE4E6.toInt()
     canvas.drawRect(inset.toFloat(), y, width - inset.toFloat(), y + 2, paint)
     draw(contact, inset.toFloat(), y + 20)
+    DocumentBranding.footer(canvas, width.toFloat(), height - 28f, 24f)
     return bitmap
   }
 

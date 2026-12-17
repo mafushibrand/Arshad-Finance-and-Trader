@@ -1,5 +1,6 @@
 package com.example.ui.dialogs
 
+import com.example.business.AppBrand
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -138,6 +139,9 @@ fun InvoiceDetailDialog(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
+          Text(AppBrand.name, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+          Spacer(Modifier.height(6.dp))
           Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
               modifier = Modifier
@@ -369,6 +373,8 @@ fun InvoiceDetailDialog(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        Text(AppBrand.footer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { saveBillImage.launch("Bill_${invoice.id}.png") }, modifier = Modifier.fillMaxWidth().testTag("save_bill_image")) {
           Text("Save bill image / بل کی تصویر محفوظ کریں")
         }

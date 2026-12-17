@@ -22,7 +22,7 @@ android {
     applicationId = "com.aistudio.arshadfinance.v2stock.standalone5"
     minSdk = 24
     targetSdk = 34
-    manifestPlaceholders["appLabel"] = "Arshad Finance"
+    manifestPlaceholders["appLabel"] = "Arshad Finance and Digital Business Solution"
     versionCode = 120
     versionName = "4.9.61"
     buildConfigField("String", "OWNER_AUTH_URL", "\"${ownerAuthUrl.trimEnd('/')}\"")

@@ -15,6 +15,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import com.example.util.DocumentBranding
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -23,13 +24,13 @@ internal const val STUDIO_BACKGROUND_IMAGE = "studio-background-image"
 
 /** The editor, PNG and PDF all use the same page drawing. */
 internal object StudioLayoutDrawing {
-  fun draw(context: Context, page: StudioLayoutPage, urdu: Boolean, maxSide: Int = Int.MAX_VALUE): Bitmap {
+  fun draw(context: Context, page: StudioLayoutPage, urdu: Boolean, maxSide: Int = Int.MAX_VALUE, branded: Boolean = true): Bitmap {
     val doc = page.document
     val scale = minOf(1f, maxSide.toFloat() / maxOf(doc.pageWidth, doc.pageHeight))
     val bitmap = Bitmap.createBitmap((doc.pageWidth * scale).toInt().coerceAtLeast(1), (doc.pageHeight * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale(scale, scale)
-    drawInto(context, canvas, page, urdu)
+    if (branded) drawBranded(context, canvas, page, urdu) else drawInto(context, canvas, page, urdu)
     return bitmap
   }
 
@@ -43,8 +44,16 @@ internal object StudioLayoutDrawing {
     canvas.translate((width - doc.pageWidth * scale) / 2f, (height - doc.pageHeight * scale) / 2f)
     canvas.scale(scale, scale)
     canvas.clipRect(0, 0, doc.pageWidth, doc.pageHeight)
-    drawInto(context, canvas, page, urdu)
+    drawBranded(context, canvas, page, urdu)
     canvas.restoreToCount(saved)
+  }
+
+  private fun drawBranded(context: Context, canvas: Canvas, page: StudioLayoutPage, urdu: Boolean) {
+    canvas.drawColor(Color.WHITE)
+    val doc = page.document
+    DocumentBranding.frame(canvas, doc.pageWidth.toFloat(), doc.pageHeight.toFloat()) {
+      drawInto(context, it, page, urdu)
+    }
   }
 
   fun drawInto(context: Context, canvas: Canvas, page: StudioLayoutPage, urdu: Boolean) {

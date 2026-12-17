@@ -18,6 +18,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.business.AppBrand
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -72,13 +78,13 @@ internal fun CustomerFeatureTour(
       if (items.isNotEmpty()) HorizontalPager(pager, modifier = Modifier.matchParentSize().testTag("customer_features"),
         key = { items[it].id }) { index -> TourArtwork(items[index], urdu, Modifier.fillMaxSize()) }
       else Box(Modifier.matchParentSize().background(tourCream), contentAlignment = Alignment.Center) {
-        Text(w("Arshad Finance", "ارشد فنانس"), color = tourInk, style = MaterialTheme.typography.headlineMedium)
+        Text(AppBrand.name, color = tourInk, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
       }
       Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 15.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(50), color = tourInk) {
-          Text(w("Arshad Finance", "ارشد فنانس"), Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            color = Color.White, fontWeight = FontWeight.Bold)
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = tourInk) {
+          Text(AppBrand.name, Modifier.padding(horizontal = 12.dp, vertical = 7.dp).testTag("tour_app_brand"),
+            color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
         }
         if (onClose != null || onLanguage != null) Surface(shape = RoundedCornerShape(50), color = tourInk) {
           if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Default.Close, w("Close tour", "تعارف بند کریں"), tint = Color.White) }
@@ -136,6 +142,8 @@ internal fun CustomerFeatureTour(
         if (onVerifyDeveloper != null && onBusiness != null) TextButton(onClick = onVerifyDeveloper, modifier = Modifier.fillMaxWidth()) {
           Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
         }
+        Text(AppBrand.footer, Modifier.fillMaxWidth().testTag("tour_developer_footer"), textAlign = TextAlign.Center,
+          color = tourInk.copy(alpha = .86f), style = MaterialTheme.typography.labelSmall)
       }
     }
   }
@@ -225,15 +233,33 @@ private data class TourBenefit(val icon: androidx.compose.ui.graphics.vector.Ima
 @Composable
 private fun TourBenefitDiagram(hub: androidx.compose.ui.graphics.vector.ImageVector, benefits: List<TourBenefit>) {
   val split = (benefits.size + 1) / 2
-  Row(Modifier.fillMaxWidth().testTag("tour_feature_diagram"), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().testTag("tour_feature_diagram").drawBehind {
+    val center = Offset(size.width / 2, size.height / 2)
+    val branchOffset = 48.dp.toPx().coerceAtMost(size.width / 3)
+    val lineColor = tourAccent.copy(alpha = .45f)
+    listOf(-1 to split, 1 to benefits.size - split).forEach { (direction, count) ->
+      repeat(count) { index ->
+        val x = center.x + direction * branchOffset
+        val y = size.height * (index + .5f) / count
+        val branch = Path().apply {
+          moveTo(center.x, center.y)
+          cubicTo(center.x + direction * branchOffset * .62f, center.y, center.x + direction * branchOffset * .5f, y, x, y)
+        }
+        drawPath(branch, color = lineColor, style = Stroke(1.3.dp.toPx()))
+        drawCircle(tourAccent, radius = 2.2.dp.toPx(), center = Offset(x, y))
+      }
+    }
+  }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       benefits.take(split).forEach { TourBenefitCard(it) }
     }
-    HorizontalDivider(Modifier.width(8.dp), color = tourAccent.copy(alpha = .45f))
-    Surface(shape = CircleShape, color = tourAccent, contentColor = Color.White) {
-      Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { Icon(hub, null, Modifier.size(24.dp)) }
+    Surface(shape = CircleShape, color = tourMint, border = androidx.compose.foundation.BorderStroke(1.dp, tourAccent.copy(alpha = .45f))) {
+      Box(Modifier.size(65.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = CircleShape, color = tourAccent, contentColor = Color.White) {
+          Box(Modifier.size(49.dp), contentAlignment = Alignment.Center) { Icon(hub, null, Modifier.size(27.dp)) }
+        }
+      }
     }
-    HorizontalDivider(Modifier.width(8.dp), color = tourAccent.copy(alpha = .45f))
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       benefits.drop(split).forEach { TourBenefitCard(it) }
     }
@@ -264,7 +290,7 @@ private fun TourFeaturePreview(id: String, urdu: Boolean) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.Center) {
           Icon(Icons.Default.Badge, null, Modifier.size(18.dp), tint = Color(0xFFB5DEC9))
           Spacer(Modifier.height(5.dp))
-          Text(w("Arshad Finance", "ارشد فنانس"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+          Text(AppBrand.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         }
       }
       Surface(Modifier.weight(1f).height(86.dp), shape = shape, color = Color.White, contentColor = tourInk) {
@@ -279,37 +305,51 @@ private fun TourFeaturePreview(id: String, urdu: Boolean) {
     }
     return
   }
+  val exampleIcon = when (id) {
+    "tour-reports" -> Icons.Default.BarChart
+    "tour-budget" -> Icons.Default.Event
+    "tour-khata" -> Icons.Default.MenuBook
+    "tour-cash" -> Icons.Default.Payments
+    "tour-sales" -> Icons.Default.PointOfSale
+    "tour-import" -> Icons.Default.ImportExport
+    else -> Icons.Default.Shield
+  }
   Surface(panel, shape = shape, color = Color.White, contentColor = tourInk) {
-    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-      if (id == "tour-reports" || id == "tour-budget") {
-        val report = id == "tour-reports"
-        Text(if (report) w("Sales this week", "اس ہفتے کی فروخت") else w("Monthly budget used", "ماہانہ بجٹ کا استعمال"),
-          style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        if (report) Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.Bottom) {
-          listOf(.4f, .57f, .37f, .71f, .62f, .92f, .78f).forEach { height ->
-            Box(Modifier.weight(1f).fillMaxHeight(height).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-              .background(if (height > .7f) tourAccent else tourMint))
+    Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+      Surface(shape = RoundedCornerShape(12.dp), color = tourMint, contentColor = tourAccent) {
+        Box(Modifier.size(43.dp), contentAlignment = Alignment.Center) { Icon(exampleIcon, null, Modifier.size(24.dp)) }
+      }
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (id == "tour-reports" || id == "tour-budget") {
+          val report = id == "tour-reports"
+          Text(if (report) w("Sales this week", "اس ہفتے کی فروخت") else w("Monthly budget used", "ماہانہ بجٹ کا استعمال"),
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+          if (report) Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom) {
+            listOf(.4f, .57f, .37f, .71f, .62f, .92f, .78f).forEach { height ->
+              Box(Modifier.weight(1f).fillMaxHeight(height).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                .background(if (height > .7f) tourAccent else tourMint))
+            }
+          } else {
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(tourMint)) {
+              Box(Modifier.fillMaxWidth(.62f).fillMaxHeight().background(tourAccent))
+            }
+            Text(w("Rs 6,200 of Rs 10,000", "۱۰٬۰۰۰ روپے میں سے ۶٬۲۰۰ روپے"), style = MaterialTheme.typography.labelSmall)
           }
         } else {
-          Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(tourMint)) {
-            Box(Modifier.fillMaxWidth(.62f).fillMaxHeight().background(tourAccent))
+          val rows = when (id) {
+            "tour-khata" -> listOf(w("Customer balance", "گاہک کا بقایا") to "Rs 2,500", w("Payment received", "رقم وصول") to "Rs 1,500")
+            "tour-cash" -> listOf(w("Cash in", "نقد وصولی") to "+ Rs 4,200", w("Cash out", "نقد ادائیگی") to "− Rs 950")
+            "tour-sales" -> listOf(w("Catalog item × 2", "کیٹلاگ کی شے × ۲") to "Rs 600", w("Bill total", "کل بل") to "Rs 1,200")
+            "tour-import" -> listOf(w("Products.csv", "مصنوعات.csv") to w("Import", "درآمد"), w("Khata statement", "کھاتے کی تفصیل") to w("Export", "برآمد"))
+            else -> listOf(w("Local records", "مقامی ریکارڈ") to w("Backup", "بیک اپ"), w("Saved backup", "محفوظ بیک اپ") to w("Restore", "بحال کریں"))
           }
-          Text(w("Rs 6,200 of Rs 10,000", "۱۰٬۰۰۰ روپے میں سے ۶٬۲۰۰ روپے"), style = MaterialTheme.typography.labelSmall)
-        }
-      } else {
-        val rows = when (id) {
-          "tour-khata" -> listOf(w("Customer balance", "گاہک کا بقایا") to "Rs 2,500", w("Payment received", "رقم وصول") to "Rs 1,500")
-          "tour-cash" -> listOf(w("Cash in", "نقد وصولی") to "+ Rs 4,200", w("Cash out", "نقد ادائیگی") to "− Rs 950")
-          "tour-sales" -> listOf(w("Catalog item × 2", "کیٹلاگ کی شے × ۲") to "Rs 600", w("Bill total", "کل بل") to "Rs 1,200")
-          "tour-import" -> listOf(w("Products.csv", "مصنوعات.csv") to w("Import", "درآمد"), w("Khata statement", "کھاتے کی تفصیل") to w("Export", "برآمد"))
-          else -> listOf(w("Local records", "مقامی ریکارڈ") to w("Backup", "بیک اپ"), w("Saved backup", "محفوظ بیک اپ") to w("Restore", "بحال کریں"))
-        }
-        rows.forEachIndexed { index, (title, value) ->
-          if (index != 0) HorizontalDivider(color = tourMint)
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            Text(value, style = MaterialTheme.typography.labelMedium, color = tourAccent, fontWeight = FontWeight.Bold)
+          rows.forEachIndexed { index, (title, value) ->
+            if (index != 0) HorizontalDivider(color = tourMint)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+              Text(value, style = MaterialTheme.typography.labelMedium, color = tourAccent, fontWeight = FontWeight.Bold)
+            }
           }
         }
       }

@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.business.AppBrand
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -44,7 +45,10 @@ object ReportExportFormat {
         }
         sheet.append("</row>")
       }
-      sheet.append("</sheetData></worksheet>");entry("xl/worksheets/sheet1.xml",sheet.toString())
+      sheet.append("</sheetData><headerFooter><oddHeader>&amp;C").append(xml(AppBrand.name))
+        .append("</oddHeader><oddFooter>&amp;C").append(xml(AppBrand.footer))
+        .append("</oddFooter></headerFooter></worksheet>")
+      entry("xl/worksheets/sheet1.xml",sheet.toString())
     }
     return output.toByteArray()
   }
@@ -145,6 +149,7 @@ object BusinessReportExport {
       canvas = page!!.canvas
       val c = canvas!!
       c.drawColor(0xFFFFFFFF.toInt())
+      DocumentBranding.heading(c, pageWidth.toFloat(), 15f, 9f)
       c.drawText(title.take(72), margin, 34f, titlePaint)
       c.drawText(
         SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()),
@@ -159,7 +164,8 @@ object BusinessReportExport {
       val currentPage = page ?: return
       val c = canvas ?: return
       c.drawLine(margin, pageHeight - 34f, pageWidth - margin, pageHeight - 34f, borderPaint)
-      c.drawText("Arshad Finance • Page $pageNumber", margin, pageHeight - 20f, metaPaint)
+      c.drawText("Page $pageNumber", margin, pageHeight - 20f, metaPaint)
+      DocumentBranding.footer(c, pageWidth.toFloat(), pageHeight - 20f, 8.5f)
       pdf.finishPage(currentPage)
       page = null
       canvas = null

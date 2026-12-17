@@ -84,7 +84,7 @@ internal fun StudioCanvasEditor(
   val shown = dragging ?: selection
   val context = LocalContext.current
   val bitmap by produceState<android.graphics.Bitmap?>(null, page, urdu) {
-    value = withContext(Dispatchers.Default) { StudioLayoutDrawing.draw(context, page, urdu, maxSide = 1050) }
+    value = withContext(Dispatchers.Default) { StudioLayoutDrawing.draw(context, page, urdu, maxSide = 1050, branded = false) }
   }
   fun change(element: StudioElement, vararg fields: String) {
     if (element.id == StudioLogoArtwork.SELECTION_ID) crop = element
