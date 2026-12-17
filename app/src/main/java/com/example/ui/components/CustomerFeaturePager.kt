@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -166,29 +168,32 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
     "tour-backup" -> listOf(Icons.Default.Lock to w("Encrypted backup", "محفوظ بیک اپ"), Icons.Default.Restore to w("Restore records", "ریکارڈ بحال کریں"))
     else -> listOf(Icons.Default.Person to w("Customers & suppliers", "گاہک اور سپلائر"), Icons.Default.ReceiptLong to w("Receipts", "رسیدیں"))
   }
-  Column(modifier.background(tourCream).statusBarsPadding().padding(top = 61.dp)
-    .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 15.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Surface(shape = CircleShape, color = tourMint, contentColor = tourAccent) {
-        Box(Modifier.size(51.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(27.dp)) }
+  BoxWithConstraints(modifier.background(tourCream).statusBarsPadding().padding(top = 61.dp)) {
+    val availableHeight = maxHeight
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = availableHeight)
+      .padding(horizontal = 20.dp, vertical = 15.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+      Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(shape = CircleShape, color = tourMint, contentColor = tourAccent) {
+          Box(Modifier.size(51.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(27.dp)) }
+        }
+        if (title.isNotBlank()) Text(title, color = tourInk,
+          style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        if (subtitle.isNotBlank()) Text(subtitle, color = tourInk.copy(alpha = .85f), style = MaterialTheme.typography.bodyLarge)
       }
-      if (title.isNotBlank()) Text(title, color = tourInk,
-        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-      if (subtitle.isNotBlank()) Text(subtitle, color = tourInk.copy(alpha = .85f), style = MaterialTheme.typography.bodyLarge)
-    }
-    when {
-      slide.imageUri.isNotBlank() -> AsyncImage(model = slide.imageUri, contentDescription = null,
-        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 290.dp).clip(RoundedCornerShape(20.dp)))
-      slide.id in setOf("tour-products", "tour-services") -> DigitalShopPreview(slide.id == "tour-services", urdu, Modifier)
-      else -> Surface(shape = RoundedCornerShape(22.dp), color = Color.White, contentColor = tourInk) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          tools.forEach { (toolIcon, label) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-              Surface(shape = CircleShape, color = tourMint, contentColor = tourAccent) {
-                Box(Modifier.size(39.dp), contentAlignment = Alignment.Center) { Icon(toolIcon, null, Modifier.size(20.dp)) }
+      when {
+        slide.imageUri.isNotBlank() -> AsyncImage(model = slide.imageUri, contentDescription = null,
+          contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 290.dp).clip(RoundedCornerShape(20.dp)))
+        slide.id in setOf("tour-products", "tour-services") -> DigitalShopPreview(slide.id == "tour-services", urdu, Modifier)
+        else -> Surface(shape = RoundedCornerShape(22.dp), color = Color.White, contentColor = tourInk) {
+          Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            tools.forEach { (toolIcon, label) ->
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = CircleShape, color = tourMint, contentColor = tourAccent) {
+                  Box(Modifier.size(39.dp), contentAlignment = Alignment.Center) { Icon(toolIcon, null, Modifier.size(20.dp)) }
+                }
+                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
               }
-              Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
           }
         }
@@ -202,22 +207,29 @@ private fun DigitalShopPreview(services: Boolean, urdu: Boolean, modifier: Modif
   fun w(en: String, ur: String) = if (urdu) ur else en
   val cards = if (services) listOf(
     Triple(R.drawable.af_demo_electronics, w("Device setup", "ڈیوائس سیٹ اپ"), w("Setup and support", "سیٹ اپ اور سپورٹ")),
-    Triple(R.drawable.af_demo_personalcare, w("Salon booking", "سیلون بکنگ"), w("Appointment services", "اپائنٹمنٹ سروس"))
+    Triple(R.drawable.af_demo_personalcare, w("Salon booking", "سیلون بکنگ"), w("Appointments", "اپائنٹمنٹ")),
+    Triple(R.drawable.af_demo_bakery, w("Custom orders", "حسبِ ضرورت آرڈر"), w("Order scheduling", "آرڈر کا شیڈول")),
+    Triple(R.drawable.af_demo_kitchen, w("Kitchen fitting", "کچن فٹنگ"), w("Home services", "گھریلو سروسز"))
   ) else listOf(
     Triple(R.drawable.af_demo_grocery, w("Groceries", "کریانہ"), w("Food and household", "خوراک اور گھریلو سامان")),
-    Triple(R.drawable.af_demo_fashion, w("Clothing", "ملبوسات"), w("Fashion and apparel", "فیشن اور کپڑے"))
+    Triple(R.drawable.af_demo_fashion, w("Clothing", "ملبوسات"), w("Fashion and apparel", "فیشن اور کپڑے")),
+    Triple(R.drawable.af_demo_electronics, w("Electronics", "الیکٹرانکس"), w("Devices and accessories", "ڈیوائسز اور لوازمات")),
+    Triple(R.drawable.af_demo_stationery, w("Stationery", "اسٹیشنری"), w("Office and school", "دفتر اور اسکول"))
   )
   Surface(modifier.widthIn(max = 440.dp).fillMaxWidth().testTag(if (services) "tour_service_catalog" else "tour_product_catalog"),
     shape = RoundedCornerShape(22.dp), color = tourCream, contentColor = tourInk, shadowElevation = 8.dp) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(if (services) w("Service catalog", "سروسز کی فہرست") else w("Shop catalog", "دکان کا کیٹلاگ"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        cards.forEach { (image, label, category) ->
-          Surface(Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = Color.White, contentColor = tourInk) {
-            Column(Modifier.padding(6.dp)) {
-              AsyncImage(image, null, Modifier.fillMaxWidth().height(67.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
-              Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-              Text(category, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+      cards.chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          row.forEach { (image, label, category) ->
+            Surface(Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = Color.White, contentColor = tourInk) {
+              Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Image(painterResource(image), null, Modifier.fillMaxWidth().height(83.dp).clip(RoundedCornerShape(9.dp)),
+                  contentScale = ContentScale.Crop)
+                Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                Text(category, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+              }
             }
           }
         }
