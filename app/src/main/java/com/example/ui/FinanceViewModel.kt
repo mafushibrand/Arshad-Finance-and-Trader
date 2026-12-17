@@ -1128,15 +1128,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     confirmAppMode(AppMode.PERSONAL_KHATA)
   }
 
+  fun isEnrolledOwnerInstallation(): Boolean =
+    com.example.business.OwnerInstallationAccess.isEnrolled(_subscriptionState.value.deviceId)
+
   fun openOwnerWorkspace(pin: String): Boolean {
+    val enrolled = isEnrolledOwnerInstallation()
+    if (enrolled && pin.length != 5) return false
     if (!validateOwnerPin(pin)) return false
-    if (hasDeveloperCredential()) {
-      _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
-    }
-    _selectedTab.value = FinanceTab.DEVELOPER_CONSOLE
     closeTrialLockDialog()
     closeUpgradeDialog()
     closeRoleLoginDialog()
+    if (hasDeveloperCredential()) {
+      _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
+    }
+    if (_subscriptionState.value.hasBusinessAccess) openBusinessFromOwnerTools()
+    else _selectedTab.value = FinanceTab.DEVELOPER_CONSOLE
     return true
   }
 
@@ -1152,7 +1158,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   private fun developerPreferences() =
     getApplication<Application>().getSharedPreferences("developer_authorization", android.content.Context.MODE_PRIVATE)
 
-  fun hasDeveloperCredential(): Boolean {
+  fun hasDeveloperCredential(): Boolean = isEnrolledOwnerInstallation() || hasSignedDeveloperCredential()
+
+  private fun hasSignedDeveloperCredential(): Boolean {
     val token = developerPreferences().getString("signed_credential", "").orEmpty()
     if (token.isBlank()) return false
     val now = System.currentTimeMillis()
@@ -1296,7 +1304,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     return true
   }
   fun updateDeveloperMerchant(title:String,contact:String,jazzCash:String,meezanIban:String):Boolean {
-    if(!ownerVerified || _userRole.value!=UserRole.OWNER || !hasDeveloperCredential()) return false
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER || !hasSignedDeveloperCredential()) return false
     val cleanContact=contact.trim().replace(" ","").replace("-","")
     val cleanJazz=jazzCash.trim().replace(" ","").replace("-","")
     val cleanIban=meezanIban.trim().replace(" ","").uppercase()
@@ -1309,7 +1317,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     return true
   }
   fun updateDeveloperPricing(monthly:Int,yearly:Int):Boolean {
-    if(!ownerVerified || _userRole.value!=UserRole.OWNER || !hasDeveloperCredential()) return false
+    if(!ownerVerified || _userRole.value!=UserRole.OWNER || !hasSignedDeveloperCredential()) return false
     if(monthly !in 1..1000000 || yearly !in 1..12000000) return false
     _subscriptionState.value=_subscriptionState.value.copy(monthlyPricePkr=monthly,yearlyPricePkr=yearly)
     preferences.write("subscription",_subscriptionState.value)

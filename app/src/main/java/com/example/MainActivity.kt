@@ -110,7 +110,8 @@ fun FinanceApp(
   var showOwnerPin by remember { mutableStateOf(false) }
   var showClientProfile by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   var showFeatureAds by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-  val openOwnerQa: () -> Unit = { showOwnerPin = true }
+  val enrolledOwner = com.example.business.OwnerInstallationAccess.isEnrolled(uiState.subscriptionState.deviceId)
+  val openOwnerQa: () -> Unit = { closePlans(); showOwnerPin = true }
   val openBackup: () -> Unit = { backupDialog = true }
   val openClientProfile: () -> Unit = { showClientProfile = true }
   val canEditFeatureAds = uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
@@ -125,7 +126,8 @@ fun FinanceApp(
       com.example.ui.screens.OwnerQaPinScreen(
         uiState.appLanguage == AppLanguage.URDU, viewModel.ownerPinConfigured(),
         onClose = { showOwnerPin = false },
-        onOpen = { pin -> viewModel.openOwnerWorkspace(pin).also { if (it) { showOwnerPin = false; showFeatureTour = false } } }
+        onOpen = { pin -> viewModel.openOwnerWorkspace(pin).also { if (it) { showOwnerPin = false; showFeatureTour = false } } },
+        enrolled = enrolledOwner
       )
     } else if (showClientProfile) {
       androidx.activity.compose.BackHandler { showClientProfile = false }
@@ -160,6 +162,16 @@ fun FinanceApp(
           if (developerConsole) viewModel.selectTab(FinanceTab.HOME)
           viewModel.openTrialLockDialog()
         }
+      )
+    } else if (developerConsole && enrolledOwner) {
+      com.example.ui.screens.EnrolledOwnerTools(
+        urdu = uiState.appLanguage == AppLanguage.URDU,
+        unlocked = canEditFeatureAds && uiState.subscriptionState.developerAccess,
+        onBack = { viewModel.selectTab(FinanceTab.HOME) },
+        onPin = openOwnerQa,
+        onBusiness = viewModel::openBusinessFromOwnerTools,
+        onEditAds = { showFeatureAds = true },
+        onRecovery = openBackup
       )
     } else if (developerConsole) {
       com.example.ui.screens.DeveloperConsoleScreen(
