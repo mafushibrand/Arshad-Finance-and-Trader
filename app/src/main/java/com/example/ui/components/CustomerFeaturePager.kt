@@ -118,7 +118,7 @@ internal fun CustomerFeatureTour(
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(if (primary === onFree) "tour_open_free_khata" else "tour_start_workspace")) {
           Text(when {
             onBusiness != null -> w("Set up my business", "اپنا کاروبار شروع کریں")
-            onVerifyDeveloper != null -> w("Developer sign-in with Google", "Google سے ڈیولپر سائن اِن")
+            onVerifyDeveloper != null -> w("Developer sign-in", "ڈیولپر سائن اِن")
             else -> w("Open free Personal Khata", "مفت ذاتی کھاتہ کھولیں")
           })
         }
@@ -134,7 +134,7 @@ internal fun CustomerFeatureTour(
           }
         }
         if (onVerifyDeveloper != null && onBusiness != null) TextButton(onClick = onVerifyDeveloper, modifier = Modifier.fillMaxWidth()) {
-          Text(w("Developer sign-in with Google", "Google سے ڈیولپر سائن اِن"), color = tourInk)
+          Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
         }
       }
     }

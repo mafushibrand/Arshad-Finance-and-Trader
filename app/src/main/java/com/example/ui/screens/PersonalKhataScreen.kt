@@ -103,7 +103,7 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
       }
       if (openedPerson == null && onOpenDeveloperSignIn != null) item {
         Button(onClick = onOpenDeveloperSignIn, modifier = Modifier.fillMaxWidth().testTag("personal_owner_qa")) {
-          Text(state.word("Developer sign-in with Google", "Google سے ڈیولپر سائن اِن"))
+          Text(state.word("Developer sign-in", "ڈیولپر سائن اِن"))
         }
       }
       if (onOpenArchive != null && openedPerson == null) item {
