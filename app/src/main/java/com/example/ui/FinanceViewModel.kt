@@ -1135,7 +1135,20 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   fun hasVerifiedDeveloperSession(): Boolean = android.os.SystemClock.elapsedRealtime() < developerSessionUntil
 
   internal suspend fun signInDeveloper(activityContext: android.content.Context) {
-    val sessionMillis = com.example.business.DeveloperEmailAuth.verify(activityContext)
+    startDeveloperSession(com.example.business.DeveloperEmailAuth.verify(activityContext))
+  }
+
+  internal fun isLocalDeveloperInstallation(): Boolean =
+    com.example.business.OwnerInstallationAccess.isLocalTestInstallation(_subscriptionState.value.deviceId)
+
+  internal fun signInLocalDeveloper(pin: String): Boolean {
+    if (!isLocalDeveloperInstallation() || !pin.matches(Regex("[0-9]{5}"))) return false
+    if (!checkOwnerPin(pin, existingOnly = true)) return false
+    startDeveloperSession(com.example.business.developerSessionMillis(900))
+    return true
+  }
+
+  private fun startDeveloperSession(sessionMillis: Long) {
     developerExpiryJob?.cancel()
     developerSessionUntil = android.os.SystemClock.elapsedRealtime() + sessionMillis
     ownerVerified = true
@@ -1191,13 +1204,16 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun ownerPinConfigured():Boolean = getApplication<Application>().getSharedPreferences("owner_security",android.content.Context.MODE_PRIVATE).contains("pinHash")
-  fun validateOwnerPin(pin:String):Boolean {
+  fun validateOwnerPin(pin: String): Boolean = checkOwnerPin(pin, existingOnly = false)
+
+  private fun checkOwnerPin(pin: String, existingOnly: Boolean): Boolean {
     if(!pin.matches(Regex("[0-9]{4,8}"))) return false
     val p=getApplication<Application>().getSharedPreferences("owner_security",android.content.Context.MODE_PRIVATE)
     val now=System.currentTimeMillis()
     val attemptState=OwnerPinAttemptState(p.getInt("failed",0),p.getLong("blockedUntil",0L))
     if(OwnerPinAttemptPolicy.isLocked(attemptState,now)) return false
     val fresh=!p.contains("pinHash")
+    if (fresh && existingOnly) return false
     val salt=if(fresh) ByteArray(16).also {java.security.SecureRandom().nextBytes(it)} else android.util.Base64.decode(p.getString("pinSalt", ""),android.util.Base64.DEFAULT)
     val spec=javax.crypto.spec.PBEKeySpec(pin.toCharArray(),salt,120000,256)
     val digest=try {javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded}finally{spec.clearPassword()}
@@ -2011,8 +2027,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
       _currencySymbol.value = "Rs"
       _businessProfile.value = BusinessProfile(
         businessName = "Arshad Traders & Khata",
-        ownerName = "Muhammad Arshad",
-        phone = "+92 300 1234567",
+        ownerName = "Demo store owner",
+        phone = "",
         address = "",
         tagline = "Wholesale & Retail Commercial Accounts",
         ntnNumber = ""

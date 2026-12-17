@@ -12,7 +12,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun VerifiedDeveloperTools(
   urdu: Boolean, unlocked: Boolean, onBack: () -> Unit, onVerify: () -> Unit,
-  onBusiness: () -> Unit, onEditAds: () -> Unit, onRecovery: () -> Unit, onEndSession: () -> Unit
+  onBusiness: () -> Unit, onEditAds: () -> Unit, onRecovery: () -> Unit, onEndSession: () -> Unit,
+  localDeveloper: Boolean = false
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
   BackHandler(onBack = onBack)
@@ -22,6 +23,7 @@ internal fun VerifiedDeveloperTools(
       Text(w("Developer tools", "ڈیولپر ٹولز"), style = MaterialTheme.typography.headlineMedium)
       Button(onClick = if (unlocked) onBusiness else onVerify, modifier = Modifier.fillMaxWidth()) {
         Text(if (unlocked) w("Open business workspace", "کاروباری ورک اسپیس کھولیں")
+          else if (localDeveloper) w("Enter local Developer PIN", "مقامی ڈیولپر PIN درج کریں")
           else w("Developer sign-in with Google", "Google سے ڈیولپر سائن اِن"))
       }
       if (unlocked) OutlinedButton(onClick = onEditAds, modifier = Modifier.fillMaxWidth()) {

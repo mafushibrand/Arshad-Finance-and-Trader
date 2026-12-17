@@ -113,6 +113,7 @@ fun FinanceApp(
   val openDeveloperSignIn: () -> Unit = { closePlans(); showDeveloperSignIn = true }
   val openBackup: () -> Unit = { backupDialog = true }
   val openClientProfile: () -> Unit = { showClientProfile = true }
+  val localDeveloper = viewModel.isLocalDeveloperInstallation()
   val developerVerified = uiState.subscriptionState.developerAccess && viewModel.hasVerifiedDeveloperSession() &&
     uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
   val canEditFeatureAds = developerVerified
@@ -123,7 +124,21 @@ fun FinanceApp(
     if (backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
       viewModel::exportBusinessBackup, viewModel::restoreBusinessBackup, { backupDialog = false },
       workspace = com.example.ui.dialogs.WorkspaceRecordSummary.from(uiState))
-    if (showDeveloperSignIn) {
+    if (showDeveloperSignIn && localDeveloper) {
+      com.example.ui.screens.LocalDeveloperPinScreen(
+        urdu = uiState.appLanguage == AppLanguage.URDU,
+        pinConfigured = viewModel.ownerPinConfigured(),
+        onClose = { showDeveloperSignIn = false },
+        onSignIn = { pin ->
+          viewModel.signInLocalDeveloper(pin).also { accepted ->
+            if (accepted) {
+              showDeveloperSignIn = false
+              showFeatureTour = false
+            }
+          }
+        }
+      )
+    } else if (showDeveloperSignIn) {
       com.example.ui.screens.DeveloperEmailSignIn(
         urdu = uiState.appLanguage == AppLanguage.URDU,
         onClose = { showDeveloperSignIn = false },
@@ -171,6 +186,7 @@ fun FinanceApp(
       com.example.ui.screens.VerifiedDeveloperTools(
         urdu = uiState.appLanguage == AppLanguage.URDU,
         unlocked = developerVerified,
+        localDeveloper = localDeveloper,
         onBack = { viewModel.selectTab(FinanceTab.HOME) },
         onVerify = openDeveloperSignIn,
         onBusiness = viewModel::openVerifiedDeveloperWorkspace,
