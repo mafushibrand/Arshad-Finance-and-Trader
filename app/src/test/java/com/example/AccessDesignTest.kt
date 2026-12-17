@@ -69,6 +69,8 @@ class AccessDesignTest {
    compose.setContent { MyApplicationTheme {
      com.example.ui.components.CustomerFeatureTour(false, {}, { openedFree = true }, {})
    } }
+   compose.onNodeWithTag("tour_page_dots").assertIsDisplayed()
+   compose.onNodeWithText("1 / 10").assertDoesNotExist()
    compose.onNodeWithText("Khata").assertIsDisplayed()
    compose.onNodeWithText("Next").performClick()
    compose.onNodeWithText("POS system").assertIsDisplayed()

@@ -84,7 +84,7 @@ fun BottomNavBar(
             Icons.Default.ViewCarousel, FinanceTab.HOME, "nav_feature_tour", urdu) { sheet = ""; onFeatureTour() }
           if (onEditFeatureAds != null) MenuDestination("Edit feature tour ads", "تعارفی اشتہارات تبدیل کریں",
             Icons.Default.Edit, FinanceTab.HOME, "nav_feature_ads", urdu) { sheet = ""; onEditFeatureAds() }
-          MenuDestination("Home sliders & demo", "ہوم سلائیڈرز اور ڈیمو", Icons.Default.ViewCarousel, FinanceTab.HOME_SLIDERS, "nav_home_sliders", urdu) { sheet = ""; onTabSelected(FinanceTab.HOME_SLIDERS) }
+          MenuDestination("Home banners & demo", "ہوم بینرز اور ڈیمو", Icons.Default.ViewCarousel, FinanceTab.HOME_SLIDERS, "nav_home_sliders", urdu) { sheet = ""; onTabSelected(FinanceTab.HOME_SLIDERS) }
           MenuDestination("Business Studio", "بزنس اسٹوڈیو", Icons.Default.ReceiptLong, FinanceTab.DOCUMENT_STUDIO, "nav_document_studio", urdu,
             studioTypesLabel(urdu)) { sheet = ""; onTabSelected(FinanceTab.DOCUMENT_STUDIO) }
           MenuDestination("Owner / Developer Console", "مالک / ڈیولپر کنسول", Icons.Default.AdminPanelSettings, FinanceTab.DEVELOPER_CONSOLE, "nav_developer_console", urdu) { sheet = ""; onTabSelected(FinanceTab.DEVELOPER_CONSOLE) }
