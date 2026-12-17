@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.business.AppBrand
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,7 +81,7 @@ fun LoginScreen(
     }
     LazyColumn(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
       item {
-        Text(label("Arshad Finance and Digital Shop Solution", "ارشد فنانس اینڈ ڈیجیٹل شاپ سلوشن"),
+        Text(AppBrand.name,
           style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
       }
       if (setup) {

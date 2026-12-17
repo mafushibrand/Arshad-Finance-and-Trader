@@ -594,16 +594,18 @@ object StockExportImportUtils {
       paint.color = Color.rgb(10, 37, 64)
       canvas.drawRoundRect(RectF(50f, footerY, imgWidth - 50f, footerY + 80f), 16f, 16f, paint)
 
-      // Mandatory Developer Credit
-      paint.color = Color.WHITE
-      paint.textSize = 22f
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-      canvas.drawText(DEVELOPER_FOOTER, 75f, footerY + 46f, paint)
-
+      DocumentBranding.footer(canvas, imgWidth.toFloat(), footerY + 31f, 21f, Color.WHITE)
       paint.color = Color.rgb(203, 213, 225)
       paint.textSize = 15f
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-      canvas.drawText("Shop: ${businessProfile.businessName} • Phone: ${businessProfile.phone}", 620f, footerY + 46f, paint)
+      paint.typeface = Typeface.DEFAULT
+      val issuer = listOf(businessProfile.businessName, businessProfile.phone).filter(String::isNotBlank).joinToString(" • ")
+      if (issuer.isNotBlank()) {
+        val maxWidth = imgWidth - 160f
+        val issuerWidth = paint.measureText(issuer)
+        if (issuerWidth > maxWidth) paint.textSize *= maxWidth / issuerWidth
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(issuer, imgWidth / 2f, footerY + 58f, paint)
+      }
 
       // Save file
       val isPng = format == Bitmap.CompressFormat.PNG

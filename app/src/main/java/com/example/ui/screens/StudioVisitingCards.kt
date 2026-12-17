@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.business.AppBrand
 import java.util.Locale
 
 internal data class StudioCardFields(
@@ -8,7 +9,7 @@ internal data class StudioCardFields(
 )
 
 internal object StudioCardSample {
-  const val name = "Arshad Finance and Digital Shop Solution"
+  const val name = AppBrand.name
   const val owner = "Muhammad Arshad"
   const val role = "Marketing Executive"
   const val phone = "+92 300 0000000"
