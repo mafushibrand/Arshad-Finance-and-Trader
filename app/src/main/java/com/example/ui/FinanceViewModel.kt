@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.business.DeveloperSession
 import com.example.business.OwnerPinAttemptPolicy
 import com.example.business.OwnerPinAttemptState
 import com.example.business.SubscriptionPolicy
@@ -343,7 +344,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
   // App Config, Roles & Subscription StateFlows
   private var ownerVerified=false
-  @Volatile private var developerSessionUntil = 0L
+  @Volatile private var developerSession: DeveloperSession? = null
   private var developerExpiryJob: kotlinx.coroutines.Job? = null
   private val _ownerAuthRequired=MutableStateFlow(true)
   private val _userRole = MutableStateFlow(UserRole.OWNER)
@@ -1132,7 +1133,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     confirmAppMode(AppMode.PERSONAL_KHATA)
   }
 
-  fun hasVerifiedDeveloperSession(): Boolean = android.os.SystemClock.elapsedRealtime() < developerSessionUntil
+  fun hasVerifiedDeveloperSession(): Boolean =
+    developerSession?.isActive(android.os.SystemClock.elapsedRealtime()) == true
 
   internal suspend fun signInDeveloper(activityContext: android.content.Context) {
     startDeveloperSession(com.example.business.DeveloperEmailAuth.verify(activityContext))
@@ -1144,13 +1146,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   internal fun signInLocalDeveloper(pin: String): Boolean {
     if (!isLocalDeveloperInstallation() || !pin.matches(Regex("[0-9]{5}"))) return false
     if (!checkOwnerPin(pin, existingOnly = true)) return false
-    startDeveloperSession(com.example.business.developerSessionMillis(900))
+    startDeveloperSession(sessionMillis = null)
     return true
   }
 
-  private fun startDeveloperSession(sessionMillis: Long) {
-    developerExpiryJob?.cancel()
-    developerSessionUntil = android.os.SystemClock.elapsedRealtime() + sessionMillis
+  private fun startDeveloperSession(sessionMillis: Long?) {
+    clearDeveloperSession()
+    developerSession = DeveloperSession(sessionMillis?.let { android.os.SystemClock.elapsedRealtime() + it })
     ownerVerified = true
     _userRole.value = UserRole.OWNER
     _ownerAuthRequired.value = false
@@ -1161,7 +1163,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     closeUpgradeDialog()
     closeRoleLoginDialog()
     _selectedTab.value = FinanceTab.HOME
-    developerExpiryJob = viewModelScope.launch {
+    if (sessionMillis != null) developerExpiryJob = viewModelScope.launch {
       kotlinx.coroutines.delay(sessionMillis)
       refreshSubscription()
     }
@@ -1175,7 +1177,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   private fun clearDeveloperSession() {
-    developerSessionUntil = 0L
+    developerSession = null
     developerExpiryJob?.cancel()
     developerExpiryJob = null
   }
@@ -1274,7 +1276,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val previous = _subscriptionState.value
     val access = previous.developerAccess && ownerVerified && _userRole.value == UserRole.OWNER && hasVerifiedDeveloperSession()
     if (previous.developerAccess && !access) {
-      developerSessionUntil = 0L
+      clearDeveloperSession()
       if (_userRole.value == UserRole.OWNER) {
         ownerVerified = false
         _ownerAuthRequired.value = true

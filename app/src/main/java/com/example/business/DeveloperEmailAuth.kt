@@ -61,3 +61,10 @@ internal fun developerSessionMillis(seconds: Long): Long {
   require(seconds in 1L..900L)
   return seconds * 1000L
 }
+
+
+/** An in-memory session. Only Google-verified sessions carry a server expiry. */
+internal data class DeveloperSession(val expiresAtElapsedMillis: Long?) {
+  fun isActive(nowElapsedMillis: Long): Boolean =
+    expiresAtElapsedMillis?.let { nowElapsedMillis < it } ?: true
+}
