@@ -47,7 +47,7 @@ internal fun CustomerFeatureTour(
   onFree: (() -> Unit)?,
   onPlans: (() -> Unit)?,
   onBusiness: (() -> Unit)? = null,
-  onOwnerQa: (() -> Unit)? = null,
+  onVerifyDeveloper: (() -> Unit)? = null,
   onDeveloperSignIn: (() -> Unit)? = null,
   onLanguage: (() -> Unit)? = null
 ) {
@@ -112,13 +112,13 @@ internal fun CustomerFeatureTour(
             Text(w("Next", "اگلا"), color = tourInk)
           }
         }
-        val primary = onBusiness ?: onOwnerQa ?: onFree
+        val primary = onBusiness ?: onVerifyDeveloper ?: onFree
         if (primary != null) Button(onClick = primary,
           colors = ButtonDefaults.buttonColors(containerColor = tourInk, contentColor = Color.White),
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(if (primary === onFree) "tour_open_free_khata" else "tour_start_workspace")) {
           Text(when {
             onBusiness != null -> w("Set up my business", "اپنا کاروبار شروع کریں")
-            onOwnerQa != null -> w("Developer sign-in with PIN", "ڈیولپر PIN سے سائن اِن")
+            onVerifyDeveloper != null -> w("Developer sign-in with Google", "Google سے ڈیولپر سائن اِن")
             else -> w("Open free Personal Khata", "مفت ذاتی کھاتہ کھولیں")
           })
         }
@@ -129,12 +129,12 @@ internal fun CustomerFeatureTour(
           if (onFree != null && primary !== onFree) TextButton(onClick = onFree, modifier = Modifier.weight(1f).testTag("tour_open_free_khata")) {
             Text(w("Free Personal Khata", "مفت ذاتی کھاتہ"), color = tourInk)
           }
-          if (onDeveloperSignIn != null && onOwnerQa == null) TextButton(onClick = onDeveloperSignIn, modifier = Modifier.weight(1f)) {
+          if (onDeveloperSignIn != null && onVerifyDeveloper == null) TextButton(onClick = onDeveloperSignIn, modifier = Modifier.weight(1f)) {
             Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
           }
         }
-        if (onOwnerQa != null && onBusiness != null) TextButton(onClick = onOwnerQa, modifier = Modifier.fillMaxWidth()) {
-          Text(w("Developer sign-in with PIN", "ڈیولپر PIN سے سائن اِن"), color = tourInk)
+        if (onVerifyDeveloper != null && onBusiness != null) TextButton(onClick = onVerifyDeveloper, modifier = Modifier.fillMaxWidth()) {
+          Text(w("Developer sign-in with Google", "Google سے ڈیولپر سائن اِن"), color = tourInk)
         }
       }
     }

@@ -43,7 +43,7 @@ fun LoginScreen(
   onUseFree: (() -> Unit)? = null,
   onOpenPlans: (() -> Unit)? = null,
   onDeveloperSignIn: (() -> Unit)? = null,
-  onOpenOwnerQa: (() -> Unit)? = null,
+  onOpenDeveloperSignIn: (() -> Unit)? = null,
   onSaveClientProfile: ((com.example.business.ClientProfileInput) -> Boolean)? = null
 ) {
   val urdu = appLanguage == AppLanguage.URDU
@@ -55,7 +55,7 @@ fun LoginScreen(
   if (!setup) {
     CustomerFeatureTour(
       urdu, onClose = null, onFree = onUseFree, onPlans = onOpenPlans,
-      onBusiness = { setup = true }, onOwnerQa = onOpenOwnerQa,
+      onBusiness = { setup = true }, onVerifyDeveloper = onOpenDeveloperSignIn,
       onDeveloperSignIn = onDeveloperSignIn, onLanguage = onToggleLanguage
     )
     return

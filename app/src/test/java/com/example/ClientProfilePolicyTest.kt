@@ -25,13 +25,6 @@ class ClientProfilePolicyTest {
     assertNull(ClientProfilePolicy.update(UserAccount(), fixture.copy(cnic = "1234")))
     assertNull(ClientProfilePolicy.update(UserAccount(), fixture.copy(email = "invalid")))
   }
-  @Test fun creatingQaPinRequiresNumericPinAndMatchingConfirmation() {
-    assertFalse(com.example.ui.screens.canSubmitOwnerQaPin("789", "789", false))
-    assertFalse(com.example.ui.screens.canSubmitOwnerQaPin("78a1", "78a1", false))
-    assertFalse(com.example.ui.screens.canSubmitOwnerQaPin("7891", "7892", false))
-    assertTrue(com.example.ui.screens.canSubmitOwnerQaPin("7891", "7891", false))
-    assertTrue(com.example.ui.screens.canSubmitOwnerQaPin("7891", "", true))
-  }
   @Test fun tourCyclesPastDigitalShopAndWraps() {
     val slides = HomeExperiencePrefs.tourDefaults()
     assertEquals(listOf("tour-products", "tour-services"), slides.filter { it.isSale }.map { it.id })

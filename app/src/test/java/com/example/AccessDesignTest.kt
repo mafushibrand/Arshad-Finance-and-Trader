@@ -119,12 +119,12 @@ class AccessDesignTest {
    Assert.assertTrue(openedPin && openedBackup)
    compose.onNodeWithText("Turn developer access ON").assertDoesNotExist()
  }
- @Test fun qaPinScreenStartsWithConfirmationAndDisabledSubmit() {
+ @Test fun developerSignInIsUnavailableWithoutServerConfiguration() {
    compose.setContent { MyApplicationTheme {
-     com.example.ui.screens.OwnerQaPinScreen(false, false, {}, { false })
+     com.example.ui.screens.DeveloperEmailSignIn(false, {}, { error("Unconfigured sign-in started") }, configured = false)
    } }
-   compose.onNodeWithTag("owner_qa_pin_confirmation").assertIsDisplayed()
-   compose.onNodeWithText("Open owner tools").assertIsNotEnabled()
+   compose.onNodeWithTag("developer_google_sign_in").assertIsNotEnabled()
+   compose.onNodeWithText("Developer email verification is awaiting setup.").assertIsDisplayed()
  }
  @Test fun editingTourAdsKeepsHomeSlidesSeparate() {
    val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()

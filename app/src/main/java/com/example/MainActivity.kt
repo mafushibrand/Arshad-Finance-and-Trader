@@ -107,14 +107,15 @@ fun FinanceApp(
   var businessSetup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   val closePlans: () -> Unit = { viewModel.closeTrialLockDialog(); viewModel.closeUpgradeDialog() }
   var showFeatureTour by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-  var showOwnerPin by remember { mutableStateOf(false) }
+  var showDeveloperSignIn by remember { mutableStateOf(false) }
   var showClientProfile by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   var showFeatureAds by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-  val enrolledOwner = com.example.business.OwnerInstallationAccess.isEnrolled(uiState.subscriptionState.deviceId)
-  val openOwnerQa: () -> Unit = { closePlans(); showOwnerPin = true }
+  val openDeveloperSignIn: () -> Unit = { closePlans(); showDeveloperSignIn = true }
   val openBackup: () -> Unit = { backupDialog = true }
   val openClientProfile: () -> Unit = { showClientProfile = true }
-  val canEditFeatureAds = uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
+  val developerVerified = uiState.subscriptionState.developerAccess && viewModel.hasVerifiedDeveloperSession() &&
+    uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
+  val canEditFeatureAds = developerVerified
   val openTour: () -> Unit = { showFeatureTour = true }
   val openFreeKhata: () -> Unit = { showFeatureTour = false; closePlans(); viewModel.continueWithFreeKhata() }
   val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
@@ -122,12 +123,15 @@ fun FinanceApp(
     if (backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
       viewModel::exportBusinessBackup, viewModel::restoreBusinessBackup, { backupDialog = false },
       workspace = com.example.ui.dialogs.WorkspaceRecordSummary.from(uiState))
-    if (showOwnerPin) {
-      com.example.ui.screens.OwnerQaPinScreen(
-        uiState.appLanguage == AppLanguage.URDU, viewModel.ownerPinConfigured(),
-        onClose = { showOwnerPin = false },
-        onOpen = { pin -> viewModel.openOwnerWorkspace(pin).also { if (it) { showOwnerPin = false; showFeatureTour = false } } },
-        enrolled = enrolledOwner
+    if (showDeveloperSignIn) {
+      com.example.ui.screens.DeveloperEmailSignIn(
+        urdu = uiState.appLanguage == AppLanguage.URDU,
+        onClose = { showDeveloperSignIn = false },
+        onVerifiedSignIn = { context ->
+          viewModel.signInDeveloper(context)
+          showDeveloperSignIn = false
+          showFeatureTour = false
+        }
       )
     } else if (showClientProfile) {
       androidx.activity.compose.BackHandler { showClientProfile = false }
@@ -163,35 +167,16 @@ fun FinanceApp(
           viewModel.openTrialLockDialog()
         }
       )
-    } else if (developerConsole && enrolledOwner) {
-      com.example.ui.screens.EnrolledOwnerTools(
-        urdu = uiState.appLanguage == AppLanguage.URDU,
-        unlocked = canEditFeatureAds && uiState.subscriptionState.developerAccess,
-        onBack = { viewModel.selectTab(FinanceTab.HOME) },
-        onPin = openOwnerQa,
-        onBusiness = viewModel::openBusinessFromOwnerTools,
-        onEditAds = { showFeatureAds = true },
-        onRecovery = openBackup
-      )
     } else if (developerConsole) {
-      com.example.ui.screens.DeveloperConsoleScreen(
-        state = uiState.subscriptionState,
-        language = uiState.appLanguage,
-        ownerPinConfigured = viewModel.ownerPinConfigured(),
-        credentialAvailable = viewModel::hasDeveloperCredential,
-        importCredential = viewModel::importDeveloperCredential,
-        validateOwnerPin = viewModel::unlockDeveloperConsole,
-        onSetDeveloperAccess = viewModel::setDeveloperAccess,
-        onUpdatePricing = viewModel::updateDeveloperPricing,
-        onSaveMerchant = viewModel::updateDeveloperMerchant,
-        onOpenWorkspace = viewModel::openBusinessFromOwnerTools,
-        onUsePersonalKhata = openFreeKhata,
+      com.example.ui.screens.VerifiedDeveloperTools(
+        urdu = uiState.appLanguage == AppLanguage.URDU,
+        unlocked = developerVerified,
         onBack = { viewModel.selectTab(FinanceTab.HOME) },
-        onFeatureTour = openTour,
-        onOpenOwnerQa = openOwnerQa,
-        ownerMenuUnlocked = canEditFeatureAds,
+        onVerify = openDeveloperSignIn,
+        onBusiness = viewModel::openVerifiedDeveloperWorkspace,
         onEditAds = { showFeatureAds = true },
-        onOpenRecovery = openBackup
+        onRecovery = openBackup,
+        onEndSession = viewModel::endDeveloperSession
       )
     } else if (uiState.showTrialLockDialog || uiState.showUpgradeDialog) {
       com.example.ui.dialogs.SubscriptionDialog(
@@ -212,7 +197,7 @@ fun FinanceApp(
       )
     }
   }
-  if (developerConsole || showFeatureTour || showClientProfile || showOwnerPin || showFeatureAds && canEditFeatureAds) return
+  if (developerConsole || showFeatureTour || showClientProfile || showDeveloperSignIn || showFeatureAds && canEditFeatureAds) return
 
   if(uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode &&
     (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess) && uiState.selectedTab != FinanceTab.DEVELOPER_CONSOLE) {
@@ -234,7 +219,7 @@ fun FinanceApp(
         {id,done->viewModel.personalDeleteContact(id,done)},
         {viewModel.selectTab(FinanceTab.TRANSLATOR)},
         {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true },
-        onFeatureTour = openTour, onOpenOwnerQa = openOwnerQa, onClientProfile = openClientProfile)
+        onFeatureTour = openTour, onOpenDeveloperSignIn = openDeveloperSignIn, onClientProfile = openClientProfile)
     }
     return
   }
@@ -253,7 +238,7 @@ fun FinanceApp(
         onCancelBusinessSetup = { businessSetup = false },
         onSaveClientProfile = { viewModel.saveClientProfile(it, openWorkspace = true).also { saved -> if (saved) businessSetup = true } },
         onUseFree = openFreeKhata,
-        onOpenOwnerQa = openOwnerQa,
+        onOpenDeveloperSignIn = openDeveloperSignIn,
         onOpenPlans = viewModel::openTrialLockDialog,
         onDeveloperSignIn = { viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE) }
       )

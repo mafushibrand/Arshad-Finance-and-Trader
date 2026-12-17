@@ -343,6 +343,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
   // App Config, Roles & Subscription StateFlows
   private var ownerVerified=false
+  @Volatile private var developerSessionUntil = 0L
+  private var developerExpiryJob: kotlinx.coroutines.Job? = null
   private val _ownerAuthRequired=MutableStateFlow(true)
   private val _userRole = MutableStateFlow(UserRole.OWNER)
   private val _employeePermissions = MutableStateFlow(preferences.read("permissions", EmployeePermissions()))
@@ -383,7 +385,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     persist("permissions", _employeePermissions)
     persist("mode", _appMode)
     persist("language", _appLanguage)
-    persist("subscription", _subscriptionState)
+    viewModelScope.launch(Dispatchers.IO) {
+      _subscriptionState.collect { preferences.write("subscription", it.copy(developerAccess = false)) }
+    }
     viewModelScope.launch { while (true) { refreshSubscription(); kotlinx.coroutines.delay(60_000L) } }
     persist("user", _userAccount)
     persist("bio", _shopBioData)
@@ -1128,65 +1132,46 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     confirmAppMode(AppMode.PERSONAL_KHATA)
   }
 
-  fun isEnrolledOwnerInstallation(): Boolean =
-    com.example.business.OwnerInstallationAccess.isEnrolled(_subscriptionState.value.deviceId)
+  fun hasVerifiedDeveloperSession(): Boolean = android.os.SystemClock.elapsedRealtime() < developerSessionUntil
 
-  fun openOwnerWorkspace(pin: String): Boolean {
-    val enrolled = isEnrolledOwnerInstallation()
-    if (enrolled && pin.length != 5) return false
-    if (!validateOwnerPin(pin)) return false
+  internal suspend fun signInDeveloper(activityContext: android.content.Context) {
+    val sessionMillis = com.example.business.DeveloperEmailAuth.verify(activityContext)
+    developerExpiryJob?.cancel()
+    developerSessionUntil = android.os.SystemClock.elapsedRealtime() + sessionMillis
+    ownerVerified = true
+    _userRole.value = UserRole.OWNER
+    _ownerAuthRequired.value = false
+    _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
+    if (_appMode.value == AppMode.PERSONAL_KHATA) _appMode.value = AppMode.BUSINESS_RETAIL
+    _userAccount.value = _userAccount.value.copy(isLoggedIn = true, hasSelectedMode = true)
     closeTrialLockDialog()
     closeUpgradeDialog()
     closeRoleLoginDialog()
-    if (hasDeveloperCredential()) {
-      _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
+    _selectedTab.value = FinanceTab.HOME
+    developerExpiryJob = viewModelScope.launch {
+      kotlinx.coroutines.delay(sessionMillis)
+      refreshSubscription()
     }
-    if (_subscriptionState.value.hasBusinessAccess) openBusinessFromOwnerTools()
-    else _selectedTab.value = FinanceTab.DEVELOPER_CONSOLE
-    return true
   }
 
-  fun openBusinessFromOwnerTools() {
-    if (!ownerVerified || _userRole.value != UserRole.OWNER) return
+  fun openVerifiedDeveloperWorkspace() {
     refreshSubscription()
-    if (!_subscriptionState.value.hasBusinessAccess) return
+    if (!_subscriptionState.value.developerAccess || !ownerVerified) return
     if (_appMode.value == AppMode.PERSONAL_KHATA) _appMode.value = AppMode.BUSINESS_RETAIL
-    _userAccount.value = _userAccount.value.copy(isLoggedIn = true, hasSelectedMode = true)
     _selectedTab.value = FinanceTab.HOME
   }
 
-  private fun developerPreferences() =
-    getApplication<Application>().getSharedPreferences("developer_authorization", android.content.Context.MODE_PRIVATE)
-
-  fun hasDeveloperCredential(): Boolean = isEnrolledOwnerInstallation() || hasSignedDeveloperCredential()
-
-  private fun hasSignedDeveloperCredential(): Boolean {
-    val token = developerPreferences().getString("signed_credential", "").orEmpty()
-    if (token.isBlank()) return false
-    val now = System.currentTimeMillis()
-    val state = _subscriptionState.value
-    return now + 300_000L >= state.lastSeenMillis && runCatching {
-      SubscriptionPolicy.developerExpiry(token, state.deviceId, now)
-    }.isSuccess
+  private fun clearDeveloperSession() {
+    developerSessionUntil = 0L
+    developerExpiryJob?.cancel()
+    developerExpiryJob = null
   }
 
-  fun importDeveloperCredential(uri: android.net.Uri, done: (String?) -> Unit) {
-    viewModelScope.launch {
-      val result = runCatching {
-        val token = withContext(Dispatchers.IO) {
-          getApplication<Application>().contentResolver.openInputStream(uri)
-            ?.use { it.readBytesLimited(16000).toString(Charsets.UTF_8).trim() }
-            ?: error("Could not read developer file")
-        }
-        SubscriptionPolicy.developerExpiry(token, _subscriptionState.value.deviceId, System.currentTimeMillis())
-        check(developerPreferences().edit().putString("signed_credential", token).commit())
-      }
-      done(if (result.isSuccess) null else "Developer file invalid, expired or issued for a different phone / ڈیولپر فائل درست نہیں یا دوسرے فون کی ہے")
-    }
+  fun endDeveloperSession() {
+    clearDeveloperSession()
+    refreshSubscription()
+    _selectedTab.value = FinanceTab.HOME
   }
-
-  fun unlockDeveloperConsole(pin: String): Boolean =
-    hasDeveloperCredential() && validateOwnerPin(pin)
 
   fun openModeSelection() {
     _userAccount.value = _userAccount.value.copy(
@@ -1195,6 +1180,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun logoutUser() {
+    clearDeveloperSession()
     ownerVerified=false;_ownerAuthRequired.value=true
     _subscriptionState.value=com.example.business.SubscriptionPolicy.clearDeveloperAccess(_subscriptionState.value)
     preferences.write("subscription",_subscriptionState.value)
@@ -1226,6 +1212,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     if(role==UserRole.EMPLOYEE && !ownerPinConfigured()) return
     _userRole.value = role
     if(role==UserRole.EMPLOYEE) {
+      clearDeveloperSession()
       ownerVerified=false
       _subscriptionState.value=_subscriptionState.value.copy(developerAccess=false)
       preferences.write("subscription",_subscriptionState.value)
@@ -1269,7 +1256,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   fun refreshSubscription() {
     val now = System.currentTimeMillis()
     val previous = _subscriptionState.value
-    val access = previous.developerAccess && ownerVerified && hasDeveloperCredential()
+    val access = previous.developerAccess && ownerVerified && _userRole.value == UserRole.OWNER && hasVerifiedDeveloperSession()
+    if (previous.developerAccess && !access) {
+      developerSessionUntil = 0L
+      if (_userRole.value == UserRole.OWNER) {
+        ownerVerified = false
+        _ownerAuthRequired.value = true
+      }
+    }
     val s = SubscriptionPolicy.refresh(previous.copy(developerAccess = access), now)
     _subscriptionState.value=s
     getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("lastSeen",s.lastSeenMillis).commit()
@@ -1289,40 +1283,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     return ok
   }
   private fun requireBusinessAccess() { require(businessAllowed()) { "Business access expired. Personal Khata stays free / کاروباری رسائی ختم؛ ذاتی کھاتہ مفت ہے" } }
-  fun setDeveloperAccess(enabled:Boolean):Boolean {
-    if (!ownerVerified || _userRole.value != UserRole.OWNER || enabled && !hasDeveloperCredential()) return false
-    _subscriptionState.value=_subscriptionState.value.copy(developerAccess=enabled)
-    preferences.write("subscription",_subscriptionState.value)
-    if(enabled) {
-      _appMode.value=AppMode.BUSINESS_RETAIL
-      _userAccount.value=_userAccount.value.copy(isLoggedIn=true,hasSelectedMode=true)
-      _selectedTab.value=FinanceTab.DEVELOPER_CONSOLE
-      _showTrialLockDialog.value=false
-    } else {
-      _selectedTab.value=FinanceTab.HOME
-    }
-    return true
-  }
-  fun updateDeveloperMerchant(title:String,contact:String,jazzCash:String,meezanIban:String):Boolean {
-    if(!ownerVerified || _userRole.value!=UserRole.OWNER || !hasSignedDeveloperCredential()) return false
-    val cleanContact=contact.trim().replace(" ","").replace("-","")
-    val cleanJazz=jazzCash.trim().replace(" ","").replace("-","")
-    val cleanIban=meezanIban.trim().replace(" ","").uppercase()
-    if(title.isBlank() || !cleanContact.matches(Regex("[+]?[0-9]{10,15}"))) return false
-    if(cleanJazz.isBlank() && !cleanIban.matches(Regex("PK[0-9A-Z]{22}"))) return false
-    if(cleanJazz.isNotBlank() && !cleanJazz.matches(Regex("[+]?[0-9]{10,15}"))) return false
-    if(cleanIban.isNotBlank() && !cleanIban.matches(Regex("PK[0-9A-Z]{22}"))) return false
-    _subscriptionState.value=_subscriptionState.value.copy(merchantTitle=title.trim(),merchantContact=cleanContact,merchantJazzCash=cleanJazz,merchantMeezanIban=cleanIban)
-    preferences.write("subscription",_subscriptionState.value)
-    return true
-  }
-  fun updateDeveloperPricing(monthly:Int,yearly:Int):Boolean {
-    if(!ownerVerified || _userRole.value!=UserRole.OWNER || !hasSignedDeveloperCredential()) return false
-    if(monthly !in 1..1000000 || yearly !in 1..12000000) return false
-    _subscriptionState.value=_subscriptionState.value.copy(monthlyPricePkr=monthly,yearlyPricePkr=yearly)
-    preferences.write("subscription",_subscriptionState.value)
-    return true
-  }
   fun toggleSimulateTrialLock() { openTrialLockDialog() } // No production bypass toggle.
   fun activateSubscription(code: String): Boolean = runCatching {
     _subscriptionState.value=com.example.business.SubscriptionPolicy.activate(_subscriptionState.value,code,System.currentTimeMillis())

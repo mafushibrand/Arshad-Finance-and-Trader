@@ -9,6 +9,11 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val ownerAuthUrl = providers.gradleProperty("ownerAuthUrl").orElse("").get()
+require(ownerAuthUrl.isEmpty() || Regex("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?").matches(ownerAuthUrl)) {
+  "ownerAuthUrl must be the HTTPS origin of the owner verification service"
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -20,6 +25,7 @@ android {
     manifestPlaceholders["appLabel"] = "Arshad Finance"
     versionCode = 120
     versionName = "4.9.61"
+    buildConfigField("String", "OWNER_AUTH_URL", "\"${ownerAuthUrl.trimEnd('/')}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -42,7 +48,6 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("debug")
     }
     debug {
       signingConfig = signingConfigs.getByName("debug")
@@ -108,12 +113,10 @@ dependencies {
   // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)
 
-  // Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
-  // Sign-In via Credential Manager:
-  // implementation(libs.firebase.auth)
-  // implementation(libs.androidx.credentials)
-  // implementation(libs.androidx.credentials.play.services)
-  // implementation(libs.googleid)
+  // Developer Google sign-in uses Credential Manager and the owner verification service.
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)

@@ -57,7 +57,7 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
   onDeveloperConsole:()->Unit = {},
   onOpenArchive: (() -> Unit)? = null,
   onFeatureTour: (() -> Unit)? = null,
-  onOpenOwnerQa: (() -> Unit)? = null,
+  onOpenDeveloperSignIn: (() -> Unit)? = null,
   onClientProfile: (() -> Unit)? = null) {
   var query by remember {mutableStateOf("")};var newPerson by remember {mutableStateOf(false)};var openedPersonId by remember {mutableStateOf("")}
   var selected by remember {mutableStateOf("")};var direction by remember {mutableStateOf("GAVE")}
@@ -101,9 +101,9 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
           Text(state.word("Replay feature tour", "ایپ کا تعارف دوبارہ دیکھیں"))
         }
       }
-      if (openedPerson == null && onOpenOwnerQa != null) item {
-        Button(onClick = onOpenOwnerQa, modifier = Modifier.fillMaxWidth().testTag("personal_owner_qa")) {
-          Text(state.word("Developer sign-in with PIN", "ڈیولپر PIN سے سائن اِن"))
+      if (openedPerson == null && onOpenDeveloperSignIn != null) item {
+        Button(onClick = onOpenDeveloperSignIn, modifier = Modifier.fillMaxWidth().testTag("personal_owner_qa")) {
+          Text(state.word("Developer sign-in with Google", "Google سے ڈیولپر سائن اِن"))
         }
       }
       if (onOpenArchive != null && openedPerson == null) item {
