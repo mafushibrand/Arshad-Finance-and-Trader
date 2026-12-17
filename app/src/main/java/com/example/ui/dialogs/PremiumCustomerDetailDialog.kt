@@ -108,7 +108,12 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
       OutlinedButton(onClick={amount="";note="";error="";supplierPayment=true},enabled=customer.currentBalance>0.000001,modifier=Modifier.fillMaxWidth().height(52.dp)){Icon(Icons.Default.Payments,null);Spacer(Modifier.width(8.dp));Text(label("Pay supplier","سپلائر کو ادائیگی کریں"))}
     } else Button(onClick = { receive = true }, enabled = customer.currentBalance > 0, modifier = Modifier.fillMaxWidth().height(54.dp)) { Icon(Icons.Default.Add, null); Text(label("Cash Received", "پیسے وصول ہوئے")) }
     OutlinedButton(onClick = {
-      val statement=buildString { appendLine(businessProfile.businessName);appendLine(if(isSupplier) label("SUPPLIER LEDGER","سپلائر کھاتہ") else label("CUSTOMER LEDGER","گاہک کھاتہ"));appendLine(customer.name);appendLine(label("Current balance: ","موجودہ بقایا: ")+money(customer.currentBalance));ledgerRows.forEach { (entry,balance) -> appendLine(java.text.SimpleDateFormat("dd MMM yyyy HH:mm",java.util.Locale.getDefault()).format(java.util.Date(entry.createdAt))+" • "+(if(entry.kind=="CUSTOMER_DEBIT") label("Debit","ادھار") else label("Credit","وصولی"))+" • "+money(entry.amount)+" • "+label("Balance ","بقایا ")+money(balance)+if(entry.title.isBlank()) "" else " • "+entry.title) };bills.forEach { appendLine(it.invoiceNumber+" • "+money(it.netTotal())+" • "+label("Due ","بقایا ")+money(it.remainingBalance)) } }
+      val statement=buildString { appendLine(businessProfile.businessName);appendLine(if(isSupplier) label("SUPPLIER LEDGER","سپلائر کھاتہ") else label("CUSTOMER LEDGER","گاہک کھاتہ"));appendLine(customer.name);appendLine(label("Current balance: ","موجودہ بقایا: ")+money(customer.currentBalance));ledgerRows.forEach { (entry,balance) -> appendLine(java.text.SimpleDateFormat("dd MMM yyyy HH:mm",java.util.Locale.getDefault()).format(java.util.Date(entry.createdAt))+" • "+(if(entry.kind=="CUSTOMER_DEBIT") label("Debit","ادھار") else label("Credit","وصولی"))+" • "+money(entry.amount)+" • "+label("Balance ","بقایا ")+money(balance)+if(entry.title.isBlank()) "" else " • "+entry.title) };bills.forEach { bill ->
+        val billDate = rangeDateFormat.format(java.util.Date(bill.dateMillis))
+        appendLine("$billDate • ${bill.invoiceNumber} • ${money(bill.netTotal())}")
+        appendLine(label("Paid: ", "ادا شدہ: ") + money(bill.amountPaid) + " • " + label("Due: ", "بقایا: ") + money(bill.remainingBalance))
+        if (bill.remainingBalance > .000001) PaymentPromise.read(bill.detailsJson)?.let { appendLine(PaymentPromise.label(it, urdu)) }
+      } }
       ThermalReceiptImage.shareKhataStatement(context,label(if(isSupplier) "Supplier Ledger Statement" else "Customer Khata Statement",if(isSupplier) "سپلائر کے کھاتے کی تفصیل" else "گاہک کے کھاتے کی تفصیل"),statement,businessProfile)
     }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text(label("Share Statement / WhatsApp", "تفصیل شیئر کریں / واٹس ایپ")) }
     OutlinedButton(onClick={com.example.util.BusinessUtils.generateAndSharePartyLedgerPdf(context,customer.name,isSupplier,ledgerRows.map { it.first },customer.currentBalance,currencySymbol,businessProfile,urdu)},modifier=Modifier.fillMaxWidth()) {
@@ -156,7 +161,14 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
       bills.filter { it.invoiceNumber.contains(billSearch, true) }.forEach { bill -> Surface(onClick = { onSelectInvoice(bill) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
           Row { Text(bill.invoiceNumber, Modifier.weight(1f), fontWeight = FontWeight.SemiBold); Text(money(bill.netTotal())) }
-          if (bill.remainingBalance > .000001) PaymentPromise.read(bill.detailsJson)?.let { Text(PaymentPromise.label(it, urdu)) }
+          if (bill.remainingBalance > .000001) PaymentPromise.read(bill.detailsJson)?.let { date ->
+            Text(PaymentPromise.label(date, urdu))
+            if (bill.paymentStatus != "PENDING_APPROVAL" &&
+              kotlin.math.abs(bill.remainingBalance - customer.currentBalance) >= .000001) {
+              PaymentReminderActions(customer.name, bill.remainingBalance, currencySymbol, businessProfile, urdu,
+                date, customerMetadata.optString("email"), customer.phone)
+            }
+          }
           Text(java.text.SimpleDateFormat("d MMM yyyy • hh:mm a", java.util.Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(java.util.Date(bill.dateMillis)), style = MaterialTheme.typography.bodySmall)
           Text(label("Received: ", "وصول شدہ: ") + money(bill.amountPaid) + " • " + label("Due: ", "بقایہ: ") + money(bill.remainingBalance), color = MaterialTheme.colorScheme.primary)
         }

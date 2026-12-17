@@ -110,14 +110,14 @@ object InvoicePrintExportUtils {
       // Invoice Date & Status Stamp
       paint.color = Color.rgb(100, 116, 139)
       canvas.drawText("DATE & TIME: $dateFormatted", 340f, 168f, paint)
-      canvas.drawText("PAYMENT METHOD: ${invoice.paymentMethod}", 340f, 186f, paint)
+      canvas.drawText("PAYMENT METHOD: ${invoice.paymentMethod.substringBefore(" [")}", 340f, 186f, paint)
 
       val urdu = com.example.data.local.BusinessPreferences(context).read("language", com.example.data.model.AppLanguage.URDU) == com.example.data.model.AppLanguage.URDU
       ReceiptSeal.invoice(invoice).draw(canvas, 516f, 183f, 32f, invoice.businessName.ifBlank { businessProfile.businessName }, urdu)
       if (invoice.remainingBalance > .000001) {
         com.example.business.PaymentPromise.read(invoice.detailsJson)?.let { promised ->
           paint.textSize = 10f
-          canvas.drawText(com.example.business.PaymentPromise.label(promised, urdu), 340f, 207f, paint)
+          canvas.drawText(com.example.business.PaymentPromise.label(promised, urdu), 340f, 231f, paint)
         }
       }
 
@@ -272,7 +272,7 @@ object InvoicePrintExportUtils {
       paint.color = Color.rgb(226, 232, 240)
       paint.textSize = 9f
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-      canvas.drawText("Smart Bill generated via Arshad Finance V2.6.0 | Developed by Muhammad Arshad, 0302-7761415", 55f, 828f, paint)
+      canvas.drawText("Generated with Arshad Finance", 55f, 828f, paint)
 
       document.finishPage(page)
 
@@ -389,7 +389,6 @@ object InvoicePrintExportUtils {
 
     if (invoice.taxAmount > 0) {
       sb.append("🏛️ *FBR POS Tax:* $currencySymbol ${"%,.0f".format(invoice.taxAmount)}\n")
-      sb.append("🔢 *FBR Token:* FBR-PK-9821-4472-1092\n")
     }
 
     if (businessProfile.jazzCashNumber.isNotBlank()) {
@@ -439,7 +438,7 @@ object InvoicePrintExportUtils {
     if (invoice.taxAmount > 0) {
       sb.append("🏛️ FBR Tax: $currencySymbol ${"%,.0f".format(invoice.taxAmount)}\n")
     }
-    sb.append("📞 Contact: ${businessProfile.phone.ifBlank { "0302-7761415" }}\n")
+    if (businessProfile.phone.isNotBlank()) sb.append("📞 Contact: ${businessProfile.phone}\n")
     sb.append("🙏 Shukriya!")
 
     BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, sb.toString())

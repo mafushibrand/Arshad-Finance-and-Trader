@@ -70,6 +70,8 @@ class AccessDesignTest {
      com.example.ui.components.CustomerFeatureTour(false, {}, { openedFree = true }, {})
    } }
    compose.onNodeWithTag("tour_page_dots").assertIsDisplayed()
+   compose.onNodeWithTag("tour_feature_diagram").assertIsDisplayed()
+   compose.onNodeWithTag("tour_preview_khata").assertExists()
    compose.onNodeWithText("1 / 10").assertDoesNotExist()
    compose.onNodeWithText("Khata").assertIsDisplayed()
    compose.onNodeWithText("Next").performClick()
@@ -81,6 +83,10 @@ class AccessDesignTest {
    compose.onNodeWithText("Next").performClick()
    compose.onNodeWithTag("tour_service_catalog").assertIsDisplayed()
    compose.onRoot().captureRoboImage(filePath = File(output, "feature-tour-services.png").absolutePath)
+   compose.onNodeWithText("Next").performClick()
+   compose.onNodeWithText("Visiting cards").assertIsDisplayed()
+   compose.onNodeWithTag("tour_preview_studio").assertExists()
+   compose.onRoot().captureRoboImage(filePath = File(output, "feature-tour-studio.png").absolutePath)
    compose.onNodeWithTag("tour_open_free_khata").performClick()
    Assert.assertTrue(openedFree)
  }

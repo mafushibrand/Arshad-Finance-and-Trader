@@ -213,6 +213,8 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
           contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 290.dp).clip(RoundedCornerShape(20.dp)))
       } else if (slide.id in setOf("tour-products", "tour-services")) {
         DigitalShopPreview(slide.id == "tour-services", urdu, Modifier)
+      } else if (tools.isNotEmpty()) {
+        TourFeaturePreview(slide.id, urdu)
       }
     }
   }
@@ -247,6 +249,70 @@ private fun TourBenefitCard(benefit: TourBenefit) {
       }
       Text(benefit.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
       Text(benefit.detail, style = MaterialTheme.typography.labelSmall)
+    }
+  }
+}
+
+@Composable
+private fun TourFeaturePreview(id: String, urdu: Boolean) {
+  fun w(en: String, ur: String) = if (urdu) ur else en
+  val shape = RoundedCornerShape(16.dp)
+  val panel = Modifier.fillMaxWidth().testTag("tour_preview_" + id.removePrefix("tour-"))
+  if (id == "tour-studio") {
+    Row(panel, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Surface(Modifier.weight(1f).height(86.dp), shape = shape, color = tourInk, contentColor = Color.White) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.Center) {
+          Icon(Icons.Default.Badge, null, Modifier.size(18.dp), tint = Color(0xFFB5DEC9))
+          Spacer(Modifier.height(5.dp))
+          Text(w("Arshad Finance", "ارشد فنانس"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        }
+      }
+      Surface(Modifier.weight(1f).height(86.dp), shape = shape, color = Color.White, contentColor = tourInk) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+          Text(w("Invoice", "انوائس"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+          listOf(.9f, .7f, .8f).forEach { fraction ->
+            Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(tourMint))
+          }
+          HorizontalDivider(color = tourMint)
+        }
+      }
+    }
+    return
+  }
+  Surface(panel, shape = shape, color = Color.White, contentColor = tourInk) {
+    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+      if (id == "tour-reports" || id == "tour-budget") {
+        val report = id == "tour-reports"
+        Text(if (report) w("Sales this week", "اس ہفتے کی فروخت") else w("Monthly budget used", "ماہانہ بجٹ کا استعمال"),
+          style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        if (report) Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.Bottom) {
+          listOf(.4f, .57f, .37f, .71f, .62f, .92f, .78f).forEach { height ->
+            Box(Modifier.weight(1f).fillMaxHeight(height).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+              .background(if (height > .7f) tourAccent else tourMint))
+          }
+        } else {
+          Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(tourMint)) {
+            Box(Modifier.fillMaxWidth(.62f).fillMaxHeight().background(tourAccent))
+          }
+          Text(w("Rs 6,200 of Rs 10,000", "۱۰٬۰۰۰ روپے میں سے ۶٬۲۰۰ روپے"), style = MaterialTheme.typography.labelSmall)
+        }
+      } else {
+        val rows = when (id) {
+          "tour-khata" -> listOf(w("Customer balance", "گاہک کا بقایا") to "Rs 2,500", w("Payment received", "رقم وصول") to "Rs 1,500")
+          "tour-cash" -> listOf(w("Cash in", "نقد وصولی") to "+ Rs 4,200", w("Cash out", "نقد ادائیگی") to "− Rs 950")
+          "tour-sales" -> listOf(w("Catalog item × 2", "کیٹلاگ کی شے × ۲") to "Rs 600", w("Bill total", "کل بل") to "Rs 1,200")
+          "tour-import" -> listOf(w("Products.csv", "مصنوعات.csv") to w("Import", "درآمد"), w("Khata statement", "کھاتے کی تفصیل") to w("Export", "برآمد"))
+          else -> listOf(w("Local records", "مقامی ریکارڈ") to w("Backup", "بیک اپ"), w("Saved backup", "محفوظ بیک اپ") to w("Restore", "بحال کریں"))
+        }
+        rows.forEachIndexed { index, (title, value) ->
+          if (index != 0) HorizontalDivider(color = tourMint)
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.labelMedium, color = tourAccent, fontWeight = FontWeight.Bold)
+          }
+        }
+      }
     }
   }
 }
