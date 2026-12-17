@@ -35,6 +35,9 @@ class ClientProfilePolicyTest {
   @Test fun tourCyclesPastDigitalShopAndWraps() {
     val slides = HomeExperiencePrefs.tourDefaults()
     assertEquals(listOf("tour-products", "tour-services"), slides.filter { it.isSale }.map { it.id })
+    assertEquals(10, slides.size)
+    assertTrue(slides.all { it.titleEn.isNotBlank() && it.subtitleEn.isNotBlank() &&
+      it.titleUr.isNotBlank() && it.subtitleUr.isNotBlank() })
     assertEquals(0, nextTourPage(slides.lastIndex, slides.size))
     assertEquals(0, nextTourPage(0, 0))
   }

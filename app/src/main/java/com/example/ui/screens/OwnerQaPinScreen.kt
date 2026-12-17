@@ -28,7 +28,7 @@ internal fun OwnerQaPinScreen(urdu: Boolean, configured: Boolean, onClose: () ->
       .verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Text(if (configured) w("Developer PIN", "ڈیولپر PIN") else w("Create developer PIN", "ڈیولپر PIN بنائیں"),
         style = MaterialTheme.typography.headlineMedium)
-      Text(w("Use 4 to 8 digits for this QA installation.", "اس QA ایپ کے لیے ۴ سے ۸ ہندسے استعمال کریں۔"))
+      Text(w("Enter the PIN saved on this installation. To set a new PIN, use 4 to 8 digits.", "اسی ایپ میں محفوظ PIN درج کریں۔ نیا PIN بنانے کے لیے ۴ سے ۸ ہندسے استعمال کریں۔"))
       OutlinedTextField(pin, { pin = it.filter { digit -> digit in '0'..'9' }.take(8); rejected = false },
         Modifier.fillMaxWidth().testTag("owner_qa_pin"), label = { Text(w("PIN", "PIN")) }, singleLine = true,
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
@@ -37,7 +37,7 @@ internal fun OwnerQaPinScreen(urdu: Boolean, configured: Boolean, onClose: () ->
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
       if (rejected) Text(w("PIN incorrect or temporarily locked.", "PIN درست نہیں یا عارضی طور پر لاک ہے۔"), color = MaterialTheme.colorScheme.error)
       Button(onClick = { rejected = !onOpen(pin) }, enabled = canSubmitOwnerQaPin(pin, confirmation, configured),
-        modifier = Modifier.fillMaxWidth()) { Text(w("Open test workspace", "ٹیسٹ ورک اسپیس کھولیں")) }
+        modifier = Modifier.fillMaxWidth()) { Text(w("Open owner tools", "مالک کے ٹولز کھولیں")) }
       TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(w("Back", "واپس")) }
     }
   }

@@ -69,9 +69,9 @@ class AccessDesignTest {
    compose.setContent { MyApplicationTheme {
      com.example.ui.components.CustomerFeatureTour(false, {}, { openedFree = true }, {})
    } }
-   compose.onNodeWithText("Personal Khata").assertIsDisplayed()
+   compose.onNodeWithText("Khata").assertIsDisplayed()
    compose.onNodeWithText("Next").performClick()
-   compose.onNodeWithText("Sales and stock").assertIsDisplayed()
+   compose.onNodeWithText("POS system").assertIsDisplayed()
    repeat(2) { compose.onNodeWithText("Next").performClick() }
    compose.onNodeWithTag("tour_product_catalog").assertIsDisplayed()
    val output = File("build/reports/studio-qa").apply { mkdirs() }
@@ -98,12 +98,31 @@ class AccessDesignTest {
    Assert.assertTrue(openedFree)
    compose.onNodeWithTag("console_open_owner_qa").assertDoesNotExist()
  }
+ @Test fun ownerToolsAndRecoveryAreAvailableWithoutDeveloperFile() {
+   var openedPin = false
+   var openedBackup = false
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.screens.DeveloperConsoleScreen(
+       state = SubscriptionState(), language = AppLanguage.ENGLISH,
+       ownerPinConfigured = true, credentialAvailable = { false },
+       importCredential = { _, _ -> }, validateOwnerPin = { false },
+       onSetDeveloperAccess = { false }, onUpdatePricing = { _, _ -> false },
+       onSaveMerchant = { _, _, _, _ -> false }, onOpenWorkspace = {},
+       onUsePersonalKhata = {}, onBack = {}, onOpenOwnerQa = { openedPin = true },
+       onOpenRecovery = { openedBackup = true }
+     )
+   } }
+   compose.onNodeWithTag("console_open_owner_qa").assertIsDisplayed().performClick()
+   compose.onNodeWithTag("workspace_backup_access").assertIsDisplayed().performClick()
+   Assert.assertTrue(openedPin && openedBackup)
+   compose.onNodeWithText("Turn developer access ON").assertDoesNotExist()
+ }
  @Test fun qaPinScreenStartsWithConfirmationAndDisabledSubmit() {
    compose.setContent { MyApplicationTheme {
      com.example.ui.screens.OwnerQaPinScreen(false, false, {}, { false })
    } }
    compose.onNodeWithTag("owner_qa_pin_confirmation").assertIsDisplayed()
-   compose.onNodeWithText("Open test workspace").assertIsNotEnabled()
+   compose.onNodeWithText("Open owner tools").assertIsNotEnabled()
  }
  @Test fun editingTourAdsKeepsHomeSlidesSeparate() {
    val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()

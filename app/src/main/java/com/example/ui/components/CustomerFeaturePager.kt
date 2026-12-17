@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -98,13 +99,13 @@ internal fun CustomerFeatureTour(
             Text(w("Next", "اگلا"), color = tourInk)
           }
         }
-        val primary = onOwnerQa ?: onBusiness ?: onFree
+        val primary = onBusiness ?: onOwnerQa ?: onFree
         if (primary != null) Button(onClick = primary,
           colors = ButtonDefaults.buttonColors(containerColor = tourInk, contentColor = Color.White),
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(if (primary === onFree) "tour_open_free_khata" else "tour_start_workspace")) {
           Text(when {
-            onOwnerQa != null -> w("Developer sign-in with PIN", "ڈیولپر PIN سے سائن اِن")
             onBusiness != null -> w("Set up my business", "اپنا کاروبار شروع کریں")
+            onOwnerQa != null -> w("Developer sign-in with PIN", "ڈیولپر PIN سے سائن اِن")
             else -> w("Open free Personal Khata", "مفت ذاتی کھاتہ کھولیں")
           })
         }
@@ -119,8 +120,8 @@ internal fun CustomerFeatureTour(
             Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
           }
         }
-        if (onOwnerQa != null && onBusiness != null) TextButton(onClick = onBusiness, modifier = Modifier.fillMaxWidth()) {
-          Text(w("Set up my business", "اپنا کاروبار شروع کریں"), color = tourInk)
+        if (onOwnerQa != null && onBusiness != null) TextButton(onClick = onOwnerQa, modifier = Modifier.fillMaxWidth()) {
+          Text(w("Developer sign-in with PIN", "ڈیولپر PIN سے سائن اِن"), color = tourInk)
         }
       }
     }
@@ -135,7 +136,11 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
   val subtitle = if (urdu) slide.subtitleUr.ifBlank { slide.subtitleEn } else slide.subtitleEn.ifBlank { slide.subtitleUr }
   BoxWithConstraints(modifier.background(tourInk)) {
     val compact = maxHeight < 300.dp
-    AsyncImage(model = slide.imageUri.ifBlank { "file:///android_asset/tour-owner.webp" },
+    val background = slide.imageUri.ifBlank {
+      if (slide.id in setOf("tour-services", "tour-studio", "tour-reports", "tour-backup", "tour-import"))
+        "file:///android_asset/tour-services.webp" else "file:///android_asset/tour-shop.webp"
+    }
+    AsyncImage(model = background,
       contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
       Color.Black.copy(alpha = .34f), Color.Transparent, tourInk.copy(alpha = .98f)
@@ -144,18 +149,27 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
       DigitalShopPreview(slide.id == "tour-services", urdu,
         Modifier.align(Alignment.Center).padding(start = 22.dp, end = 22.dp, bottom = 26.dp))
     } else if (slide.imageUri.isBlank() && maxHeight >= 330.dp) {
-      val icons = when (slide.id) {
-        "tour-sales" -> listOf(Icons.Default.PointOfSale to w("Billing", "بلنگ"), Icons.Default.Inventory2 to w("Stock", "اسٹاک"))
-        "tour-studio" -> listOf(Icons.Default.Insights to w("Reports", "رپورٹس"), Icons.Default.Description to w("Business Studio", "بزنس اسٹوڈیو"))
-        else -> listOf(Icons.Default.MenuBook to w("Khata", "کھاتہ"), Icons.Default.ReceiptLong to w("Receipts", "رسیدیں"))
+      val tools = when (slide.id) {
+        "tour-sales" -> listOf(Icons.Default.PointOfSale to w("Fast checkout", "تیز بلنگ"), Icons.Default.Inventory2 to w("Stock updates", "اسٹاک اپڈیٹ"))
+        "tour-studio" -> listOf(Icons.Default.Badge to w("Visiting cards", "وزٹنگ کارڈ"), Icons.Default.Description to w("Letters & invoices", "لیٹرہیڈ اور انوائس"), Icons.Default.ReceiptLong to w("Bills & quotations", "بل اور کوٹیشن"))
+        "tour-cash" -> listOf(Icons.Default.Payments to w("Cash in / out", "آمدن اور ادائیگی"), Icons.Default.CalendarToday to w("Daily history", "روزانہ حساب"))
+        "tour-budget" -> listOf(Icons.Default.CalendarToday to w("Monthly targets", "ماہانہ ہدف"), Icons.Default.Event to w("Yearly targets", "سالانہ ہدف"))
+        "tour-reports" -> listOf(Icons.Default.Insights to w("Sales trends", "فروخت کا رجحان"), Icons.Default.BarChart to w("Spending", "اخراجات"), Icons.Default.Payments to w("Cash flow", "کیش فلو"))
+        "tour-import" -> listOf(Icons.Default.FileDownload to w("Import records", "ریکارڈ امپورٹ"), Icons.Default.FileUpload to w("Export copies", "نقل ایکسپورٹ"))
+        "tour-backup" -> listOf(Icons.Default.Lock to w("Encrypted backup", "محفوظ بیک اپ"), Icons.Default.Restore to w("Restore records", "ریکارڈ بحال کریں"))
+        else -> listOf(Icons.Default.MenuBook to w("Customer ledgers", "گاہکوں کا حساب"), Icons.Default.ReceiptLong to w("Receipts", "رسیدیں"))
       }
-      Column(Modifier.align(Alignment.CenterStart).padding(start = 18.dp, bottom = 45.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        icons.forEach { (icon, label) ->
-          Surface(shape = RoundedCornerShape(14.dp), color = tourCream, contentColor = tourInk) {
-            Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
-              verticalAlignment = Alignment.CenterVertically) {
-              Icon(icon, null, Modifier.size(18.dp)); Text(label, style = MaterialTheme.typography.labelLarge)
+      Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Top) {
+        tools.forEach { (icon, label) ->
+          Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Surface(shape = CircleShape, color = tourCream, contentColor = tourInk, shadowElevation = 6.dp) {
+              Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(25.dp)) }
+            }
+            Surface(shape = RoundedCornerShape(14.dp), color = tourInk.copy(alpha = .92f), contentColor = Color.White) {
+              Text(label, Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
             }
           }
         }
@@ -178,8 +192,8 @@ private fun DigitalShopPreview(services: Boolean, urdu: Boolean, modifier: Modif
     Triple(R.drawable.af_demo_electronics, w("Device setup", "ڈیوائس سیٹ اپ"), w("Setup and support", "سیٹ اپ اور سپورٹ")),
     Triple(R.drawable.af_demo_personalcare, w("Salon booking", "سیلون بکنگ"), w("Appointment services", "اپائنٹمنٹ سروس"))
   ) else listOf(
-    Triple(R.drawable.af_demo_electronics, w("Accessories", "اسیسریز"), w("Electronics", "الیکٹرانکس")),
-    Triple(R.drawable.af_demo_stationery, w("Stationery", "اسٹیشنری"), w("Office supplies", "دفتری سامان"))
+    Triple(R.drawable.af_demo_grocery, w("Groceries", "کریانہ"), w("Food and household", "خوراک اور گھریلو سامان")),
+    Triple(R.drawable.af_demo_fashion, w("Clothing", "ملبوسات"), w("Fashion and apparel", "فیشن اور کپڑے"))
   )
   Surface(modifier.widthIn(max = 440.dp).fillMaxWidth().testTag(if (services) "tour_service_catalog" else "tour_product_catalog"),
     shape = RoundedCornerShape(22.dp), color = tourCream, contentColor = tourInk, shadowElevation = 8.dp) {

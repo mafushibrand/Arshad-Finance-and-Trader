@@ -1128,15 +1128,25 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     confirmAppMode(AppMode.PERSONAL_KHATA)
   }
 
-  fun openOwnerQaWorkspace(pin: String): Boolean {
-    if (!com.example.BuildConfig.OWNER_QA || !validateOwnerPin(pin)) return false
-    _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
-    _appMode.value = AppMode.BUSINESS_RETAIL
-    _userAccount.value = _userAccount.value.copy(isLoggedIn = true, hasSelectedMode = true)
-    _selectedTab.value = FinanceTab.HOME
+  fun openOwnerWorkspace(pin: String): Boolean {
+    if (!validateOwnerPin(pin)) return false
+    if (hasDeveloperCredential()) {
+      _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
+    }
+    _selectedTab.value = FinanceTab.DEVELOPER_CONSOLE
     closeTrialLockDialog()
     closeUpgradeDialog()
+    closeRoleLoginDialog()
     return true
+  }
+
+  fun openBusinessFromOwnerTools() {
+    if (!ownerVerified || _userRole.value != UserRole.OWNER) return
+    refreshSubscription()
+    if (!_subscriptionState.value.hasBusinessAccess) return
+    if (_appMode.value == AppMode.PERSONAL_KHATA) _appMode.value = AppMode.BUSINESS_RETAIL
+    _userAccount.value = _userAccount.value.copy(isLoggedIn = true, hasSelectedMode = true)
+    _selectedTab.value = FinanceTab.HOME
   }
 
   private fun developerPreferences() =
@@ -1251,7 +1261,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   fun refreshSubscription() {
     val now = System.currentTimeMillis()
     val previous = _subscriptionState.value
-    val access = previous.developerAccess && (com.example.BuildConfig.OWNER_QA || hasDeveloperCredential())
+    val access = previous.developerAccess && ownerVerified && hasDeveloperCredential()
     val s = SubscriptionPolicy.refresh(previous.copy(developerAccess = access), now)
     _subscriptionState.value=s
     getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("lastSeen",s.lastSeenMillis).commit()

@@ -1316,7 +1316,10 @@ fun DeveloperConsoleScreen(
   onUsePersonalKhata: () -> Unit,
   onBack: () -> Unit,
   onFeatureTour: (() -> Unit)? = null,
-  onOpenOwnerQa: (() -> Unit)? = null
+  onOpenOwnerQa: (() -> Unit)? = null,
+  ownerMenuUnlocked: Boolean = false,
+  onEditAds: (() -> Unit)? = null,
+  onOpenRecovery: (() -> Unit)? = null
 ) {
   val ur = language == AppLanguage.URDU
   var pin by remember { mutableStateOf("") }
@@ -1349,7 +1352,7 @@ fun DeveloperConsoleScreen(
       Text(if (ur) "مالک / ڈیولپر کنسول" else "Owner / Developer Console", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
       TextButton(onClick = onBack) { Text(if (ur) "واپس" else "Back") }
     }
-    if (onOpenOwnerQa != null) {
+    if (onOpenOwnerQa != null && !ownerMenuUnlocked) {
       Button(onClick = onOpenOwnerQa, modifier = Modifier.fillMaxWidth().testTag("console_open_owner_qa")) {
         Text(if (ur) "ڈیولپر PIN سے سائن اِن" else "Developer sign-in with PIN")
       }
@@ -1362,9 +1365,28 @@ fun DeveloperConsoleScreen(
         Text(if (ur) "ایپ کا تعارف دیکھیں" else "Replay feature tour")
       }
     }
-    if (!credentialReady && onOpenOwnerQa == null) {
-      Text(if (ur) "اس فون کے لیے جاری کردہ تصدیق شدہ ڈیولپر فائل شامل کریں۔"
-        else "Import the signed developer file issued for this phone.")
+    if (onOpenRecovery != null) {
+      OutlinedButton(onClick = onOpenRecovery, modifier = Modifier.fillMaxWidth().testTag("workspace_backup_access")) {
+        Text(if (ur) "موجودہ ریکارڈ اور بیک اپ" else "Workspace records and backup")
+      }
+    }
+    if (ownerMenuUnlocked && onEditAds != null) {
+      Button(onClick = onEditAds, modifier = Modifier.fillMaxWidth().testTag("owner_edit_tour_ads")) {
+        Text(if (ur) "تعارفی اشتہارات تبدیل کریں" else "Edit feature tour ads")
+      }
+    }
+    if (ownerMenuUnlocked && state.hasBusinessAccess) {
+      OutlinedButton(onClick = onOpenWorkspace, modifier = Modifier.fillMaxWidth()) {
+        Text(if (ur) "کاروباری ورک اسپیس کھولیں" else "Open business workspace")
+      }
+    }
+    if (!credentialReady) {
+      Text(if (ur) "مکمل ٹیسٹنگ کی اجازت کے لیے اس تنصیب کی فون آئی ڈی استعمال کریں۔"
+        else "This installation's phone ID is used to authorize full developer testing.")
+      if (state.deviceId.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer {
+        Text(state.deviceId, style = MaterialTheme.typography.bodySmall)
+      }
+
       OutlinedButton(onClick = {
         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
         clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Phone ID", state.deviceId))
@@ -1373,7 +1395,7 @@ fun DeveloperConsoleScreen(
       Button(onClick = { credentialPicker.launch(arrayOf("*/*")) }, enabled = !importing,
         modifier = Modifier.fillMaxWidth()) { Text(if (ur) "ڈیولپر فائل شامل کریں" else "Import developer file") }
       if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    } else if (credentialReady && !unlocked) {
+    } else if (!ownerMenuUnlocked && !unlocked && onOpenOwnerQa == null) {
       Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(if (ownerPinConfigured) (if (ur) "اپنا Owner PIN درج کریں" else "Enter your Owner PIN") else (if (ur) "اپنا نیا Owner PIN بنائیں (4–8 ہندسے)" else "Create your Owner PIN (4–8 digits)"), fontWeight = FontWeight.Bold)
@@ -1382,7 +1404,7 @@ fun DeveloperConsoleScreen(
           if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         }
       }
-    } else if (unlocked) {
+    } else if (ownerMenuUnlocked || unlocked) {
       Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(if (ur) "کاروباری رسائی" else "Business access", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)

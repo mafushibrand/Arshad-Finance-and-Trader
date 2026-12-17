@@ -107,22 +107,25 @@ fun FinanceApp(
   var businessSetup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   val closePlans: () -> Unit = { viewModel.closeTrialLockDialog(); viewModel.closeUpgradeDialog() }
   var showFeatureTour by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-  // Only the separately installed QA package exposes the local test session.
   var showOwnerPin by remember { mutableStateOf(false) }
   var showClientProfile by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   var showFeatureAds by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-  val openOwnerQa: (() -> Unit)? = if (BuildConfig.OWNER_QA) ({ showOwnerPin = true }) else null
+  val openOwnerQa: () -> Unit = { showOwnerPin = true }
+  val openBackup: () -> Unit = { backupDialog = true }
   val openClientProfile: () -> Unit = { showClientProfile = true }
   val canEditFeatureAds = uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
   val openTour: () -> Unit = { showFeatureTour = true }
   val openFreeKhata: () -> Unit = { showFeatureTour = false; closePlans(); viewModel.continueWithFreeKhata() }
   val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
   CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
-    if (showOwnerPin && BuildConfig.OWNER_QA) {
+    if (backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
+      viewModel::exportBusinessBackup, viewModel::restoreBusinessBackup, { backupDialog = false },
+      workspace = com.example.ui.dialogs.WorkspaceRecordSummary.from(uiState))
+    if (showOwnerPin) {
       com.example.ui.screens.OwnerQaPinScreen(
         uiState.appLanguage == AppLanguage.URDU, viewModel.ownerPinConfigured(),
         onClose = { showOwnerPin = false },
-        onOpen = { pin -> viewModel.openOwnerQaWorkspace(pin).also { if (it) { showOwnerPin = false; showFeatureTour = false } } }
+        onOpen = { pin -> viewModel.openOwnerWorkspace(pin).also { if (it) { showOwnerPin = false; showFeatureTour = false } } }
       )
     } else if (showClientProfile) {
       androidx.activity.compose.BackHandler { showClientProfile = false }
@@ -169,11 +172,14 @@ fun FinanceApp(
         onSetDeveloperAccess = viewModel::setDeveloperAccess,
         onUpdatePricing = viewModel::updateDeveloperPricing,
         onSaveMerchant = viewModel::updateDeveloperMerchant,
-        onOpenWorkspace = { viewModel.selectTab(FinanceTab.HOME) },
+        onOpenWorkspace = viewModel::openBusinessFromOwnerTools,
         onUsePersonalKhata = openFreeKhata,
         onBack = { viewModel.selectTab(FinanceTab.HOME) },
         onFeatureTour = openTour,
-        onOpenOwnerQa = openOwnerQa
+        onOpenOwnerQa = openOwnerQa,
+        ownerMenuUnlocked = canEditFeatureAds,
+        onEditAds = { showFeatureAds = true },
+        onOpenRecovery = openBackup
       )
     } else if (uiState.showTrialLockDialog || uiState.showUpgradeDialog) {
       com.example.ui.dialogs.SubscriptionDialog(
@@ -217,9 +223,6 @@ fun FinanceApp(
         {viewModel.selectTab(FinanceTab.TRANSLATOR)},
         {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true },
         onFeatureTour = openTour, onOpenOwnerQa = openOwnerQa, onClientProfile = openClientProfile)
-      if(backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
-        {uri,password,done->viewModel.exportBusinessBackup(uri,password,done)},
-        {uri,password,done->viewModel.restoreBusinessBackup(uri,password,done)}, {backupDialog=false})
     }
     return
   }
@@ -476,9 +479,6 @@ fun FinanceApp(
       }
     }
 
-    if (backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
-      { uri, password, done -> viewModel.exportBusinessBackup(uri, password, done) },
-      { uri, password, done -> viewModel.restoreBusinessBackup(uri, password, done) }, { backupDialog = false })
     if (businessBuilder) com.example.ui.dialogs.BusinessBuilderDialog(uiState, featuresOnly,
       { profile, features, currency ->
         viewModel.updateBusinessSetup(profile, features, currency)

@@ -35,12 +35,16 @@ object HomeExperiencePrefs {
  HomePromoSlideConfig("services","Grow with services","سروسز کے ساتھ ترقی","Manage jobs and customers","کام اور گاہک منظم کریں","Explore services","سروسز دیکھیں",action="SERVICES"),
  HomePromoSlideConfig("sale","Special Offer • 20% OFF","خصوصی آفر • 20% رعایت","Sale products are waiting","رعایتی مصنوعات موجود ہیں","Shop Sale","سیل دیکھیں",isSale=true,action="PRODUCTS"))
  fun tourDefaults() = listOf(
-   HomePromoSlideConfig("tour-khata", "Personal Khata", "ذاتی کھاتہ", "Track money given and received, balances and receipts.", "دی گئی اور وصول کی گئی رقم، بقایا اور رسیدیں سنبھالیں۔", action="KHATA"),
-   HomePromoSlideConfig("tour-sales", "Sales and stock", "فروخت اور اسٹاک", "Bill products and services. Keep real-time stock on hand.", "سامان اور خدمات کے بل بنائیں اور اسٹاک پر نظر رکھیں۔", action="POS"),
-   HomePromoSlideConfig("tour-cash", "Khata and Roznamcha", "کھاتہ اور روزنامچہ", "Manage customer balances, daily cash and expenses.", "گاہکوں کے حساب، روزانہ کیش اور اخراجات سنبھالیں۔", action="KHATA"),
-   HomePromoSlideConfig("tour-products", "Shop products", "شاپ کی مصنوعات", "Browse the Digital Shop product catalog.", "ڈیجیٹل شاپ میں مصنوعات کا کیٹلاگ دیکھیں۔", isSale=true),
-   HomePromoSlideConfig("tour-services", "Book services", "سروسز بک کریں", "Explore services, availability and bookings.", "سروسز، دستیابی اور بکنگ دیکھیں۔", isSale=true, action="SERVICES"),
-   HomePromoSlideConfig("tour-studio", "Reports and Business Studio", "رپورٹس اور بزنس اسٹوڈیو", "Review business results and design invoices, letters and cards.", "کاروباری رپورٹیں دیکھیں اور انوائس، خط اور کارڈ بنائیں۔", action="SERVICES")
+   HomePromoSlideConfig("tour-khata", "Khata", "کھاتہ", "Track credit, payments and balances for each customer or supplier.", "ہر گاہک یا سپلائر کا ادھار، ادائیگی اور بقایا ایک جگہ دیکھیں۔", action="KHATA"),
+   HomePromoSlideConfig("tour-sales", "POS system", "پی او ایس سسٹم", "Bill quickly at the counter and keep stock in step with sales.", "کاؤنٹر پر تیز بلنگ کریں اور فروخت کے ساتھ اسٹاک اپڈیٹ رکھیں۔", action="POS"),
+   HomePromoSlideConfig("tour-cash", "Roznamcha", "روزنامچہ", "Record daily cash in, cash out and expenses. Find past entries when needed.", "روزانہ آمدن، ادائیگیاں اور اخراجات درج کریں اور پرانا حساب تلاش کریں۔", action="KHATA"),
+   HomePromoSlideConfig("tour-products", "Digital Shop", "ڈیجیٹل شاپ", "Build a catalog for your kind of shop, from groceries and clothing to electronics.", "کریانے، کپڑوں یا الیکٹرانکس سمیت اپنی دکان کے مطابق کیٹلاگ بنائیں۔", isSale=true),
+   HomePromoSlideConfig("tour-services", "Services", "سروسز", "List your services, set prices and manage availability for appointments or jobs.", "اپنی سروسز شامل کریں، قیمت طے کریں، اور اپائنٹمنٹ یا کام کی دستیابی سنبھالیں۔", isSale=true, action="SERVICES"),
+   HomePromoSlideConfig("tour-studio", "Business Studio", "بزنس اسٹوڈیو", "Design and share visiting cards, letterheads, invoices, bills and quotations.", "وزٹنگ کارڈ، لیٹرہیڈ، انوائس، بل اور کوٹیشن بنائیں اور شیئر کریں۔"),
+   HomePromoSlideConfig("tour-budget", "Monthly and yearly budgets", "ماہانہ اور سالانہ بجٹ", "Set spending limits and compare planned expenses with actual spending.", "اخراجات کی حد طے کریں اور اصل خرچ کا بجٹ سے موازنہ کریں۔"),
+   HomePromoSlideConfig("tour-reports", "Business reports", "کاروباری رپورٹس", "See how sales, expenses and cash flow change over time.", "دیکھیں کہ فروخت، اخراجات اور کیش فلو وقت کے ساتھ کیسے بدلتے ہیں۔"),
+   HomePromoSlideConfig("tour-import", "Import and export", "امپورٹ اور ایکسپورٹ", "Bring in Khata, products and Roznamcha records. Export copies for sharing.", "کھاتہ، مصنوعات اور روزنامچہ کے ریکارڈ امپورٹ کریں اور شیئر کرنے کے لیے ایکسپورٹ کریں۔"),
+   HomePromoSlideConfig("tour-backup", "Backup and restore", "بیک اپ اور بحالی", "Keep a password-protected backup you can use to restore the workspace.", "ورک اسپیس کی بحالی کے لیے پاسورڈ سے محفوظ بیک اپ رکھیں۔")
  )
  fun slides(c:Context,personal:Boolean=false) = readSlides(c, SLIDES, defaults(personal))
  fun tourSlides(c:Context) = readSlides(c, TOUR_SLIDES, tourDefaults())
