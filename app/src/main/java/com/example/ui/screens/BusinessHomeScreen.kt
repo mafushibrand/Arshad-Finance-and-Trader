@@ -84,11 +84,11 @@ fun BusinessHomeScreen(
   )
   val categories = (mainDepartments + savedCategories + uiState.inventoryItems.map { it.category.trim() }.filter { it.isNotBlank() })
     .distinctBy { it.lowercase(Locale.ROOT) }.filterNot { it.lowercase(Locale.ROOT) in hidden }.sortedBy { it.lowercase(Locale.ROOT) }
-  val products = uiState.inventoryItems.filter { it.salePrice > 0.0 && !it.category.equals("Uncategorized", true) && !it.isServiceItem() }
+  val products = uiState.inventoryItems.filter { it.salePrice > 0.0 && !it.isServiceItem() }
   val term = query.trim()
   val filtered = remember(products, term) {
     products.filter { item ->
-      if (term.isEmpty()) true else {
+      if (term.isEmpty()) !item.category.equals("Uncategorized", true) else {
         val details = BusinessLibrary.details(item.detailsJson)
         listOf(item.name, item.category, item.barcode, details.optString("brand"), details.optString("nameEnglish"),
           details.optString("nameUrdu"), details.optString("urduName")).any { it.contains(term, ignoreCase = true) }
@@ -147,7 +147,7 @@ fun BusinessHomeScreen(
           }
         }
       }
-      if (demoProductsEnabled && products.isNotEmpty() && term.isBlank()) item {
+      if (demoProductsEnabled && filtered.isNotEmpty() && term.isBlank()) item {
         OutlinedButton(onClick = onLoadDemoCatalog, modifier = Modifier.fillMaxWidth()) {
           Icon(Icons.Default.Storefront, null)
           Spacer(Modifier.width(8.dp))
@@ -168,7 +168,7 @@ fun BusinessHomeScreen(
             t("Open service catalog", "سروس کیٹلاگ کھولیں"), Icons.Default.Handyman,
             uiState.money(service.effectivePrice), click = onServicesClick)
         }
-      } else if (products.isEmpty()) {
+      } else if (filtered.isEmpty()) {
         item {
           Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -231,8 +231,13 @@ fun BusinessHomeScreen(
 
   categoryToRemove?.let { name ->
     AlertDialog(onDismissRequest = { categoryToRemove = null },
-      title = { Text(t("Remove category from Home?", "کیٹیگری ہوم سے ہٹائیں؟")) },
-      text = { Text(name) },
+      title = { Text(t("Remove category?", "کیٹیگری ہٹائیں؟")) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(name, fontWeight = FontWeight.SemiBold)
+          Text(t("Products in this category will move to Uncategorized.", "اس کیٹیگری کی مصنوعات غیر درجہ بند فہرست میں منتقل ہو جائیں گی۔"))
+        }
+      },
       confirmButton = { TextButton(onClick = { onDeleteCategory(name); categoryToRemove = null }) {
         Text(t("Remove category", "کیٹیگری ہٹائیں"), color = MaterialTheme.colorScheme.error)
       } },
