@@ -111,15 +111,28 @@ fun AddCustomerDialog(
       }
     }
   }) {
-    Text(label(if(partyRole=="SUPPLIER") "A complete account for every supplier" else "A clear khata for every customer",if(partyRole=="SUPPLIER") "ہر سپلائر کے لیے مکمل کھاتہ" else "ہر گاہک کے لیے صاف کھاتہ"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    if(translating || loadingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-      com.example.ui.components.PartyPhoto(profilePhotoUri, label("Account photo", "کھاتے کی تصویر"), 76.dp,
-        label("Close", "بند کریں"), label("Photo unavailable", "تصویر دستیاب نہیں"))
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick={photoPicker.launch("image/*")}, enabled = !loadingPhoto && !translating) { Text(label("Upload / change photo", "تصویر اپ لوڈ / تبدیل کریں")) }
-        OutlinedButton(onClick={cameraPicker.launch(null)}, enabled = !loadingPhoto && !translating) { Text(label("Take photo with camera", "موبائل کیمرے سے تصویر لیں")) }
-        if (profilePhotoUri.isNotBlank()) TextButton(onClick={profilePhotoUri=""}) { Text(label("Delete photo", "تصویر حذف کریں"),color=MaterialTheme.colorScheme.error) }
+    if (translating || loadingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
+    OutlinedCard(Modifier.fillMaxWidth(),
+      colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+      Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        com.example.ui.components.PartyPhoto(profilePhotoUri, label("Account photo", "کھاتے کی تصویر"), 76.dp,
+          label("Close", "بند کریں"), label("Photo unavailable", "تصویر دستیاب نہیں"))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(label("Account photo", "کھاتے کی تصویر"), style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold)
+          FilledTonalButton(onClick = { photoPicker.launch("image/*") }, enabled = !loadingPhoto && !translating,
+            modifier = Modifier.fillMaxWidth()) {
+            Text(if (profilePhotoUri.isBlank()) label("Choose photo", "تصویر منتخب کریں")
+              else label("Change photo", "تصویر تبدیل کریں"))
+          }
+          TextButton(onClick = { cameraPicker.launch(null) }, enabled = !loadingPhoto && !translating) {
+            Text(label("Use camera", "کیمرہ استعمال کریں"))
+          }
+          if (profilePhotoUri.isNotBlank()) TextButton(onClick = { profilePhotoUri = "" }, enabled = !loadingPhoto && !translating) {
+            Text(label("Remove photo", "تصویر ہٹائیں"), color = MaterialTheme.colorScheme.error)
+          }
+        }
       }
     }
     Text(label("Account type","کھاتے کی قسم"),style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold)

@@ -28,7 +28,7 @@ class ReceiptImageTest {
    Assert.assertTrue(long.height>short.height*2);short.recycle();long.recycle()
    val file=ThermalReceiptImage.file(ctx,bill(),profile,"Rs");Assert.assertTrue(file.path.startsWith(ctx.filesDir.path));Assert.assertFalse(file.name.contains("/001"))
    val decoded=BitmapFactory.decodeFile(file.path);Assert.assertNotNull(decoded);Assert.assertEquals(720,decoded.width);decoded.recycle()
-   val preview=File("build/design-previews/thermal-saved-image.png");preview.parentFile!!.mkdirs();file.copyTo(preview,overwrite=true)
+   val preview=File("build/reports/studio-qa/thermal-saved-image.png");preview.parentFile!!.mkdirs();file.copyTo(preview,overwrite=true)
  }
  @Test fun invoiceReceiptKeepsTheEarlierSimpleWhiteThermalStyle() {
    val profile=BusinessProfile(businessName="My shop",brandPrimaryColorHex=android.graphics.Color.RED.toLong(),brandAccentColorHex=android.graphics.Color.YELLOW.toLong())

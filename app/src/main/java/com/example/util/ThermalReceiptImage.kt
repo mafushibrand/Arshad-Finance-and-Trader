@@ -293,7 +293,7 @@ object ThermalReceiptImage {
   fun sharePaymentReminder(context:Context,profile:BusinessProfile,partyName:String,amount:Double,currency:String,isUrdu:Boolean,isSupplier:Boolean=false,
     promisedDate: Long? = null, email: String = "") {
     val date=SimpleDateFormat("dd MMM yyyy",Locale("en","PK")).apply { timeZone=TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
-    val caption=PaymentReminderCopy.message(partyName,amount,currency,profile.businessName,profile.phone,date,isUrdu,isSupplier,promisedDate)
+    val caption=PaymentReminderCopy.message(partyName,amount,currency,profile.businessName,profile.phone,date,isUrdu,isSupplier,promisedDate,ReceiptFooter.load(context).text)
     val bmp = paymentReminderBitmap(context, profile, partyName, amount, currency, date, isUrdu, isSupplier, promisedDate)
     val folder=File(context.cacheDir,"payment-reminders").apply { mkdirs() };val image=File(folder,"Reminder_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
     try { image.outputStream().use { out -> check(bmp.compress(Bitmap.CompressFormat.PNG,100,out)) { "Reminder image creation failed" } } } finally { bmp.recycle() }

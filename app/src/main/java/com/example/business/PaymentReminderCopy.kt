@@ -5,13 +5,11 @@ import java.util.Locale
 object PaymentReminderCopy {
   fun message(partyName: String, amount: Double, currency: String, businessName: String,
     businessPhone: String, date: String, isUrdu: Boolean, isSupplier: Boolean = false,
-    promisedDate: Long? = null): String {
+    promisedDate: Long? = null, footer: String = "${AppBrand.name}\n${AppBrand.contact}"): String {
     fun label(en: String, ur: String) = if (isUrdu) ur else en
     val formatted = String.format(Locale.US, "%s %,.2f", currency, amount)
     val name = partyName.ifBlank { label("customer", "صارف") }
     return buildString {
-      appendLine(AppBrand.name)
-      appendLine()
       appendLine(label("Dear $name,", "محترم $name، السلام علیکم۔"))
       appendLine()
       appendLine(if (isSupplier)
@@ -24,7 +22,8 @@ object PaymentReminderCopy {
       AppBrand.distinctIssuer(businessName).takeIf(String::isNotBlank)?.let { appendLine(it) }
       if (businessPhone.isNotBlank()) appendLine(label("Contact: $businessPhone", "رابطہ: $businessPhone"))
       appendLine(label("Issued: $date", "جاری ہونے کی تاریخ: $date"))
-      append(AppBrand.footer)
+      appendLine()
+      append(footer)
     }
   }
 

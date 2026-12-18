@@ -59,7 +59,7 @@ internal fun PaymentReminderActions(
         if (whatsapp.isNotBlank()) TextButton(onClick = {
           val issued = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.US).format(java.util.Date())
           val message = PaymentReminderCopy.message(party, balance, currency, profile.businessName, profile.phone,
-            issued, urdu, supplier, promisedDate)
+            issued, urdu, supplier, promisedDate, com.example.util.ReceiptFooter.load(context).text)
           val uri = Uri.parse("https://wa.me/$whatsapp").buildUpon().appendQueryParameter("text", message).build()
           runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
             Toast.makeText(context, label("WhatsApp could not be opened.", "واٹس ایپ نہیں کھل سکا۔"), Toast.LENGTH_SHORT).show()

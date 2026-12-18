@@ -12,7 +12,8 @@ class ReceiptPresentationTest {
     assertEquals("Rs 850", AppBrand.receiptBody("Arshad Finance & Traders\r\nRs 850"))
     val reminder = PaymentReminderCopy.message("Customer", 850.0, "Rs", AppBrand.name, "", "18 Dec 2026", false)
     assertEquals(1, reminder.lineSequence().count { it == AppBrand.name })
-    assertTrue(reminder.endsWith(AppBrand.footer))
+    assertTrue(reminder.endsWith("${AppBrand.name}\n${AppBrand.contact}"))
+    assertTrue(reminder.startsWith("Dear "))
   }
 
   @Test fun customIssuerAndPublicDocumentNumberArePreserved() {

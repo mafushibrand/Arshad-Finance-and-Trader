@@ -26,11 +26,11 @@ class PaymentReminderCopyTest {
   assertTrue(en.contains("Promised payment date: 17 Dec 2026"))
   assertTrue(ur.contains("ادائیگی کی وعدہ شدہ تاریخ: 17 Dec 2026"))
  }
- @Test fun messagesKeepShopInformationAndAppCredit() {
+ @Test fun messagesKeepShopInformationAndBrandingInFooter() {
   val text = PaymentReminderCopy.message("Customer", 250.0, "Rs", "Demo Shop", "", "17 Dec 2026", false)
-  assertTrue(text.startsWith(com.example.business.AppBrand.name))
+  assertTrue(text.startsWith("Dear "))
   assertTrue(text.contains("Demo Shop"))
-  assertTrue(text.endsWith(com.example.business.AppBrand.footer))
+  assertTrue(text.endsWith("${com.example.business.AppBrand.name}\n${com.example.business.AppBrand.contact}"))
  }
  @Test fun dateBecomesDueAtKarachiMidnight() {
   val date = 1797465600000L
