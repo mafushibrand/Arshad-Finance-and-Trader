@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
 import com.example.business.LedgerPeriods
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.ui.components.PartyPhoto
+import com.example.ui.components.copyPartyPhoto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.ui.components.LedgerPeriodActions
 import com.example.ui.components.LedgerStatementLine
 import com.example.ui.components.ledgerAmountColor
@@ -85,6 +91,27 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
   var partyTypeInput by remember { mutableStateOf("CLIENT") }
   var partyPhoneInput by remember { mutableStateOf("") }
   var partyAddressInput by remember { mutableStateOf("") }
+  var partyPhotoInput by rememberSaveable { mutableStateOf("") }
+  var partyPhotoError by remember { mutableStateOf(false) }
+  var loadingPartyPhoto by remember { mutableStateOf(false) }
+  val photoContext = LocalContext.current
+  val photoScope = rememberCoroutineScope()
+  val partyPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    if (uri != null) photoScope.launch {
+      loadingPartyPhoto = true
+      partyPhotoError = false
+      try {
+        partyPhotoInput = withContext(Dispatchers.IO) { copyPartyPhoto(photoContext, uri) }
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        partyPhotoError = true
+      } finally {
+        loadingPartyPhoto = false
+      }
+    }
+  }
+
   val actor=state.userRole.name.lowercase()
   val writable=state.userRole==UserRole.OWNER
   var legacyPartyMigrationStarted by remember { mutableStateOf(false) }
@@ -135,6 +162,8 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       item {
         Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primary)) {
           Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            PartyPhoto(masterData.optString("profilePhotoUri"), text("Party photo", "پارٹی کی تصویر"), 68.dp,
+              text("Close", "بند کریں"), text("Photo unavailable", "تصویر دستیاب نہیں"))
             Text(selectedRoznamchaParty,color=MaterialTheme.colorScheme.onPrimary,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(listOf(masterData.optString("type"),masterData.optString("phone"),masterData.optString("address")).filter { it.isNotBlank() }.joinToString("  •  "),color=MaterialTheme.colorScheme.onPrimary.copy(alpha=.82f),style=MaterialTheme.typography.bodySmall)
             Text("${history.size} ${text("transactions","لین دین")}",color=MaterialTheme.colorScheme.onPrimary.copy(alpha=.82f),style=MaterialTheme.typography.labelMedium)
@@ -290,7 +319,7 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
             val due=if(d.optString("type").uppercase(Locale.ROOT)=="CLIENT") cashOutParty-cashInParty else cashInParty-cashOutParty
             Card(onClick={selectedRoznamchaParty=master.title;query=""},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
               Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Surface(shape=androidx.compose.foundation.shape.CircleShape,color=MaterialTheme.colorScheme.secondaryContainer,modifier=Modifier.size(44.dp)) { Box(contentAlignment=androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Person,null,tint=MaterialTheme.colorScheme.onSecondaryContainer) } }
+                PartyPhoto(d.optString("profilePhotoUri"), text("Party photo", "پارٹی کی تصویر"), 48.dp)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text(master.title,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text(listOf(d.optString("type"),d.optString("phone")).filter { it.isNotBlank() }.joinToString(" • "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text("${history.size} ${text("transactions","لین دین")}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                 Column(horizontalAlignment=androidx.compose.ui.Alignment.End) { Text(if(due>0) text("Pending","بقایا") else text("Balance","بیلنس"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(state.money(kotlin.math.abs(due)),fontWeight=FontWeight.Bold,color=if(due>0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.primary);Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant) }
               }
@@ -345,16 +374,18 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
   if(showPartyManager) AlertDialog(onDismissRequest={showPartyManager=false},title={Text(text("Party Master","پارٹیوں کی فہرست"))},text={
     Column(Modifier.fillMaxWidth().heightIn(max=480.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
       SearchBox(partyManagerQuery,text("Search party name, type or phone","نام، قسم یا فون تلاش کریں")){partyManagerQuery=it}
-      Button(onClick={editingParty=null;partyNameInput="";partyTypeInput="CLIENT";partyPhoneInput="";partyAddressInput="";showPartyAdd=true},modifier=Modifier.fillMaxWidth()) { Icon(Icons.Default.PersonAdd,null);Text(text("Add party","پارٹی شامل کریں")) }
+      Button(onClick={editingParty=null;partyNameInput="";partyTypeInput="CLIENT";partyPhoneInput="";partyAddressInput="";partyPhotoInput="";partyPhotoError=false;showPartyAdd=true},modifier=Modifier.fillMaxWidth()) { Icon(Icons.Default.PersonAdd,null);Text(text("Add party","پارٹی شامل کریں")) }
       val masters=state.businessRecords.filter { it.kind=="ROZNAMCHA_PARTY" && !it.archived }.filter { r -> val d=runCatching{JSONObject(r.payload)}.getOrDefault(JSONObject());partyManagerQuery.isBlank() || r.title.contains(partyManagerQuery,true) || r.party.contains(partyManagerQuery,true) || d.optString("phone").contains(partyManagerQuery,true) }.sortedBy { it.title.lowercase(Locale.ROOT) }
       Text("${masters.size} "+text("parties","پارٹیاں"),style=MaterialTheme.typography.labelMedium)
       LazyColumn(Modifier.fillMaxWidth().heightIn(max=360.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         items(masters,key={it.id}) { r ->
           val d=runCatching{JSONObject(r.payload)}.getOrDefault(JSONObject())
           Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            PartyPhoto(d.optString("profilePhotoUri"), text("Party photo", "پارٹی کی تصویر"), 42.dp)
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) { Text(r.title,fontWeight=FontWeight.SemiBold);Text(listOf(r.party,d.optString("phone"),d.optString("address")).filter{it.isNotBlank()}.joinToString(" • "),style=MaterialTheme.typography.bodySmall) }
             IconButton(onClick={selectedRoznamchaParty=r.title;showPartyManager=false;query=""}) { Icon(Icons.Default.History,text("Open ledger","کھاتہ کھولیں")) }
-            IconButton(onClick={editingParty=r;partyNameInput=r.title;partyTypeInput=r.party.ifBlank{"CLIENT"};partyPhoneInput=d.optString("phone");partyAddressInput=d.optString("address");showPartyAdd=true}) { Icon(Icons.Default.Edit,text("Edit party","پارٹی تبدیل کریں")) }
+            IconButton(onClick={editingParty=r;partyNameInput=r.title;partyTypeInput=r.party.ifBlank{"CLIENT"};partyPhoneInput=d.optString("phone");partyAddressInput=d.optString("address");partyPhotoInput=d.optString("profilePhotoUri");partyPhotoError=false;showPartyAdd=true}) { Icon(Icons.Default.Edit,text("Edit party","پارٹی تبدیل کریں")) }
           } }
         }
       }
@@ -362,14 +393,26 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
     }
   },confirmButton={TextButton(onClick={showPartyManager=false}){Text(text("Close","بند کریں"))}})
   if(showPartyAdd) AlertDialog(onDismissRequest={showPartyAdd=false},title={Text(if(editingParty==null)text("Add party","پارٹی شامل کریں") else text("Edit party details","پارٹی کی تفصیل تبدیل کریں"))},text={
-    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PartyPhoto(partyPhotoInput, text("Party photo", "پارٹی کی تصویر"), 60.dp,
+          text("Close", "بند کریں"), text("Photo unavailable", "تصویر دستیاب نہیں"))
+        OutlinedButton(onClick = { partyPhotoPicker.launch("image/*") }, enabled = !loadingPartyPhoto) {
+          Text(if (loadingPartyPhoto) text("Preparing photo…", "تصویر تیار ہو رہی ہے…") else text("Choose photo", "تصویر منتخب کریں"))
+        }
+      }
+      if (partyPhotoError) Text(text("Choose a photo under 20 MB.", "۲۰ ایم بی سے چھوٹی تصویر منتخب کریں۔"),
+        color = MaterialTheme.colorScheme.error)
+      if (partyPhotoInput.isNotBlank()) TextButton(onClick = { partyPhotoInput = "" }) {
+        Text(text("Remove photo", "تصویر ہٹائیں"))
+      }
       OutlinedTextField(partyNameInput,{partyNameInput=it},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=editingParty==null,label={Text(text("Party name","پارٹی کا نام"))})
-      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("CLIENT" to text("Client","کلائنٹ"),"VENDOR" to text("Vendor","وینڈر"),"SUPPLIER" to text("Supplier","سپلائر"),"DEALER" to text("Dealer","ڈیلر"),"OTHER" to text("Other","دیگر")).forEach { (key,label) -> FilterChip(partyTypeInput==key,{partyTypeInput=key},label={Text(label)}) } }
+      Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("CLIENT" to text("Client","کلائنٹ"),"VENDOR" to text("Vendor","وینڈر"),"SUPPLIER" to text("Supplier","سپلائر"),"DEALER" to text("Dealer","ڈیلر"),"OTHER" to text("Other","دیگر")).forEach { (key,label) -> FilterChip(partyTypeInput==key,{partyTypeInput=key},label={Text(label)}) } }
       OutlinedTextField(partyPhoneInput,{partyPhoneInput=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(text("Phone","فون"))})
       OutlinedTextField(partyAddressInput,{partyAddressInput=it},modifier=Modifier.fillMaxWidth(),label={Text(text("Address / details","پتہ / تفصیل"))})
     }
-  },confirmButton={TextButton(onClick={
-    viewModel.businessAction({upsertRoznamchaPartyMaster(partyNameInput,partyTypeInput,partyPhoneInput,partyAddressInput,actor)}) { error ->
+  },confirmButton={TextButton(enabled = !loadingPartyPhoto && partyNameInput.isNotBlank(), onClick={
+    viewModel.businessAction({upsertRoznamchaPartyMaster(partyNameInput,partyTypeInput,partyPhoneInput,partyAddressInput,actor,partyPhotoInput)}) { error ->
       if(error==null){showPartyAdd=false;showPartyManager=true;message=text("Party saved","پارٹی محفوظ ہو گئی")} else message=error
     }
   }){Text(text("Save","محفوظ کریں"))}},dismissButton={TextButton(onClick={showPartyAdd=false}){Text(text("Cancel","منسوخ"))}})

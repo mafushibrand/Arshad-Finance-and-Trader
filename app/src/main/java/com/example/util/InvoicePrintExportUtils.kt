@@ -50,7 +50,6 @@ object InvoicePrintExportUtils {
       // 1. Business Header Banner (Deep Navy Gradient)
       paint.color = Color.rgb(15, 23, 42) // Slate 900
       canvas.drawRect(0f, 0f, 595f, 130f, paint)
-      DocumentBranding.heading(canvas, 595f, 18f, 11f, Color.WHITE)
 
       // Accent gold/blue line
       paint.color = Color.rgb(37, 99, 235) // Royal Blue
@@ -274,7 +273,7 @@ object InvoicePrintExportUtils {
       paint.color = Color.rgb(226, 232, 240)
       paint.textSize = 9f
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-      DocumentBranding.footer(canvas, 595f, 830f, 9f, Color.WHITE)
+      DocumentBranding.receiptFooter(canvas, 595f, 823f, 9f, ReceiptFooter.load(context), Color.WHITE)
 
       document.finishPage(page)
 
@@ -402,7 +401,7 @@ object InvoicePrintExportUtils {
     sb.append("━━━━━━━━━━━━━━━━━━━━\n")
     sb.append("🙏 *شکریہ! آپ کے تعاون کا شکریہ۔*\n")
 
-    BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, "${AppBrand.name}\n\n$sb\n\n${AppBrand.footer}")
+    BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, "$sb\n\n${ReceiptFooter.load(context).text}")
   }
 
   /**
@@ -443,7 +442,7 @@ object InvoicePrintExportUtils {
     if (businessProfile.phone.isNotBlank()) sb.append("📞 Contact: ${businessProfile.phone}\n")
     sb.append("🙏 Shukriya!")
 
-    BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, "${AppBrand.name}\n\n$sb\n\n${AppBrand.footer}")
+    BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, "$sb\n\n${ReceiptFooter.load(context).text}")
   }
 
   /**

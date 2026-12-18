@@ -92,16 +92,47 @@ object ThermalReceiptImage {
         .replace("Payment / ادائیگی:", "Payment:")
         .replace("Thank you / شکریہ", "Thank you")
   }
-  /** Original WhatsApp/thermal receipt layout retained for Product invoices and single entries. */
-  private fun legacyThermalBitmap(receiptText:String, seal: ReceiptSeal? = null, shop: String = "", urdu: Boolean = false, statementStyle: Boolean = false):Bitmap {
-    val paint=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(25,35,30); textSize=27f; typeface=if (statementStyle) Typeface.DEFAULT else Typeface.MONOSPACE }
-    val layout=StaticLayout.Builder.obtain(receiptText,0,receiptText.length,paint,632).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(true).setLineSpacing(7f,1f).build()
-    val bmp=Bitmap.createBitmap(720,layout.height+140+(if (seal == null) 0 else 200),Bitmap.Config.ARGB_8888)
-    val canvas=Canvas(bmp);canvas.drawColor(Color.WHITE);canvas.save();canvas.translate(44f,59f);layout.draw(canvas);canvas.restore()
-    DocumentBranding.heading(canvas, 720f, 34f, 24f)
-    seal?.draw(canvas, 360f, layout.height + 146f, 77f, shop, urdu)
-    DocumentBranding.footer(canvas, 720f, bmp.height - 25f, 19f)
-    return bmp
+  private fun thermalReceiptPage(
+    title: String, body: String, footer: ReceiptFooter, seal: ReceiptSeal?,
+    shop: String, urdu: Boolean
+  ): Bitmap {
+    val width = 720
+    val inset = 42f
+    val columnWidth = width - 2 * inset
+    val ink = Color.rgb(26, 45, 43)
+    val soft = Color.rgb(224, 233, 230)
+    val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = soft; strokeWidth = 2f }
+    fun layout(value: String, size: Float, bold: Boolean, center: Boolean = false): StaticLayout {
+      val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ink
+        textSize = size
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+      }
+      return StaticLayout.Builder.obtain(value, 0, value.length, paint, columnWidth.toInt())
+        .setAlignment(if (center) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
+        .setIncludePad(true).setLineSpacing(5f, 1f).build()
+    }
+    val heading = layout(title, 36f, true)
+    val details = layout(body, 27f, false)
+    val signature = layout(footer.text, 22f, false, center = true)
+    val footerTop = 34 + heading.height + 30 + details.height + (if (seal != null) 174 else 22)
+    val bitmap = Bitmap.createBitmap(width, footerTop + signature.height + 34, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Color.WHITE)
+    fun draw(layout: StaticLayout, top: Float) {
+      val saved = canvas.save()
+      canvas.translate(inset, top)
+      layout.draw(canvas)
+      canvas.restoreToCount(saved)
+    }
+    draw(heading, 34f)
+    canvas.drawLine(inset, 34f + heading.height + 8, width - inset, 34f + heading.height + 8, rule)
+    val detailsTop = 34f + heading.height + 22
+    draw(details, detailsTop)
+    seal?.draw(canvas, width / 2f, detailsTop + details.height + 85, 65f, shop, urdu)
+    canvas.drawLine(inset, footerTop.toFloat(), width - inset, footerTop.toFloat(), rule)
+    draw(signature, footerTop + 14f)
+    return bitmap
   }
   fun bitmap(invoice:Invoice,profile:BusinessProfile,currency:String,appLanguage: AppLanguage = AppLanguage.URDU,accentColor:Int = Color.rgb(8,107,77),context:Context?=null):Bitmap {
     val heading=if(appLanguage==AppLanguage.URDU) "رسید / INVOICE" else "INVOICE RECEIPT"
@@ -195,27 +226,14 @@ object ThermalReceiptImage {
   }
 
 
-  /** One shared, deliberately simple thermal layout for Product, Khata and Roznamcha receipts.
-   * Keep the same white paper, dark monospaced text and measured wrapping used by the
-   * earlier receipt design; reminders intentionally use their own premium renderer.
-   */
-  private fun receiptBitmap(title: String, statement: String, profile:BusinessProfile?=null, context:Context?=null,
-    seal: ReceiptSeal? = null, shop: String = profile?.businessName.orEmpty(),
-    urdu: Boolean = context?.let { BusinessPreferences(it).read("language", AppLanguage.URDU) == AppLanguage.URDU } ?: false,
-    statementStyle: Boolean = false): Bitmap {
-    val content = buildString {
-      appendLine(title.trim())
-      appendLine("────────────────────────────────")
-      append(com.example.business.AppBrand.receiptBody(statement))
-      appendLine()
-      appendLine("────────────────────────────────")
-      appendLine("Thank you / شکریہ")
-    }
-    return legacyThermalBitmap(content, seal, shop, urdu, statementStyle)
-  }
+  private fun receiptBitmap(title: String, statement: String, profile: BusinessProfile? = null,
+    context: Context? = null, seal: ReceiptSeal? = null, shop: String = profile?.businessName.orEmpty(),
+    urdu: Boolean = context?.let { BusinessPreferences(it).read("language", AppLanguage.URDU) == AppLanguage.URDU } ?: false
+  ): Bitmap = thermalReceiptPage(title.trim(), com.example.business.AppBrand.receiptBody(statement),
+    ReceiptFooter.load(context), seal, shop, urdu)
 
   internal fun khataStatementImageFile(context: Context, title: String, statement: String, profile:BusinessProfile?=null): File {
-    val bitmap = receiptBitmap(title, statement, profile, context, statementStyle = true)
+    val bitmap = receiptBitmap(title, statement, profile, context)
     val folder=File(context.cacheDir,"khata-whatsapp").apply { mkdirs() }
     val image=File(folder,"Khata_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+".png")
     try { image.outputStream().use { output -> check(bitmap.compress(Bitmap.CompressFormat.PNG,100,output)) { "Receipt image creation failed" } } }
@@ -327,7 +345,9 @@ object ThermalReceiptImage {
     val contact = text(listOf(profile.phone, profile.address).filter(String::isNotBlank).joinToString("\n"), 28f, muted)
     val banner = 72 + maxOf(title?.height ?: 0, if (logo == null) 0 else 92) + heading.height + 52
     val amountHeight = 54 + amountLabel.height + amountLine.height
-    val height = banner + recipient.height + dateLine.height + amountHeight + instructions.height + contact.height + 292 + (promiseLine?.let { it.height + 16 } ?: 0)
+    val footer = text(ReceiptFooter.load(context).text, 24f, ink)
+    val height = banner + recipient.height + dateLine.height + amountHeight + instructions.height +
+      contact.height + footer.height + 292 + (promiseLine?.let { it.height + 16 } ?: 0)
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -346,7 +366,6 @@ object ThermalReceiptImage {
         Paint(Paint.FILTER_BITMAP_FLAG))
       logo.recycle()
     }
-    DocumentBranding.heading(canvas, width.toFloat(), 35f, 27f, Color.WHITE)
     title?.let { draw(it, if (logo == null) inset.toFloat() else inset + 118f, 48f) }
     draw(heading, inset.toFloat(), banner - heading.height - 30f)
     var y = banner + 35f
@@ -368,7 +387,7 @@ object ThermalReceiptImage {
     paint.color = 0xFFDCE4E6.toInt()
     canvas.drawRect(inset.toFloat(), y, width - inset.toFloat(), y + 2, paint)
     draw(contact, inset.toFloat(), y + 20)
-    DocumentBranding.footer(canvas, width.toFloat(), height - 28f, 24f)
+    draw(footer, inset.toFloat(), (height - footer.height - 28).toFloat())
     return bitmap
   }
 

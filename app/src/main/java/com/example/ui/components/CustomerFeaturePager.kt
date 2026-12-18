@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -93,7 +95,7 @@ internal fun CustomerFeatureTour(
         Text(w("اردو", "English"), color = tourInk)
       }
     }
-    Column(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().verticalScroll(screenScroll)) {
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(screenScroll)) {
       if (items.isNotEmpty()) HorizontalPager(pager, modifier = Modifier.fillMaxWidth().testTag("customer_features"),
         key = { items[it].id }) { index -> TourArtwork(items[index], urdu, Modifier.fillMaxWidth()) }
       Surface(color = tourCream, contentColor = tourInk) {
@@ -146,11 +148,17 @@ internal fun CustomerFeatureTour(
           if (onVerifyDeveloper != null && onBusiness != null) TextButton(onClick = onVerifyDeveloper, modifier = Modifier.fillMaxWidth()) {
             Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
           }
-          Text(AppBrand.name, Modifier.fillMaxWidth().testTag("tour_app_brand"), textAlign = TextAlign.Center,
-            color = tourInk, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
-          Text(AppBrand.footer, Modifier.fillMaxWidth().testTag("tour_developer_footer"), textAlign = TextAlign.Center,
-            color = tourInk.copy(alpha = .86f), style = MaterialTheme.typography.labelSmall)
         }
+      }
+    }
+    Surface(Modifier.fillMaxWidth().testTag("tour_fixed_footer"), tonalElevation = 3.dp) {
+      Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(AppBrand.name, Modifier.fillMaxWidth().testTag("tour_app_brand"), textAlign = TextAlign.Center,
+          color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold,
+          style = MaterialTheme.typography.labelSmall)
+        Text(AppBrand.footer, Modifier.fillMaxWidth().testTag("tour_developer_footer"), textAlign = TextAlign.Center,
+          color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
       }
     }
   }
@@ -216,10 +224,29 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
     Column(Modifier.fillMaxWidth()
       .padding(horizontal = 16.dp, vertical = 5.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (title.isNotBlank()) Text(title, color = tourInk,
-          style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        if (subtitle.isNotBlank()) Text(subtitle, color = tourInk.copy(alpha = .85f), style = MaterialTheme.typography.bodyLarge)
+      val lightAccent = tourAccent
+      val deep = if (lightAccent.luminance() < .18f) lightAccent else Color(0xFF203552)
+      val heroShape = RoundedCornerShape(26.dp)
+      Row(Modifier.fillMaxWidth().clip(heroShape)
+        .background(Brush.linearGradient(listOf(deep, Color(0xFF182A30), Color(0xFF243D57))))
+        .drawBehind {
+          val origin = Offset(size.width * .84f, size.height * .26f)
+          for (ring in 1..3) {
+            drawCircle(Color.White.copy(alpha = .11f), radius = size.height * (.22f + .19f * ring),
+              center = origin, style = Stroke(1.dp.toPx()))
+          }
+        }.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          if (title.isNotBlank()) Text(title, color = Color.White,
+            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+          if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFE3EEF2),
+            style = MaterialTheme.typography.bodyMedium)
+        }
+        Surface(shape = RoundedCornerShape(18.dp), color = Color.White.copy(alpha = .16f),
+          contentColor = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .3f))) {
+          Box(Modifier.size(49.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(25.dp)) }
+        }
       }
       if (tools.isNotEmpty()) TourBenefitDiagram(icon, tools)
       if (slide.imageUri.isNotBlank()) {

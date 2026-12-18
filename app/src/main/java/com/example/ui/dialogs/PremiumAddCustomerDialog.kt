@@ -40,17 +40,16 @@ fun AddCustomerDialog(
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   fun label(en: String, ur: String) = if (urdu) ur else en
-  var advanced by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf("") }
   val isEditingCustomer = (editingCustomer?.id ?: 0L) > 0L
-  if (advanced || (isBasicTierRestricted && !isEditingCustomer && totalExistingCustomersCount >= 5)) {
+  if (isBasicTierRestricted && !isEditingCustomer && totalExistingCustomersCount >= 5) {
     LegacyAddCustomerDialog(editingCustomer, totalExistingCustomersCount, isBasicTierRestricted, onSaveCustomer, onDismiss); return
   }
   var name by remember { mutableStateOf(editingCustomer?.name ?: "") }
   var phone by remember { mutableStateOf(editingCustomer?.phone ?: "") }
   var address by remember { mutableStateOf(editingCustomer?.address ?: "") }
   var type by remember { mutableStateOf(editingCustomer?.customerType ?: "Regular") }
-  val metadata=remember {org.json.JSONObject(editingCustomer?.detailsJson ?: "{}")}
+  val metadata = remember { runCatching { org.json.JSONObject(editingCustomer?.detailsJson ?: "{}") }.getOrDefault(org.json.JSONObject()) }
   var email by remember { mutableStateOf(metadata.optString("email")) }
   var partyRole by remember { mutableStateOf(metadata.optString("partyRole","CUSTOMER").ifBlank { "CUSTOMER" }) }
   var opening by remember {mutableStateOf(metadata.optDouble("openingBalance",0.0).toString())}
@@ -63,22 +62,25 @@ fun AddCustomerDialog(
   val translationScope = rememberCoroutineScope()
   var translating by remember { mutableStateOf(false) }
   var profilePhotoUri by remember { mutableStateOf(metadata.optString("profilePhotoUri", "")) }
-  val originalPhotoUri=remember { metadata.optString("profilePhotoUri", "") }
-  fun removeOldPhoto(uri:String){runCatching{val u=Uri.parse(uri);if(u.scheme=="file"){val f=File(u.path ?: return);val folder=File(context.filesDir,"customer-photos").canonicalFile;if(f.canonicalFile.parentFile==folder)f.delete()}}}
   fun saveCustomerPhoto(bitmap:Bitmap):String {
     val folder=File(context.filesDir,"customer-photos").apply{mkdirs()}
     val file=File(folder,"${UUID.randomUUID()}.jpg")
     file.outputStream().use { out->check(bitmap.compress(Bitmap.CompressFormat.JPEG,92,out)) }
     return Uri.fromFile(file).toString()
   }
-  fun copyCustomerPhoto(uri:Uri):String {
-    val folder=File(context.filesDir,"customer-photos").apply{mkdirs()}
-    val file=File(folder,"${UUID.randomUUID()}.jpg")
-    context.contentResolver.openInputStream(uri).use { input->requireNotNull(input){"Could not read customer photo"}.use { source->file.outputStream().use{source.copyTo(it)} } }
-    return Uri.fromFile(file).toString()
-  }
   val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-    if (uri != null) runCatching { copyCustomerPhoto(uri) }.onSuccess { profilePhotoUri=it }.onFailure { error=it.localizedMessage ?: label("Could not save photo","تصویر محفوظ نہیں ہوئی") }
+    if (uri != null) translationScope.launch {
+      try {
+        profilePhotoUri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+          com.example.ui.components.copyPartyPhoto(context, uri)
+        }
+        error = ""
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        error = label("Choose a photo under 20 MB.", "۲۰ ایم بی سے چھوٹی تصویر منتخب کریں۔")
+      }
+    }
   }
   val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
     if(bitmap!=null) runCatching { saveCustomerPhoto(bitmap) }.onSuccess { profilePhotoUri=it }.onFailure { error=it.localizedMessage ?: label("Camera photo could not be saved","کیمرے کی تصویر محفوظ نہیں ہوئی") }
@@ -98,7 +100,6 @@ fun AddCustomerDialog(
           val savedType=UrduAutoTranslator.translateOrOriginal(type,urdu) { error=it }
           metadata.put("partyRole",partyRole).put("openingBalance",opening.toDouble()).put("creditLimit",credit.toDouble()).put("cnic",cnic.trim()).put("ntn",ntn.trim()).put("profilePhotoUri",profilePhotoUri).put("description",savedDescription).put("email",email.trim())
           onSaveCustomer((editingCustomer ?: Customer(name=savedName.trim())).copy(name=savedName.trim(),phone=phone.trim(),address=savedAddress.trim(),customerType=savedType.trim(),note=savedNote.trim(),detailsJson=metadata.toString()))
-          if(originalPhotoUri.isNotBlank() && originalPhotoUri!=profilePhotoUri)removeOldPhoto(originalPhotoUri)
           onDismiss()
         } catch(failure:Exception) { error=failure.message ?: label("Translation failed","ترجمہ ناکام ہو گیا") }
         finally { translating=false }
@@ -108,8 +109,9 @@ fun AddCustomerDialog(
     Text(label(if(partyRole=="SUPPLIER") "A complete account for every supplier" else "A clear khata for every customer",if(partyRole=="SUPPLIER") "ہر سپلائر کے لیے مکمل کھاتہ" else "ہر گاہک کے لیے صاف کھاتہ"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     if(translating) LinearProgressIndicator(Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-      if (profilePhotoUri.isNotBlank()) AsyncImage(model=profilePhotoUri, contentDescription=label("Customer photo", "گاہک کی تصویر"), contentScale=ContentScale.Crop, modifier=Modifier.size(72.dp))
-      Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+      com.example.ui.components.PartyPhoto(profilePhotoUri, label("Account photo", "کھاتے کی تصویر"), 76.dp,
+        label("Close", "بند کریں"), label("Photo unavailable", "تصویر دستیاب نہیں"))
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton(onClick={photoPicker.launch("image/*")}) { Text(label("Upload / change photo", "تصویر اپ لوڈ / تبدیل کریں")) }
         OutlinedButton(onClick={cameraPicker.launch(null)}) { Text(label("Take photo with camera", "موبائل کیمرے سے تصویر لیں")) }
         if (profilePhotoUri.isNotBlank()) TextButton(onClick={profilePhotoUri=""}) { Text(label("Delete photo", "تصویر حذف کریں"),color=MaterialTheme.colorScheme.error) }
@@ -132,6 +134,5 @@ fun AddCustomerDialog(
     BusinessField(ntn,label("NTN (optional)","این ٹی این (اختیاری)")) {ntn=it}
     BusinessField(note, label("Notes", "نوٹ")) { note = it }
     if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-    TextButton(onClick = { advanced = true }) { Text(label("More customer tools", "گاہک کے مزید ٹولز")) }
   }
 }

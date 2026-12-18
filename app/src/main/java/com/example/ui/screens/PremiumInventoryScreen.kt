@@ -94,7 +94,7 @@ internal fun ListTile(title: String, subtitle: String, icon: ImageVector, traili
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = RoundedCornerShape(14.dp), color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primaryContainer else tint) {
           if (imageUri.isNotBlank()) {
-            AsyncImage(model=imageUri,contentDescription=title,contentScale=ContentScale.Crop,modifier=Modifier.size(48.dp))
+            com.example.ui.components.PartyPhoto(imageUri, title)
           } else if (leadingEmoji.isNotBlank()) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
               Text(leadingEmoji, fontSize = 25.sp)

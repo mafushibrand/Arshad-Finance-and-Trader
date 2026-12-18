@@ -153,9 +153,18 @@ class BusinessCore(private val db: FinanceDatabase) {
       createdBy = actor
     ))
   }
-  suspend fun upsertRoznamchaPartyMaster(name:String,type:String,phone:String,address:String,actor:String) = db.withTransaction {
+  suspend fun upsertRoznamchaPartyMaster(name: String, type: String, phone: String, address: String,
+    actor: String, profilePhotoUri: String? = null) = db.withTransaction {
     require(name.isNotBlank()) { "Enter party name / پارٹی کا نام درج کریں" }
-    saveRoznamchaParty(name,type,phone,address,actor) ?: error("Party name is required / پارٹی کا نام ضروری ہے")
+    val party = saveRoznamchaParty(name, type, phone, address, actor)
+      ?: error("Party name is required / پارٹی کا نام ضروری ہے")
+    if (profilePhotoUri != null) {
+      val payload = JSONObject(party.payload)
+      if (profilePhotoUri.isBlank()) payload.remove("profilePhotoUri") else payload.put("profilePhotoUri", profilePhotoUri)
+      val updated = party.copy(payload = payload.toString())
+      db.businessDao().update(updated)
+      updated
+    } else party
   }
   suspend fun updateRoznamchaPromise(id: String, date: Long?, email: String) = db.withTransaction {
     val dao = db.businessDao()

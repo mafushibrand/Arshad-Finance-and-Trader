@@ -149,10 +149,8 @@ fun InvoiceDetailDialog(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
               val issuer = AppBrand.distinctIssuer(businessProfile.businessName)
-              Text(issuer.ifBlank { AppBrand.name }, style = MaterialTheme.typography.titleMedium,
+              Text(issuer.ifBlank { if (com.example.data.local.BusinessPreferences(context).read("language", com.example.data.model.AppLanguage.URDU) == com.example.data.model.AppLanguage.URDU) "بل کی تفصیل" else "Invoice details" }, style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold, color = DeepNavyText)
-              if (issuer.isNotBlank()) Text(AppBrand.name, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary)
               val contact = listOf(businessProfile.shopType, businessProfile.phone)
                 .filter(String::isNotBlank).joinToString(" • ")
               if (contact.isNotBlank()) Text(contact, style = MaterialTheme.typography.bodySmall,
@@ -365,7 +363,7 @@ fun InvoiceDetailDialog(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text(AppBrand.footer, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(com.example.util.ReceiptFooter.load(context).text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { saveBillImage.launch("Bill_${invoice.id}.png") }, modifier = Modifier.fillMaxWidth().testTag("save_bill_image")) {
           Text("Save bill image / بل کی تصویر محفوظ کریں")

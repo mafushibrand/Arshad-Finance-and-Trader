@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.example.util.ReceiptFooter
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppMode
 import com.example.ui.FinanceUiState
@@ -51,12 +54,19 @@ fun SettingsScreen(
   modifier: Modifier = Modifier
 ) {
   var section by rememberSaveable { mutableStateOf("") }
+  val context = LocalContext.current
+  val canEditFooter = uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
+  var showReceiptFooter by rememberSaveable { mutableStateOf(false) }
+  var footer by remember { mutableStateOf(ReceiptFooter.load(context)) }
   var confirmReset by rememberSaveable { mutableStateOf(false) }
   fun w(en: String, ur: String) = uiState.word(en, ur)
   BackHandler(enabled = section.isNotEmpty()) {
     section = if (section == "details") "" else "details"
   }
 
+  if (showReceiptFooter && canEditFooter) ReceiptFooterEditor(footer, uiState.appLanguage,
+    onDismiss = { showReceiptFooter = false },
+    onSave = { name, contact -> footer = ReceiptFooter.save(context, name, contact); showReceiptFooter = false })
   val title = when (section) {
     "details" -> w("Detailed settings", "تفصیلی ترتیبات")
     "tax" -> w("Tax & payment approvals", "ٹیکس اور ادائیگی کی منظوری")
@@ -90,6 +100,11 @@ fun SettingsScreen(
         item { SettingsRow(w("Business Builder", "کاروباری سیٹ اپ"), w("Industry, currency and modules", "کاروبار، کرنسی اور فیچرز"), Icons.Default.Storefront, click = onOpenBusinessBuilder) }
         item { SettingsRow(w("Accounts & wallets", "اکاؤنٹس اور والٹس"), w("Balances, payments and transfers", "بیلنس، ادائیگیاں اور منتقلی"), Icons.Default.AccountBalanceWallet, click = onOpenAccounts) }
         item { SettingsSectionHeading(w("Preferences", "ترجیحات")) }
+        if (canEditFooter) item {
+          SettingsRow(w("Receipt footer", "رسید کا فوٹر"),
+            w("Edit the name and contact shown below receipts", "رسید کے نیچے دکھایا جانے والا نام اور رابطہ تبدیل کریں"),
+            Icons.Default.ReceiptLong, click = { showReceiptFooter = true })
+        }
         item {
           if (onAppearance != null) SettingsRow(w("Language & theme", "زبان اور تھیم"),
             w("English, Urdu and app colors", "انگریزی، اردو اور ایپ کے رنگ"), Icons.Default.Language, click = onAppearance)
@@ -183,4 +198,27 @@ private fun SettingsRow(title: String, subtitle: String, icon: ImageVector, clic
       Icon(Icons.Default.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
+}
+
+@Composable
+private fun ReceiptFooterEditor(footer: ReceiptFooter, language: AppLanguage, onDismiss: () -> Unit,
+  onSave: (String, String) -> Unit) {
+  fun label(en: String, ur: String) = if (language == AppLanguage.URDU) ur else en
+  var name by rememberSaveable { mutableStateOf(footer.name) }
+  var contact by rememberSaveable { mutableStateOf(footer.contact) }
+  var error by rememberSaveable { mutableStateOf(false) }
+  AlertDialog(onDismissRequest = onDismiss, title = { Text(label("Receipt footer", "رسید کا فوٹر")) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(name, { if (it.length <= 90) name = it }, Modifier.fillMaxWidth().testTag("receipt_footer_name"),
+          label = { Text(label("Name on receipt", "رسید پر نام")) }, singleLine = true)
+        OutlinedTextField(contact, { if (it.length <= 50) contact = it }, Modifier.fillMaxWidth().testTag("receipt_footer_contact"),
+          label = { Text(label("Contact (optional)", "رابطہ (اختیاری)")) }, singleLine = true)
+        if (error) Text(label("Could not save the footer.", "فوٹر محفوظ نہیں ہو سکا۔"), color = MaterialTheme.colorScheme.error)
+      }
+    }, confirmButton = {
+      Button(enabled = name.isNotBlank(), onClick = {
+        runCatching { onSave(name, contact) }.onFailure { error = true }
+      }) { Text(label("Save footer", "فوٹر محفوظ کریں")) }
+    }, dismissButton = { TextButton(onClick = onDismiss) { Text(label("Cancel", "منسوخ")) } })
 }

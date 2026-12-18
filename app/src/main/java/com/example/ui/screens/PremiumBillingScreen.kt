@@ -200,7 +200,7 @@ fun BillingScreen(
       if (customers.isEmpty()) item { EmptyList(uiState.word("Your khata starts here", "آپ کا کھاتہ یہاں سے شروع ہوتا ہے"), uiState.word("Add a customer to track their balance.", "حساب رکھنے کے لیے نیا گاہک شامل کریں۔"), Icons.Default.PeopleAlt) }
       items(customers, key = { it.id }) { customer ->
         val balanceLabel=when { customer.currentBalance > .000001 -> uiState.word(if(isSupplier(customer)) "To pay" else "To collect",if(isSupplier(customer)) "ادا کرنا ہے" else "وصول طلب"); customer.currentBalance < -.000001 -> uiState.word("Advance","ایڈوانس"); else -> uiState.word("Clear","حساب صاف") }
-        ListTile(customer.name, customer.phone.ifBlank { customer.customerType } + " • " + balanceLabel, Icons.Default.Person, uiState.money(kotlin.math.abs(customer.currentBalance)), MaterialTheme.colorScheme.primaryContainer, { selectedCustomerId = if (selectedCustomerId == customer.id) 0L else customer.id }) {
+        ListTile(customer.name, customer.phone.ifBlank { customer.customerType } + " • " + balanceLabel, Icons.Default.Person, uiState.money(kotlin.math.abs(customer.currentBalance)), MaterialTheme.colorScheme.primaryContainer, { selectedCustomerId = if (selectedCustomerId == customer.id) 0L else customer.id }, imageUri = com.example.ui.components.partyPhotoUri(customer.detailsJson)) {
         TextButton(onClick = { onEditCustomer(customer) }) { Text(uiState.word("Edit", "ترمیم")) }
         TextButton(onClick = { onSelectCustomer(customer) }) { Text(uiState.word("Open ledger", "کھاتہ کھولیں")) }
       }

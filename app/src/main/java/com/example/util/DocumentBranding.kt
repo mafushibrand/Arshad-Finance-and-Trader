@@ -16,6 +16,12 @@ internal object DocumentBranding {
     centerLine(canvas, AppBrand.footer, width, baseline, textSize, color)
   }
 
+  fun receiptFooter(canvas: Canvas, width: Float, baseline: Float, size: Float,
+    footer: ReceiptFooter, color: Int = ink) {
+    centerLine(canvas, footer.name, width, baseline, size, color, bold = true)
+    if (footer.contact.isNotBlank()) centerLine(canvas, footer.contact, width, baseline + size + 2, size, color)
+  }
+
   /** Fit the original artwork between branding bands without covering document content. */
   fun frame(canvas: Canvas, width: Float, height: Float, artwork: (Canvas) -> Unit) {
     val band = minOf(width * .043f, height * .07f)

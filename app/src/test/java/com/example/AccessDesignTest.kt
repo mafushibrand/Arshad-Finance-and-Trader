@@ -121,6 +121,7 @@ class AccessDesignTest {
    } }
    compose.onNodeWithTag("tour_page_dots").assertIsDisplayed()
    compose.onNodeWithTag("tour_feature_diagram").assertIsDisplayed()
+   val footerBounds = compose.onNodeWithTag("tour_fixed_footer").assertIsDisplayed().getUnclippedBoundsInRoot()
    compose.onNodeWithTag("tour_app_brand").assertTextEquals(com.example.business.AppBrand.name)
    compose.onNodeWithTag("tour_developer_footer").assertTextEquals(com.example.business.AppBrand.footer)
    compose.onNodeWithTag("tour_preview_khata").assertExists()
@@ -138,9 +139,29 @@ class AccessDesignTest {
    compose.onNodeWithText("Next").performScrollTo().performClick()
    compose.onNodeWithText("Visiting cards").assertIsDisplayed()
    compose.onNodeWithTag("tour_preview_studio").assertExists()
+   Assert.assertEquals(footerBounds, compose.onNodeWithTag("tour_fixed_footer").getUnclippedBoundsInRoot())
    compose.onRoot().captureRoboImage(filePath = File(output, "feature-tour-studio.png").absolutePath)
    compose.onNodeWithTag("tour_open_free_khata").performScrollTo().performClick()
    Assert.assertTrue(openedFree)
+ }
+ @Test fun receiptFooterEditorPersistsBothFields() {
+   val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+   val previous = com.example.util.ReceiptFooter.load(context)
+   try {
+     compose.setContent { MyApplicationTheme {
+       com.example.ui.screens.SettingsScreen(FinanceUiState(appLanguage = AppLanguage.ENGLISH, ownerAuthRequired = false),
+         onOpenShopProfile = {}, onOpenShopAccounts = {}, onOpenIndustryCatalog = {},
+         onLoadDemoData = {}, onResetData = {}, onOpenTrialActivation = {})
+     } }
+     compose.onNodeWithTag("premium-page-list").performScrollToNode(hasText("Receipt footer"))
+     compose.onNodeWithText("Receipt footer").performClick()
+     compose.onNodeWithTag("receipt_footer_name").performTextReplacement("QA Shop")
+     compose.onNodeWithTag("receipt_footer_contact").performTextReplacement("03000000000")
+     compose.onNodeWithText("Save footer").performClick()
+     Assert.assertEquals("QA Shop\n03000000000", com.example.util.ReceiptFooter.load(context).text)
+   } finally {
+     com.example.util.ReceiptFooter.save(context, previous.name, previous.contact)
+   }
  }
  @Test fun classicBillKeepsLongShopNameAndActionsUsable() {
    var settingsOpened = false

@@ -85,8 +85,17 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
     .mapNotNull { bill -> PaymentPromise.read(bill.detailsJson)?.let { bill to it } }.minByOrNull { it.second }
   MaterialTheme(colorScheme=khataScheme) { BusinessForm(label(if(isSupplier) "Supplier Ledger" else "Customer Khata",if(isSupplier) "سپلائر کھاتہ" else "گاہک کا کھاتہ"),if(isSupplier) label("Record purchase / payable","خریداری / واجب الادا درج کریں") else label("New Bill / Udhar","نیا بل / ادھار"),onDismiss,{if(isSupplier){amount="";note="";supplierBill=true}else onNewBillForCustomer(customer)}) {
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-      FilledTonalIconButton(onClick = { onEditCustomer(customer) }) { Icon(Icons.Default.Person, null) }
-      Spacer(Modifier.width(12.dp)); Column { Text(customer.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text(customer.phone) }
+      com.example.ui.components.PartyPhoto(com.example.ui.components.partyPhotoUri(customer.detailsJson),
+        label("Account photo", "کھاتے کی تصویر"), 64.dp, label("Close", "بند کریں"),
+        label("Photo unavailable", "تصویر دستیاب نہیں"))
+      Spacer(Modifier.width(12.dp))
+      Column(Modifier.weight(1f)) {
+        Text(customer.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (customer.phone.isNotBlank()) Text(customer.phone)
+      }
+      FilledTonalIconButton(onClick = { onEditCustomer(customer) }) {
+        Icon(Icons.Default.Edit, label("Edit account", "کھاتے کی ترمیم"))
+      }
     }
     if (customerDescription.isNotBlank()) {
       Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()) {

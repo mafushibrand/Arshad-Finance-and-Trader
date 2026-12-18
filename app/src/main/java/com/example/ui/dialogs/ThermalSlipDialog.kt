@@ -147,7 +147,7 @@ fun ThermalSlipDialog(
             Spacer(Modifier.height(10.dp))
             // Shop Details
             Text(
-              text = AppBrand.workspaceName(businessProfile.businessName),
+              text = AppBrand.distinctIssuer(businessProfile.businessName).ifBlank { t("Sales receipt", "فروخت کی رسید") },
               fontSize = 15.sp,
               fontWeight = FontWeight.Bold,
               fontFamily = FontFamily.Monospace,
@@ -335,7 +335,7 @@ fun ThermalSlipDialog(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = if (AppBrand.distinctIssuer(businessProfile.businessName).isEmpty()) AppBrand.footer else AppBrand.name + "\n" + AppBrand.footer,
+              text = com.example.util.ReceiptFooter.load(context).text,
               fontSize = 9.sp,
               fontFamily = FontFamily.Monospace,
               color = Color(0xFF94A3B8),

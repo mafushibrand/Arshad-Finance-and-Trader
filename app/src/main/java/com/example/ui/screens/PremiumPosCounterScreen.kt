@@ -63,8 +63,8 @@ fun PosCounterScreen(
   if (advanced) {
     BackHandler { if(showClassic) showClassic=false else advanced = false }
     if(showClassic) {
-      Column(modifier.fillMaxSize().background(Cream)) {
-        TextButton(onClick = { showClassic=false }, modifier = Modifier.padding(horizontal = 16.dp)) { Icon(Icons.Default.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text(uiState.word("Back to modern POS tools", "جدید پی او ایس ٹولز پر واپس")) }
+      Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        TextButton(onClick = { showClassic=false }, modifier = Modifier.padding(horizontal = 16.dp)) { Icon(Icons.Default.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text(uiState.word("Back to POS workspace", "پی او ایس ورک اسپیس پر واپس")) }
         LegacyPosCounterScreen(uiState = uiState, onCompleteSale = onCompleteSale, onAddNewProduct = onAddNewProduct, onAddToCart = onAddToCart, onUpdateCartQty = onUpdateCartQty, onClearCart = onClearCart, modifier = Modifier.weight(1f))
       }
     } else {
@@ -206,7 +206,7 @@ private fun PosToolsDashboard(
         PosToolAction(state.word("Business reports","کاروباری رپورٹس"),state.word("Review sales, expenses and performance","فروخت، اخراجات اور کارکردگی دیکھیں"),Icons.Default.Insights,onOpenReports)
         PosToolAction(state.word("Cash & accounts","کیش اور اکاؤنٹس"),state.word("Review balances and record transfers","بیلنس دیکھیں اور رقم منتقل کریں"),Icons.Default.AccountBalanceWallet,onOpenAccounts)
         PosToolAction(state.word("Settings & branding","سیٹنگز اور برانڈنگ"),state.word("Business profile, logo and preferences","کاروباری پروفائل، لوگو اور ترجیحات"),Icons.Default.Settings,onOpenSettings)
-        OutlinedButton(onClick=onClassic,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.PointOfSale,null);Spacer(Modifier.width(7.dp));Text(state.word("Open classic POS tools","کلاسک پی او ایس ٹولز کھولیں"))}
+        OutlinedButton(onClick=onClassic,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.PointOfSale,null);Spacer(Modifier.width(7.dp));Text(state.word("Open detailed checkout","تفصیلی بلنگ کھولیں"))}
       } else {
         Text(state.word("Current bill details","موجودہ بل کی تفصیل"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         if(state.cartItems.isEmpty()) EmptyList(state.word("Cart is empty","کارٹ خالی ہے"),state.word("Add products to start a sale.","فروخت شروع کرنے کے لیے پروڈکٹس شامل کریں۔"),Icons.Default.ShoppingCart)
