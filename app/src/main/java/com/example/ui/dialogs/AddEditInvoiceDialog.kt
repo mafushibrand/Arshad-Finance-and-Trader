@@ -240,7 +240,7 @@ fun LegacyAddEditInvoiceDialog(
                 )
               )
               Text(
-                text = "$dateNow • ${businessProfile.businessName}",
+                text = dateNow,
                 style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.5.sp)
               )
             }

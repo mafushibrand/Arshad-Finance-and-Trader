@@ -151,6 +151,7 @@ class AccessDesignTest {
        onOpenShopProfile = { settingsOpened = true }, onSaveInvoice = { _, _, _, _ -> }, onDismiss = {}
      )
    } }
+   compose.onAllNodesWithText(com.example.business.AppBrand.name, substring = true).assertCountEquals(1)
    compose.onNodeWithTag("invoice_shop_details").assertIsDisplayed().performClick()
    compose.onNodeWithText("Save bill").assertIsDisplayed()
    compose.onNodeWithText("WhatsApp").assertIsDisplayed()
