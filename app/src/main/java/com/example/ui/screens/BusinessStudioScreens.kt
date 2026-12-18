@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
@@ -54,7 +55,7 @@ private const val STUDIO_TERMS_UR = "قیمتیں درج مدت تک مؤثر ہ
 @Composable
 fun BusinessDocumentStudioScreen(
   state: FinanceUiState, initialKind: String = "INVOICE",
-  onToggleLanguage: (() -> Unit)? = null, onBack: () -> Unit
+  onToggleLanguage: (() -> Unit)? = null, onAppearance: (() -> Unit)? = null, onBack: () -> Unit
 ) {
   val urdu=state.appLanguage==com.example.data.model.AppLanguage.URDU
   fun w(en:String,ur:String)=if(urdu)ur else en
@@ -578,7 +579,9 @@ fun BusinessDocumentStudioScreen(
       if (studioTab == "EDIT" || studioTab == "DESIGN") {
         TextButton(onClick = { showContactEditor = true }) { Text(w("Edit contacts", "رابطے تبدیل کریں")) }
       } else Spacer(Modifier.weight(1f))
-      if (onToggleLanguage != null) TextButton(onClick = onToggleLanguage) { Text(w("اردو", "English")) }
+      if (onAppearance != null) IconButton(onClick = onAppearance) {
+        Icon(Icons.Default.Palette, w("Language and theme", "زبان اور تھیم"))
+      } else if (onToggleLanguage != null) TextButton(onClick = onToggleLanguage) { Text(w("اردو", "English")) }
     }
     HorizontalDivider()
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).imePadding().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1040,6 +1043,6 @@ private fun StudioPagePreview(kind: String, business: String, number: String, ca
 }
 
 @Composable
-fun BusinessCardMakerScreen(state: FinanceUiState, onBack: () -> Unit) {
-  BusinessDocumentStudioScreen(state, initialKind = "BUSINESS_CARD", onBack = onBack)
+fun BusinessCardMakerScreen(state: FinanceUiState, onAppearance: (() -> Unit)? = null, onBack: () -> Unit) {
+  BusinessDocumentStudioScreen(state, initialKind = "BUSINESS_CARD", onAppearance = onAppearance, onBack = onBack)
 }

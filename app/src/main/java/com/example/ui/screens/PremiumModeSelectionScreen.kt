@@ -40,7 +40,8 @@ fun ModeSelectionScreen(
   modifier: Modifier = Modifier,
   subscriptionState: SubscriptionState = SubscriptionState(),
   onOpenPlans: () -> Unit = {},
-  onCategorySelected: (MultiIndustryCatalog.IndustryInfo) -> Unit = {}
+  onCategorySelected: (MultiIndustryCatalog.IndustryInfo) -> Unit = {},
+  onAppearance: (() -> Unit)? = null
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   fun label(en: String, ur: String) = if (urdu) ur else en
@@ -73,8 +74,11 @@ fun ModeSelectionScreen(
       confirmButton = { TextButton(onClick = { choosingCategory = false }) { Text(label("Done", "ہو گیا")) } }
     )
   }
-  Column(modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().padding(24.dp)) {
+  Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(24.dp)) {
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      if (onAppearance != null) item {
+        TextButton(onClick = onAppearance) { Text(label("Language & theme", "زبان اور تھیم")) }
+      }
       item { Text(label("Choose your workspace", "اپنی ورک اسپیس منتخب کریں"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
       item { SubscriptionAccessCard(subscriptionState, appLanguage, onOpenPlans, Modifier.fillMaxWidth()) }
       item { ListTile(label("Shop / Retail", "دکان / ریٹیل"), label("Products, stock & POS billing", "سامان، اسٹاک اور بلنگ"), Icons.Default.Storefront, if (selected == AppMode.BUSINESS_RETAIL) "✓" else "", Mint, { selected = AppMode.BUSINESS_RETAIL }) }

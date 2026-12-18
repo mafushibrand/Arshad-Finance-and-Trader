@@ -47,6 +47,41 @@ class AccessDesignTest {
  @Test fun personalUrdu()=screen(true,true)
  @Test fun pricingEnglish()=screen(false,false)
  @Test fun pricingUrdu()=screen(false,true)
+ @Test fun newAccountOffersSignUpBeforeProfileSettings() {
+   var signupOpened = false
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.dialogs.AuthDialog(UserAccount(), AppLanguage.ENGLISH,
+       onDismiss = {}, onContinue = { error("A new account cannot sign in") },
+       onSignUp = { signupOpened = true }, onProfile = { error("Profile settings require sign-in") },
+       onSignOut = {})
+   } }
+   compose.onNodeWithTag("auth_sign_up_btn").assertIsDisplayed().performClick()
+   compose.onNodeWithText("Profile settings").assertDoesNotExist()
+   Assert.assertTrue(signupOpened)
+ }
+
+ @Test fun registeredAccountOffersLocalSignInAndRecovery() {
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.dialogs.AuthDialog(UserAccount(identityLocked = true), AppLanguage.ENGLISH,
+       onDismiss = {}, onContinue = { error("Device verification was not requested") },
+       onSignUp = { error("Existing identity must not be replaced") }, onProfile = {}, onSignOut = {})
+   } }
+   compose.onNodeWithTag("auth_login_btn").assertIsDisplayed()
+   compose.onNodeWithTag("auth_sign_up_btn").assertDoesNotExist()
+   compose.onNodeWithText("Forgot password?").performClick()
+   compose.onNodeWithText("This workspace uses your phone’s screen lock", substring = true).assertIsDisplayed()
+ }
+
+ @Test fun appearanceCanSwitchLanguageWithoutResettingTheme() {
+   var languageChanges = 0
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.screens.ThemeSettingsScreen(FinanceUiState(appLanguage = AppLanguage.ENGLISH), "system",
+       onSelectTheme = { error("Changing language must not change theme") },
+       onLanguage = { languageChanges++ })
+   } }
+   compose.onNodeWithTag("appearance_language").assertIsDisplayed().performClick()
+   Assert.assertEquals(1, languageChanges)
+ }
  @Test fun customerPlansKeepFreeAndCheckoutSeparate() {
    var freeOpened = false
    compose.setContent { MyApplicationTheme {

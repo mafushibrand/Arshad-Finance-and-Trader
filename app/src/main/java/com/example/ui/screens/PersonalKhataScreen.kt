@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import com.example.business.LedgerPeriods
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import com.example.ui.components.LedgerPeriodActions
 import com.example.ui.components.LedgerStatementLine
 import com.example.ui.components.ledgerAmountColor
@@ -51,6 +53,7 @@ private fun removeKhataPhoto(context:android.content.Context,uri:String) {
   runCatching { val u=Uri.parse(uri);if(u.scheme=="file"){val f=File(u.path ?: return);val folder=File(context.filesDir,"personal-khata/photos").canonicalFile;if(f.canonicalFile.parentFile==folder)f.delete()} }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->Unit,onBackup:()->Unit,
   addContact:(String,String,String,String,(String?)->Unit)->Unit,
@@ -63,7 +66,8 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
   onOpenArchive: (() -> Unit)? = null,
   onFeatureTour: (() -> Unit)? = null,
   onOpenDeveloperSignIn: (() -> Unit)? = null,
-  onClientProfile: (() -> Unit)? = null) {
+  onClientProfile: (() -> Unit)? = null,
+  onAppearance: (() -> Unit)? = null) {
   var query by remember {mutableStateOf("")};var newPerson by remember {mutableStateOf(false)};var openedPersonId by remember {mutableStateOf("")}
   var selected by remember {mutableStateOf("")};var direction by remember {mutableStateOf("GAVE")}
   var name by remember {mutableStateOf("")};var phone by remember {mutableStateOf("")};var description by remember {mutableStateOf("")}
@@ -86,17 +90,23 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
   val khataScheme=MaterialTheme.colorScheme
   MaterialTheme(colorScheme=khataScheme) {
     val openedPerson=contacts.firstOrNull { it.id==openedPersonId }
-    PremiumPage(if(openedPerson!=null) openedPerson.title else state.word("Personal Khata • Free","ذاتی کھاتہ • مفت"),if(openedPerson!=null) state.word("Person ledger and complete transaction history","شخص کا کھاتہ اور مکمل لین دین") else state.word("Your personal ledger stays free","آپ کا ذاتی کھاتہ ہمیشہ مفت ہے"),Icons.Default.MenuBook,
+    PremiumPage(modifier = Modifier.statusBarsPadding().navigationBarsPadding(), title = if(openedPerson!=null) openedPerson.title else state.word("Personal Khata • Free","ذاتی کھاتہ • مفت"), subtitle = if(openedPerson!=null) state.word("Person ledger and complete transaction history","شخص کا کھاتہ اور مکمل لین دین") else state.word("Your personal ledger stays free","آپ کا ذاتی کھاتہ ہمیشہ مفت ہے"), icon = Icons.Default.MenuBook,
       footer={if(openedPersonId.isNotBlank()) OutlinedButton(onClick={openedPersonId=""},modifier=Modifier.fillMaxWidth().padding(16.dp).heightIn(min=50.dp)){Icon(Icons.Default.ArrowBack,null);Text(state.word("Back to people","لوگوں کی فہرست پر واپس"))} else PremiumButton(state.word("Add person","نام شامل کریں"),{error="";newPerson=true;editingPerson="";pendingOldPhoto="";name="";phone="";description="";personPhoto=""},modifier=Modifier.padding(16.dp).testTag("personal_add_contact"))}) {
-      item {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        TextButton(onClick=onLanguage){Icon(Icons.Default.Translate,null);Text("English / اردو")}
-        TextButton(onClick=onBackup){Icon(Icons.Default.Backup,null);Text(state.word("Backup","بیک اپ"))}
-        TextButton(onClick=onTheme){Icon(Icons.Default.Palette,null);Text(state.word("Theme","تھیم"))}
-        TextButton(onClick=onTranslator){Icon(Icons.Default.Translate,null);Text(state.word("Translate","ترجمہ"))}
-      }}
-      if (openedPerson == null && onClientProfile != null) item {
-        TextButton(onClick = onClientProfile, modifier = Modifier.fillMaxWidth()) {
-          Text(state.word("Client profile", "کلائنٹ پروفائل"))
+      item {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          if (onAppearance != null) {
+            TextButton(onClick = onAppearance, modifier = Modifier.testTag("personal_appearance")) {
+              Text(state.word("Language & theme", "زبان اور تھیم"))
+            }
+          } else {
+            TextButton(onClick = onLanguage) { Text("English / اردو") }
+            TextButton(onClick = onTheme) { Text(state.word("Theme", "تھیم")) }
+          }
+          TextButton(onClick = onBackup) { Text(state.word("Backup", "بیک اپ")) }
+          TextButton(onClick = onTranslator) { Text(state.word("Translate", "ترجمہ")) }
+          if (openedPerson == null && onClientProfile != null) {
+            TextButton(onClick = onClientProfile) { Text(state.word("Account settings", "اکاؤنٹ کی ترتیبات")) }
+          }
         }
       }
       if (openedPerson == null && onFeatureTour != null) item {
@@ -118,7 +128,7 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
           Text(state.word("Uploaded history", "اپ لوڈ شدہ ریکارڈ"))
         }
       }
-      item {Card {Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+      if (openedPerson == null) item {Card {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(if(state.appMode!=com.example.data.model.AppMode.PERSONAL_KHATA && !state.subscriptionState.hasBusinessAccess)state.word("Business access expired","کاروباری رسائی ختم ہو گئی") else state.word("Need a shop?","دکان کے لیے چاہیے؟"),style=MaterialTheme.typography.titleLarge)
         Text(if(state.subscriptionState.clockBlocked)state.word("Correct your phone date to restore business access.","کاروباری رسائی کے لیے فون کی تاریخ درست کریں۔") else state.word("30 days free, then Rs. ${state.subscriptionState.monthlyPricePkr}/month or Rs. ${state.subscriptionState.yearlyPricePkr}/year. Personal Khata is free.","۳۰ دن مفت، پھر ماہانہ ${state.subscriptionState.monthlyPricePkr} روپے یا سالانہ ${state.subscriptionState.yearlyPricePkr} روپے۔ ذاتی کھاتہ مفت ہے۔"))
         Button(onClick=onBusiness,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp).testTag("personal_business_upgrade")){Text(state.word("Plans & payment / Start shop","پلان اور ادائیگی / دکان شروع کریں"))}

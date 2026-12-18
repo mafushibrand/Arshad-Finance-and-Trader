@@ -145,7 +145,7 @@ fun ThermalSlipDialog(
             Spacer(Modifier.height(10.dp))
             // Shop Details
             Text(
-              text = businessProfile.businessName.uppercase(),
+              text = AppBrand.workspaceName(businessProfile.businessName),
               fontSize = 15.sp,
               fontWeight = FontWeight.Bold,
               fontFamily = FontFamily.Monospace,
@@ -333,7 +333,7 @@ fun ThermalSlipDialog(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = AppBrand.name + "\n" + AppBrand.footer,
+              text = if (AppBrand.distinctIssuer(businessProfile.businessName).isEmpty()) AppBrand.footer else AppBrand.name + "\n" + AppBrand.footer,
               fontSize = 9.sp,
               fontFamily = FontFamily.Monospace,
               color = Color(0xFF94A3B8),

@@ -38,6 +38,7 @@ import com.example.ui.dialogs.AddEditInvoiceDialog
 import com.example.ui.dialogs.AddEditRecurringDialog
 import com.example.ui.dialogs.AddTransactionDialog
 import com.example.ui.dialogs.AuthDialog
+import com.example.ui.dialogs.hasLocalIdentity
 import com.example.ui.dialogs.CustomerDetailDialog
 import com.example.ui.dialogs.EmployeePermissionsDialog
 import com.example.ui.dialogs.FbrTaxReportDialog
@@ -120,15 +121,31 @@ fun FinanceApp(
   var showFeatureAds by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   val openDeveloperSignIn: () -> Unit = { closePlans(); showDeveloperSignIn = true }
   val openBackup: () -> Unit = { backupDialog = true }
-  val openClientProfile: () -> Unit = { showClientProfile = true }
+  val openClientProfile: () -> Unit = { if (uiState.userAccount.isLoggedIn) showClientProfile = true }
+  var showAppearance by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  val openAppearance: () -> Unit = { showAppearance = true }
   val localDeveloper = viewModel.isLocalDeveloperInstallation()
   val developerVerified = uiState.subscriptionState.developerAccess && viewModel.hasVerifiedDeveloperSession() &&
     uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
   val canEditFeatureAds = developerVerified
   val openTour: () -> Unit = { showFeatureTour = true }
-  val openFreeKhata: () -> Unit = { showFeatureTour = false; closePlans(); viewModel.continueWithFreeKhata() }
+  val openFreeKhata: () -> Unit = {
+    showFeatureTour = false
+    closePlans()
+    if (!uiState.userAccount.isLoggedIn && uiState.userAccount.hasLocalIdentity()) viewModel.openAuthDialog()
+    else viewModel.continueWithFreeKhata()
+  }
   val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
   CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
+    if (showAppearance) androidx.compose.ui.window.Dialog(
+      onDismissRequest = { showAppearance = false },
+      properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+      androidx.compose.material3.Surface(Modifier.fillMaxSize().statusBarsPadding()) {
+        com.example.ui.screens.ThemeSettingsScreen(uiState, selectedTheme, onThemeSelected,
+          onBack = { showAppearance = false }, onLanguage = viewModel::toggleLanguage)
+      }
+    }
     if (uiState.showAuthDialog) AuthDialog(
       currentAccount = uiState.userAccount, appLanguage = uiState.appLanguage,
       onDismiss = viewModel::closeAuthDialog,
@@ -137,8 +154,9 @@ fun FinanceApp(
         if (!account.isLoggedIn) viewModel.loginUser(account.mobileNumber, account.shopName, account.ownerName, account.cityRegion)
         viewModel.closeAuthDialog()
       },
+      onSignUp = { viewModel.closeAuthDialog(); businessSetup = true },
       onProfile = { viewModel.closeAuthDialog(); openClientProfile() },
-      onRecovery = { viewModel.closeAuthDialog(); openBackup() }
+      onSignOut = { viewModel.closeAuthDialog(); viewModel.logoutUser() }
     )
     if (backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
       viewModel::exportBusinessBackup, viewModel::restoreBusinessBackup, { backupDialog = false },
@@ -172,7 +190,7 @@ fun FinanceApp(
       androidx.compose.material3.Surface(Modifier.fillMaxSize().statusBarsPadding()) {
         com.example.ui.screens.ClientProfileForm(uiState.userAccount, uiState.appLanguage == AppLanguage.URDU,
           onSave = { viewModel.saveClientProfile(it, openWorkspace = false).also { saved -> if (saved) showClientProfile = false } },
-          onCancel = { showClientProfile = false })
+          onCancel = { showClientProfile = false }, onAppearance = openAppearance)
       }
     } else if (showFeatureAds && canEditFeatureAds) {
       androidx.activity.compose.BackHandler { showFeatureAds = false }
@@ -195,6 +213,8 @@ fun FinanceApp(
           if (developerConsole) viewModel.selectTab(FinanceTab.HOME)
           if (uiState.userAccount.isLoggedIn) viewModel.openModeSelection()
         },
+        onLanguage = viewModel::toggleLanguage,
+        onAppearance = openAppearance,
         onPlans = {
           showFeatureTour = false
           if (developerConsole) viewModel.selectTab(FinanceTab.HOME)
@@ -220,6 +240,7 @@ fun FinanceApp(
         onStartBusiness = {
           closePlans()
           when {
+            !uiState.userAccount.isLoggedIn && uiState.userAccount.hasLocalIdentity() -> viewModel.openAuthDialog()
             !uiState.userAccount.isLoggedIn -> businessSetup = true
             !uiState.userAccount.hasSelectedMode -> businessSetup = true
             uiState.appMode == com.example.data.model.AppMode.PERSONAL_KHATA -> {
@@ -254,7 +275,8 @@ fun FinanceApp(
         {id,done->viewModel.personalDeleteContact(id,done)},
         {viewModel.selectTab(FinanceTab.TRANSLATOR)},
         {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true },
-        onFeatureTour = openTour, onOpenDeveloperSignIn = openDeveloperSignIn, onClientProfile = openClientProfile)
+        onFeatureTour = openTour, onOpenDeveloperSignIn = openDeveloperSignIn,
+        onClientProfile = viewModel::openAuthDialog, onAppearance = openAppearance)
     }
     return
   }
@@ -274,6 +296,7 @@ fun FinanceApp(
         onSaveClientProfile = { viewModel.saveClientProfile(it, openWorkspace = true).also { saved -> if (saved) businessSetup = true } },
         onUseFree = openFreeKhata,
         onOpenAccount = viewModel::openAuthDialog,
+        onAppearance = openAppearance,
         onOpenDeveloperSignIn = openDeveloperSignIn,
         onOpenPlans = viewModel::openTrialLockDialog,
         onDeveloperSignIn = { viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE) }
@@ -289,7 +312,8 @@ fun FinanceApp(
         },
         subscriptionState = uiState.subscriptionState,
         onOpenPlans = { viewModel.openTrialLockDialog() },
-        onCategorySelected = viewModel::applyWorkspaceCategory
+        onCategorySelected = viewModel::applyWorkspaceCategory,
+        onAppearance = openAppearance
       )
     } else {
       val studioOpen = uiState.selectedTab == FinanceTab.DOCUMENT_STUDIO ||
@@ -309,6 +333,7 @@ fun FinanceApp(
             onToggleLanguage = { viewModel.toggleLanguage() },
             onTrialAlertClick = { viewModel.openTrialLockDialog() },
             onAuthClick = { viewModel.openAuthDialog() },
+            onAppearance = openAppearance,
             businessName = uiState.businessProfile.businessName.takeUnless {
               com.example.business.AppBrand.workspaceName(it) == com.example.business.AppBrand.name
             } ?: if (uiState.appLanguage == AppLanguage.URDU) "کاروباری مرکز" else "Business workspace",
@@ -475,8 +500,8 @@ fun FinanceApp(
         }
 
         FinanceTab.HOME_SLIDERS -> { com.example.ui.screens.HomeSliderManagerScreen(uiState) }
-        FinanceTab.DOCUMENT_STUDIO -> { com.example.ui.screens.BusinessDocumentStudioScreen(uiState, onToggleLanguage = viewModel::toggleLanguage) { viewModel.selectTab(FinanceTab.HOME) } }
-        FinanceTab.BUSINESS_CARD_STUDIO -> { com.example.ui.screens.BusinessCardMakerScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
+        FinanceTab.DOCUMENT_STUDIO -> { com.example.ui.screens.BusinessDocumentStudioScreen(uiState, onToggleLanguage = viewModel::toggleLanguage, onAppearance = openAppearance) { viewModel.selectTab(FinanceTab.HOME) } }
+        FinanceTab.BUSINESS_CARD_STUDIO -> { com.example.ui.screens.BusinessCardMakerScreen(uiState, onAppearance = openAppearance) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.DEVELOPER_CONSOLE -> Unit
         FinanceTab.THEME -> { com.example.ui.screens.ThemeSettingsScreen(uiState,selectedTheme,onThemeSelected) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.TRANSLATOR -> { com.example.ui.screens.TranslationCenterScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
@@ -799,7 +824,8 @@ fun FinanceApp(
       ShopAccountsDialog(
         currentProfile = uiState.businessProfile,
         onSave = { updated -> viewModel.updateBusinessProfile(updated) },
-        onDismiss = { viewModel.closeShopAccountsDialog() }
+        onDismiss = { viewModel.closeShopAccountsDialog() },
+        urdu = uiState.appLanguage == AppLanguage.URDU
       )
     }
 

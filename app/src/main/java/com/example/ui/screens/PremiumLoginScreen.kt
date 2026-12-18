@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.*
 import com.example.ui.*
 import com.example.ui.components.CustomerFeatureTour
+import com.example.ui.dialogs.hasLocalIdentity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,24 +47,27 @@ fun LoginScreen(
   onDeveloperSignIn: (() -> Unit)? = null,
   onOpenDeveloperSignIn: (() -> Unit)? = null,
   onOpenAccount: (() -> Unit)? = null,
-  onSaveClientProfile: ((com.example.business.ClientProfileInput) -> Boolean)? = null
+  onSaveClientProfile: ((com.example.business.ClientProfileInput) -> Boolean)? = null,
+  onAppearance: (() -> Unit)? = null
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   fun label(en: String, ur: String) = if (urdu) ur else en
   var setup by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(launchBusinessSetup) { if (launchBusinessSetup) setup = true }
+  val hasProfile = userAccount.hasLocalIdentity()
+  LaunchedEffect(launchBusinessSetup) { if (launchBusinessSetup && !hasProfile) setup = true }
   fun cancelSetup() { setup = false; onCancelBusinessSetup() }
   BackHandler(enabled = setup) { cancelSetup() }
   if (!setup) {
     CustomerFeatureTour(
       urdu, onClose = null, onFree = onUseFree, onPlans = onOpenPlans,
-      onBusiness = { setup = true }, onVerifyDeveloper = onOpenDeveloperSignIn,
-      onDeveloperSignIn = onDeveloperSignIn, onLanguage = onToggleLanguage, onAccount = onOpenAccount
+      onBusiness = { if (hasProfile) onOpenAccount?.invoke() else setup = true }, onVerifyDeveloper = onOpenDeveloperSignIn,
+      onDeveloperSignIn = onDeveloperSignIn, onLanguage = onToggleLanguage, onAccount = onOpenAccount, onAppearance = onAppearance,
+      accountLabel = if (hasProfile) label("Sign in", "سائن اِن") else label("Sign in / Sign up", "سائن اِن / نیا اکاؤنٹ")
     )
     return
   }
   if (onSaveClientProfile != null) {
-    ClientProfileForm(userAccount, urdu, onSaveClientProfile, ::cancelSetup, onboarding = true)
+    ClientProfileForm(userAccount, urdu, onSaveClientProfile, ::cancelSetup, onboarding = true, onAppearance = onAppearance)
     return
   }
   var mobile by rememberSaveable { mutableStateOf(userAccount.mobileNumber) }

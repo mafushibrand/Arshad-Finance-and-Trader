@@ -60,7 +60,7 @@ object InvoicePrintExportUtils {
       paint.color = Color.WHITE
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       paint.textSize = 22f
-      val shopTitle = "${businessProfile.logoEmoji} ${businessProfile.businessName}"
+      val shopTitle = "${businessProfile.logoEmoji} ${AppBrand.distinctIssuer(businessProfile.businessName)}".trim()
       canvas.drawText(shopTitle, 36f, 46f, paint)
 
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
@@ -332,7 +332,7 @@ object InvoicePrintExportUtils {
     val dateFormatted = dateFormat.format(Date(invoice.dateMillis))
 
     val sb = StringBuilder()
-    sb.append("🧾 *${businessProfile.businessName}*\n")
+    AppBrand.distinctIssuer(businessProfile.businessName).takeIf(String::isNotBlank)?.let { sb.append("🧾 *$it*\n") }
     sb.append("📍 ${businessProfile.address}\n")
     sb.append("📞 ${businessProfile.phone}\n")
     sb.append("━━━━━━━━━━━━━━━━━━━━\n")
@@ -428,7 +428,7 @@ object InvoicePrintExportUtils {
 
     val sb = StringBuilder()
     sb.append("$stampBox\n")
-    sb.append("🏪 ${businessProfile.businessName}\n")
+    AppBrand.distinctIssuer(businessProfile.businessName).takeIf(String::isNotBlank)?.let { sb.append("🏪 $it\n") }
     sb.append("📄 Bill: ${invoice.invoiceNumber}\n")
     sb.append("💰 Total: $currencySymbol ${"%,.0f".format(invoice.netTotal())}\n")
     if (!isPaid) {

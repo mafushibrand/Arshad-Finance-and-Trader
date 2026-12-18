@@ -131,7 +131,24 @@ fun CardsScreen(
       HorizontalDivider()
       Text(uiState.word("Recent account activity", "اکاؤنٹ کی حالیہ سرگرمیاں"), fontWeight = FontWeight.SemiBold)
       if(history.isEmpty()) Text(uiState.word("No transactions recorded yet.", "ابھی کوئی لین دین درج نہیں۔"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-      history.take(8).forEach { tx -> Text("${tx.title} • ${uiState.money(tx.amount)}") }
+      history.take(8).forEach { tx ->
+        val incoming = when (tx.type) {
+          TransactionType.INCOME -> true
+          TransactionType.EXPENSE -> false
+          TransactionType.TRANSFER -> tx.recipientInfo == account.name
+        }
+        val signedAmount = kotlin.math.abs(tx.amount) * if (incoming) 1 else -1
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Column(Modifier.weight(1f)) {
+            Text(com.example.business.AppBrand.shortReceiptReferences(tx.title), style = MaterialTheme.typography.bodyMedium)
+            Text(com.example.business.LedgerPeriods.date(tx.dateMillis, urdu = uiState.appLanguage == com.example.data.model.AppLanguage.URDU),
+              style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Text(com.example.business.LedgerPeriods.signed(signedAmount, uiState.currencySymbol),
+            style = MaterialTheme.typography.labelLarge, color = com.example.ui.components.ledgerAmountColor(signedAmount))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+      }
     } }, confirmButton = { TextButton(onClick = { editName=account.name;editType=account.accountType;editNumber=account.accountNumber;editAccount=account;selectedAccount=null }) { Text(uiState.word("Edit", "ترمیم")) } }, dismissButton = { Row {
       TextButton(onClick = { deleteAccount = account; selectedAccount = null }) { Text(uiState.word("Delete", "حذف"), color=MaterialTheme.colorScheme.error) }
       TextButton(onClick = { selectedAccount=null }) { Text(uiState.word("Close", "بند")) }

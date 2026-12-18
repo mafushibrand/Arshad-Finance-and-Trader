@@ -16,7 +16,7 @@ import com.example.data.model.UserAccount
 @Composable
 internal fun ClientProfileForm(
   account: UserAccount, urdu: Boolean, onSave: (ClientProfileInput) -> Boolean, onCancel: () -> Unit,
-  onboarding: Boolean = false
+  onboarding: Boolean = false, onAppearance: (() -> Unit)? = null
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
   var name by remember(account) { mutableStateOf(account.ownerName) }
@@ -29,8 +29,13 @@ internal fun ClientProfileForm(
   val locked = account.identityLocked
   Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)
     .testTag("client_profile_form"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(if (onboarding) w("Set up your profile", "اپنی پروفائل بنائیں") else w("Client profile", "کلائنٹ پروفائل"),
+    if (onAppearance != null) TextButton(onClick = onAppearance) {
+      Text(w("Language & theme", "زبان اور تھیم"))
+    }
+    Text(if (onboarding) w("Create your account", "اپنا اکاؤنٹ بنائیں") else w("Profile settings", "پروفائل کی ترتیبات"),
       style = MaterialTheme.typography.headlineMedium)
+    if (onboarding) Text(w("This account is saved on this device. Use your Android screen lock to sign in again.",
+      "اکاؤنٹ اسی فون پر محفوظ ہوتا ہے۔ دوبارہ سائن اِن کے لیے اینڈرائیڈ اسکرین لاک استعمال کریں۔"))
     Text(if (locked) w("Name, mobile, email and CNIC are locked.", "نام، موبائل، ای میل اور شناختی کارڈ محفوظ ہیں اور تبدیل نہیں ہو سکتے۔")
       else w("Name, mobile, email and CNIC will be locked after saving. CNIC is optional. Only its last four digits are saved.",
         "محفوظ کرنے کے بعد نام، موبائل، ای میل اور شناختی کارڈ تبدیل نہیں ہو سکتے۔ شناختی کارڈ اختیاری ہے اور صرف آخری چار ہندسے محفوظ ہوتے ہیں۔"))

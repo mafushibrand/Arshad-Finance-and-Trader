@@ -21,7 +21,7 @@ object PaymentReminderCopy {
       promisedDate?.let { appendLine(PaymentPromise.label(it, isUrdu)) }
       appendLine(instructions(isUrdu, isSupplier, promisedDate != null))
       appendLine()
-      appendLine(businessName)
+      AppBrand.distinctIssuer(businessName).takeIf(String::isNotBlank)?.let { appendLine(it) }
       if (businessPhone.isNotBlank()) appendLine(label("Contact: $businessPhone", "رابطہ: $businessPhone"))
       appendLine(label("Issued: $date", "جاری ہونے کی تاریخ: $date"))
       append(AppBrand.footer)

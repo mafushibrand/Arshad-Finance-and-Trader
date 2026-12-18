@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.example.business.AppBrand
 import com.example.business.LedgerPeriods
 import com.example.util.BusinessProfile
 import com.example.util.BusinessReportExport
@@ -65,6 +66,7 @@ internal fun LedgerPeriodActions(
   val summary = t("Net of classified amounts", "درجہ بند رقوم کا خالص فرق") + "  " + LedgerPeriods.signed(known.sum(), currency)
   fun rowDate(line: LedgerStatementLine) = line.date?.let { LedgerPeriods.date(it, urdu = urdu) }
     ?: line.originalDate.ifBlank { t("Date missing", "تاریخ درج نہیں") }
+  fun rowDescription(line: LedgerStatementLine) = AppBrand.shortReceiptReferences(line.description)
   fun rowAmount(line: LedgerStatementLine) = line.amount?.let { LedgerPeriods.signed(it, currency) } ?: line.originalAmount
   if (showEntries) AlertDialog(
     onDismissRequest = { showEntries = false },
@@ -74,7 +76,7 @@ internal fun LedgerPeriodActions(
         items(chosen) { row ->
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-              Text(row.description.ifBlank { t("Entry", "اندراج") }, style = MaterialTheme.typography.bodyMedium)
+              Text(rowDescription(row).ifBlank { t("Entry", "اندراج") }, style = MaterialTheme.typography.bodyMedium)
               Text(rowDate(row), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(rowAmount(row), color = ledgerAmountColor(row.amount), style = MaterialTheme.typography.labelLarge)
@@ -102,7 +104,7 @@ internal fun LedgerPeriodActions(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       OutlinedButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = {
         val table = listOf(listOf(t("Date", "تاریخ"), t("Details", "تفصیل"), t("Amount", "رقم"))) +
-          chosen.map { listOf(rowDate(it), it.description, rowAmount(it)) } +
+          chosen.map { listOf(rowDate(it), rowDescription(it), rowAmount(it)) } +
           if (known.isNotEmpty()) listOf(listOf("", t("Net of classified amounts", "درجہ بند رقوم کا خالص فرق"), LedgerPeriods.signed(known.sum(), currency))) else emptyList()
         BusinessReportExport.exportPdf(context, reportTitle, table)
       }) { Text(t("Share PDF", "PDF شیئر کریں")) }
@@ -113,9 +115,13 @@ internal fun LedgerPeriodActions(
             val uris = withContext(Dispatchers.IO) {
               chosen.chunked(28).mapIndexed { index, page ->
                 val body = buildString {
-                  appendLine(profile.businessName)
+                  AppBrand.distinctIssuer(profile.businessName).takeIf(String::isNotBlank)?.let { appendLine(it) }
                   if (known.isNotEmpty()) appendLine(summary)
-                  page.forEach { appendLine("${rowDate(it)} • ${it.description} • ${rowAmount(it)}") }
+                  page.forEach {
+                    appendLine()
+                    appendLine("${rowDate(it)}   •   ${rowAmount(it)}")
+                    appendLine(rowDescription(it))
+                  }
                 }
                 val image = ThermalReceiptImage.khataStatementImageFile(context, "$reportTitle · ${index + 1}", body, profile)
                 FileProvider.getUriForFile(context, context.packageName + ".fileprovider", image)

@@ -56,7 +56,9 @@ internal fun CustomerFeatureTour(
   onVerifyDeveloper: (() -> Unit)? = null,
   onDeveloperSignIn: (() -> Unit)? = null,
   onLanguage: (() -> Unit)? = null,
-  onAccount: (() -> Unit)? = null
+  onAccount: (() -> Unit)? = null,
+  onAppearance: (() -> Unit)? = null,
+  accountLabel: String? = null
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
   val context = LocalContext.current
@@ -79,7 +81,12 @@ internal fun CustomerFeatureTour(
   Column(Modifier.fillMaxSize().background(tourCream).testTag("feature_tour_screen")) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp),
       horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-      if (onAccount != null) TextButton(onClick = onAccount) { Text(w("Account", "اکاؤنٹ"), color = tourInk) }
+      if (onAccount != null) TextButton(onClick = onAccount, modifier = Modifier.weight(1f)) {
+        Text(accountLabel ?: w("Account", "اکاؤنٹ"), color = tourInk)
+      }
+      if (onAppearance != null) IconButton(onClick = onAppearance, modifier = Modifier.testTag("tour_appearance")) {
+        Icon(Icons.Default.Palette, w("Language and theme", "زبان اور تھیم"), tint = tourInk)
+      }
       if (onClose != null) IconButton(onClick = onClose) {
         Icon(Icons.Default.Close, w("Close tour", "تعارف بند کریں"), tint = tourInk)
       } else if (onLanguage != null) TextButton(onClick = onLanguage) {
