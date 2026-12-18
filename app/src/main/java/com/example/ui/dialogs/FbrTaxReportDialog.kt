@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.business.AppBrand
 import com.example.business.FbrTaxReportMath
 import com.example.data.model.AppLanguage
 import com.example.data.model.Invoice
@@ -71,7 +72,7 @@ fun FbrTaxReportDialog(
   }
   val totalTax = FbrTaxReportMath.totalRecordedTax(selected)
   val summaryTitle = w("Recorded sales tax", "محفوظ شدہ سیلز ٹیکس")
-  val exportTitle = listOf(shopName, summaryTitle, labels[period]).filter(String::isNotBlank).joinToString(" • ")
+  val exportTitle = listOf(AppBrand.distinctIssuer(shopName), summaryTitle, labels[period]).filter(String::isNotBlank).joinToString(" • ")
   val productLabel = w("Product", "پروڈکٹ")
   val qtyLabel = w("Quantity", "تعداد")
   val salesLabel = w("Recorded sales", "درج شدہ فروخت")

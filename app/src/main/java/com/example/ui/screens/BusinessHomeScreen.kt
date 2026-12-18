@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -20,6 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.example.business.BusinessLibrary
+import com.example.business.isServiceItem
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +74,7 @@ fun BusinessHomeScreen(
   var editingCategory by remember { mutableStateOf<String?>(null) }
   var categoryName by remember { mutableStateOf("") }
   var showCategoryEditor by remember { mutableStateOf(false) }
+  var categoryToRemove by remember { mutableStateOf<String?>(null) }
   val hidden = uiState.businessRecords.filter { it.kind == "CATALOG_CATEGORY" && it.archived }.map { it.title.lowercase(Locale.ROOT) }.toSet()
   val savedCategories = uiState.businessRecords.filter { it.kind == "CATALOG_CATEGORY" && !it.archived }.map { it.title }
   val mainDepartments = listOf(
@@ -79,16 +84,31 @@ fun BusinessHomeScreen(
   )
   val categories = (mainDepartments + savedCategories + uiState.inventoryItems.map { it.category.trim() }.filter { it.isNotBlank() })
     .distinctBy { it.lowercase(Locale.ROOT) }.filterNot { it.lowercase(Locale.ROOT) in hidden }.sortedBy { it.lowercase(Locale.ROOT) }
-  val products = uiState.inventoryItems.filter { it.salePrice > 0.0 && !it.category.equals("Uncategorized", true) && !it.barcode.startsWith("SRV-") }
-  val filtered = products.filter { query.isBlank() || it.name.contains(query, true) || it.category.contains(query, true) || it.barcode.contains(query, true) }
+  val products = uiState.inventoryItems.filter { it.salePrice > 0.0 && !it.category.equals("Uncategorized", true) && !it.isServiceItem() }
+  val term = query.trim()
+  val filtered = remember(products, term) {
+    products.filter { item ->
+      if (term.isEmpty()) true else {
+        val details = BusinessLibrary.details(item.detailsJson)
+        listOf(item.name, item.category, item.barcode, details.optString("brand"), details.optString("nameEnglish"),
+          details.optString("nameUrdu"), details.optString("urduName")).any { it.contains(term, ignoreCase = true) }
+      }
+    }
+  }
+  val serviceResults = remember(uiState.services, uiState.features.services, term) {
+    if (!uiState.features.services || term.isEmpty()) emptyList()
+    else uiState.services.filter { service ->
+      listOf(service.name, service.urduName, service.businessCategory, service.description, service.serviceType)
+        .any { it.contains(term, ignoreCase = true) }
+    }
+  }
   val visibleCategories = categories
 
-  val cartCount = uiState.cartItems.values.sumOf { it.toInt() }
   if (selectedCategory != null) BackHandler { selectedCategory = null }
 
   LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (selectedCategory == null) {
       item {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -100,16 +120,16 @@ fun BusinessHomeScreen(
         }
       }
       item {
-        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().testTag("home_catalog_search"),
           singleLine = true, maxLines = 1, shape = RoundedCornerShape(24.dp), placeholder = { Text(t("Search products, brands or services...", "مصنوعات، برانڈ یا سروس تلاش کریں..."), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           leadingIcon = { Icon(Icons.Default.Search, null) }, trailingIcon = { if(query.isNotEmpty()) IconButton(onClick={query=""}) { Icon(Icons.Default.Close,t("Clear search","تلاش صاف کریں")) } })
       }
-      item {
+      if (term.isBlank()) item {
         HomePromoBannerSlider(appMode = uiState.appMode, isUrdu = urdu, onPosClick = onPosClick,
           onProductsClick = onStockClick, onServicesClick = onServicesClick, onKhataClick = onBillingClick,
           bannerImageUri = uiState.businessProfile.bannerImageUri)
       }
-      item {
+      if (term.isBlank()) item {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Text(t("Categories", "کیٹیگریز"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
           TextButton(onClick = { manageCategories = true }) { Text(t("Category settings", "کیٹیگری سیٹنگز")) }
@@ -127,14 +147,28 @@ fun BusinessHomeScreen(
           }
         }
       }
-      if (demoProductsEnabled) item {
+      if (demoProductsEnabled && products.isNotEmpty() && term.isBlank()) item {
         OutlinedButton(onClick = onLoadDemoCatalog, modifier = Modifier.fillMaxWidth()) {
           Icon(Icons.Default.Storefront, null)
           Spacer(Modifier.width(8.dp))
           Text(t("Load sample products for all categories", "تمام کیٹیگریز کے نمونہ پروڈکٹس لوڈ کریں"))
         }
       }
-      if (products.isEmpty()) {
+      if (term.isNotEmpty()) {
+        if (filtered.isEmpty() && serviceResults.isEmpty()) item {
+          EmptyList(t("No matches found", "کوئی نتیجہ نہیں ملا"),
+            t("Try another name, brand or barcode.", "کوئی اور نام، برانڈ یا بارکوڈ تلاش کریں۔"), Icons.Default.Search)
+        }
+        items(filtered, key = { "search-product-${it.id}" }) { product ->
+          StoreProductCard(product, uiState.currencySymbol, urdu, { onAddToCart(product.id) },
+            Modifier.fillMaxWidth(), detailed = true)
+        }
+        items(serviceResults, key = { "search-service-${it.id}" }) { service ->
+          ListTile(if (urdu) service.urduName.ifBlank { service.name } else service.name,
+            t("Open service catalog", "سروس کیٹلاگ کھولیں"), Icons.Default.Handyman,
+            uiState.money(service.effectivePrice), click = onServicesClick)
+        }
+      } else if (products.isEmpty()) {
         item {
           Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -186,14 +220,24 @@ fun BusinessHomeScreen(
 
   if (manageCategories) AlertDialog(onDismissRequest = { manageCategories = false },
     title = { Text(t("Manage categories", "کیٹیگریز کی ترتیب")) },
-    text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Button(onClick = { editingCategory = null; categoryName = ""; showCategoryEditor = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Text(t("Add category", "کیٹیگری شامل کریں")) }
       categories.forEach { name -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f))
         IconButton(onClick = { editingCategory = name; categoryName = name; showCategoryEditor = true }) { Icon(Icons.Default.Edit, t("Edit", "ترمیم")) }
-        IconButton(onClick = { onDeleteCategory(name) }) { Icon(Icons.Default.Delete, t("Delete", "حذف"), tint = MaterialTheme.colorScheme.error) }
+        IconButton(onClick = { categoryToRemove = name }) { Icon(Icons.Default.Delete, t("Delete", "حذف"), tint = MaterialTheme.colorScheme.error) }
       } }
     } }, confirmButton = { TextButton(onClick = { manageCategories = false }) { Text(t("Done", "مکمل")) } })
+
+  categoryToRemove?.let { name ->
+    AlertDialog(onDismissRequest = { categoryToRemove = null },
+      title = { Text(t("Remove category from Home?", "کیٹیگری ہوم سے ہٹائیں؟")) },
+      text = { Text(name) },
+      confirmButton = { TextButton(onClick = { onDeleteCategory(name); categoryToRemove = null }) {
+        Text(t("Remove category", "کیٹیگری ہٹائیں"), color = MaterialTheme.colorScheme.error)
+      } },
+      dismissButton = { TextButton(onClick = { categoryToRemove = null }) { Text(t("Cancel", "منسوخ کریں")) } })
+  }
 
   if (showCategoryEditor) AlertDialog(onDismissRequest = { showCategoryEditor = false },
     title = { Text(if (editingCategory == null) t("Add category", "کیٹیگری شامل کریں") else t("Edit category", "کیٹیگری تبدیل کریں")) },

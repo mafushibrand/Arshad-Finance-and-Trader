@@ -57,7 +57,7 @@ fun StatsScreen(
   var customStart by rememberSaveable { mutableStateOf<Long?>(null) }
   var customEnd by rememberSaveable { mutableStateOf<Long?>(null) }
   var dateDialog by remember { mutableStateOf(false) }
-  val custom = customStart?.let { first -> customEnd?.let { last -> ReportDateRangeSpec.calendarRange(first, last) } }
+  val custom = customStart?.let { first -> customEnd?.let { last -> ReportDateRangeSpec.calendarRange(first, last, java.util.TimeZone.getTimeZone("Asia/Karachi")) } }
   val period = custom ?: ReportDateRangeSpec.cutoff(now, days)..now
   val start = period.first
   val sales = uiState.invoices.filter { it.dateMillis in period }

@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.example.data.model.AppLanguage
 import com.example.data.model.BusinessFeatures
 import com.example.data.model.InventoryItem
+import com.example.data.model.ServiceItem
 import com.example.ui.FinanceTab
 import com.example.ui.FinanceUiState
 import com.example.ui.components.BottomNavBar
@@ -63,6 +64,28 @@ class WorkspaceUiQaTest {
     compose.onNodeWithText("Legacy item").assertDoesNotExist()
     search.performTextClearance()
     screenshot("pos")
+  }
+
+  @Test fun homeSearchFindsServicesAndShowsAnEmptyState() {
+    val service = ServiceItem(id = 10, name = "Phone repair", urduName = "موبائل مرمت",
+      businessCategory = "Repairs", serviceType = "Repair", price = 850.0)
+    val opened = mutableStateOf(false)
+    compose.setContent {
+      MyApplicationTheme {
+        BusinessHomeScreen(FinanceUiState(appLanguage = AppLanguage.ENGLISH, services = listOf(service)),
+          onSendClick = {}, onReceiveClick = {}, onStockClick = {}, onBillsClick = {},
+          onFilterSelected = {}, onSearchQueryChanged = {}, onTransactionClick = {}, onAddNewClick = {},
+          onServicesClick = { opened.value = true })
+      }
+    }
+    val field = compose.onNodeWithTag("home_catalog_search")
+    field.performTextInput("موبائل مرمت")
+    compose.onNodeWithText("Phone repair").assertIsDisplayed().performClick()
+    compose.runOnIdle { assertEquals(true, opened.value) }
+    field.performTextClearance()
+    field.performTextInput("unmatched qa item")
+    compose.onNodeWithText("No matches found").assertIsDisplayed()
+    screenshot("home-search")
   }
 
   @Test fun reportPreviewKeepsPagingAndExpandedRowsWithAnInternalDateFilter() {

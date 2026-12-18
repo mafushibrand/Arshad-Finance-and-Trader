@@ -4,7 +4,13 @@ import com.example.business.AppBrand
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Paint
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import android.text.TextUtils
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -109,38 +115,37 @@ object BusinessReportExport {
     var canvas: android.graphics.Canvas? = null
     var y = 0f
 
-    fun wrapCell(value: String, paint: Paint, maxWidth: Float): List<String> {
-      var remaining = value.replace("\r", " ").replace("\n", " ").trim()
-      if (remaining.isBlank()) return listOf("")
-      val result = mutableListOf<String>()
-      while (remaining.isNotEmpty() && result.size < 4) {
-        val count = paint.breakText(remaining, true, maxWidth, null).coerceAtLeast(1)
-        var end = count.coerceAtMost(remaining.length)
-        if (end < remaining.length) {
-          val space = remaining.lastIndexOf(' ', end - 1)
-          if (space > 0) end = space
-        }
-        result += remaining.substring(0, end).trim()
-        remaining = remaining.substring(end).trimStart()
-      }
-      if (remaining.isNotEmpty() && result.isNotEmpty()) {
-        result[result.lastIndex] = result.last() + "…"
-      }
-      return result.ifEmpty { listOf("") }
+    fun layoutCell(value: String, paint: Paint, maxWidth: Float, lines: Int): StaticLayout {
+      val clean = value.replace('\r', ' ').replace('\n', ' ').trim()
+      return StaticLayout.Builder.obtain(clean, 0, clean.length, TextPaint(paint), maxWidth.toInt().coerceAtLeast(1))
+        .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        .setIncludePad(false)
+        .setMaxLines(lines)
+        .setEllipsize(TextUtils.TruncateAt.END)
+        .build()
     }
+
+    fun drawCell(canvas: Canvas, layout: StaticLayout, x: Float, y: Float) {
+      val saved = canvas.save()
+      canvas.translate(x, y)
+      layout.draw(canvas)
+      canvas.restoreToCount(saved)
+    }
+
+    val titleLayout = layoutCell(title, titlePaint, contentWidth, 2)
+    val headerLayouts = headers.map { layoutCell(it, headerPaint, columnWidth - 12f, 2) }
 
     fun drawTableHeader() {
       val c = canvas ?: return
-      if (headers.isEmpty()) return
+      if (headerLayouts.isEmpty()) return
       val rowTop = y
-      c.drawRoundRect(margin, rowTop, pageWidth - margin, rowTop + 28f, 5f, 5f, headerFill)
-      headers.forEachIndexed { index, value ->
-        val x = margin + index * columnWidth + 6f
-        wrapCell(value, headerPaint, columnWidth - 12f).take(2).forEachIndexed { line, text ->
-          c.drawText(text, x, rowTop + 11f + line * 9f, headerPaint)
-        }
+      val height = maxOf(28f, headerLayouts.maxOf { it.height } + 12f)
+      c.drawRoundRect(margin, rowTop, pageWidth - margin, rowTop + height, 5f, 5f, headerFill)
+      headerLayouts.forEachIndexed { index, layout ->
+        drawCell(c, layout, margin + index * columnWidth + 6f, rowTop + 6f)
       }
-      y += 34f
+      y += height + 6f
     }
 
     fun beginPage() {
@@ -150,13 +155,11 @@ object BusinessReportExport {
       val c = canvas!!
       c.drawColor(0xFFFFFFFF.toInt())
       DocumentBranding.heading(c, pageWidth.toFloat(), 15f, 9f)
-      c.drawText(title.take(72), margin, 34f, titlePaint)
-      c.drawText(
-        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()),
-        margin, 51f, metaPaint
-      )
-      c.drawLine(margin, 62f, pageWidth - margin, 62f, borderPaint)
-      y = 76f
+      drawCell(c, titleLayout, margin, 22f)
+      val metaY = 22f + titleLayout.height + 15f
+      c.drawText(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()), margin, metaY, metaPaint)
+      c.drawLine(margin, metaY + 11f, pageWidth - margin, metaY + 11f, borderPaint)
+      y = metaY + 24f
       drawTableHeader()
     }
 
@@ -178,9 +181,8 @@ object BusinessReportExport {
     } else {
       dataRows.forEachIndexed { rowIndex, row ->
         val cells = (0 until columns).map { row.getOrNull(it).orEmpty() }
-        val wrapped = cells.map { wrapCell(it, bodyPaint, columnWidth - 12f) }
-        val lineCount = wrapped.maxOfOrNull { it.size } ?: 1
-        val rowHeight = maxOf(24f, lineCount * 10f + 12f)
+        val layouts = cells.map { layoutCell(it, bodyPaint, columnWidth - 12f, 4) }
+        val rowHeight = maxOf(24f, (layouts.maxOfOrNull { it.height } ?: 0) + 12f)
         if (y + rowHeight > pageHeight - 48f) {
           finishPage()
           beginPage()
@@ -189,11 +191,8 @@ object BusinessReportExport {
         if (rowIndex % 2 == 1) {
           c.drawRect(margin, y, pageWidth - margin, y + rowHeight, alternateFill)
         }
-        wrapped.forEachIndexed { column, lines ->
-          val x = margin + column * columnWidth + 6f
-          lines.forEachIndexed { line, text ->
-            c.drawText(text, x, y + 13f + line * 10f, bodyPaint)
-          }
+        layouts.forEachIndexed { column, layout ->
+          drawCell(c, layout, margin + column * columnWidth + 6f, y + 6f)
           if (column > 0) {
             val dividerX = margin + column * columnWidth
             c.drawLine(dividerX, y, dividerX, y + rowHeight, borderPaint)

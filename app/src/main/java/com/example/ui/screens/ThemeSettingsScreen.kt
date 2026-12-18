@@ -50,7 +50,8 @@ fun ThemeSettingsScreen(state:FinanceUiState,selectedTheme:String,onSelectTheme:
           }
           Column(Modifier.weight(1f)) {
             Text(if(urdu)palette.nameUr else palette.nameEn,fontWeight=FontWeight.SemiBold)
-            Text(palette.nameEn,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if (urdu && palette.nameUr != palette.nameEn) Text(palette.nameEn, style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
           if(active) Icon(Icons.Default.Check,contentDescription=label("Selected","منتخب"),tint=MaterialTheme.colorScheme.primary)
         }

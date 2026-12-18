@@ -114,7 +114,7 @@ fun BillingScreen(
     .let { list -> when(filter) { 1 -> list.filter { it.currentBalance > .000001 }; 2 -> list.filter { it.currentBalance < -.000001 }; else -> list } }
     .sortedByDescending { kotlin.math.abs(it.currentBalance) }
   val bills = uiState.invoices.filter { inDateRange(it.dateMillis) && (search.isBlank() || it.customerName.contains(search, true) || it.invoiceNumber.contains(search, true)) && (filter != 4 || it.remainingBalance > 0.0) }
-  PremiumPage(uiState.word(if(partyFilter==1) "Khata & suppliers" else "Khata & customers",if(partyFilter==1) "کھاتہ اور سپلائرز" else "کھاتہ اور گاہک"),uiState.word(if(partyFilter==1) "Supplier balances. Better purchasing control." else "Clear balances. Better relationships.",if(partyFilter==1) "سپلائر بقایا، بہتر خریداری کنٹرول" else "صاف حساب، بہتر تعلقات"),Icons.Default.ReceiptLong,
+  PremiumPage(uiState.word(if(partyFilter==1) "Khata & suppliers" else "Khata & customers",if(partyFilter==1) "کھاتہ اور سپلائرز" else "کھاتہ اور گاہک"),uiState.word(if (partyFilter == 1) "Supplier balances and payments" else "Customer balances and receipts", if (partyFilter == 1) "سپلائر کے بقایا جات اور ادائیگیاں" else "گاہک کے بقایا جات اور رسیدیں"),Icons.Default.ReceiptLong,
     modifier,uiState.word(if(partyFilter==1) "Add supplier" else "Add customer",if(partyFilter==1) "نیا سپلائر" else "نیا گاہک"),if(partyFilter==1) onOpenAddSupplier else onOpenAddCustomer,
     footer = { Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       PremiumButton(uiState.word(if(partyFilter==1) "New supplier" else "New customer",if(partyFilter==1) "نیا سپلائر" else "نیا گاہک"),if(partyFilter==1) onOpenAddSupplier else onOpenAddCustomer,modifier=Modifier.weight(1f))
