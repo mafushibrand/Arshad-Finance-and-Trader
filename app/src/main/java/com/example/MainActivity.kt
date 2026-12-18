@@ -677,6 +677,7 @@ fun FinanceApp(
     if (uiState.showProfileDialog) {
       ProfileDialog(
         currentCurrency = uiState.currencySymbol,
+        appLanguage = uiState.appLanguage,
         businessProfile = uiState.businessProfile,
         accounts = uiState.accounts,
         transactions = uiState.transactions,

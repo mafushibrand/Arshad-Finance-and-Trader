@@ -1069,7 +1069,7 @@ fun LegacyAddEditInvoiceDialog(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(enabled = !savingInvoice, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp), onClick = {
-              saveAndShare { InvoicePrintExportUtils.shareInvoiceViaWhatsApp(context, it, businessProfile, currencySymbol) }
+              saveAndShare { com.example.util.ThermalReceiptImage.share(context, it, businessProfile, currencySymbol) }
             }) { Text("WhatsApp", maxLines = 1) }
             OutlinedButton(enabled = !savingInvoice, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp), onClick = {
               saveAndShare { InvoicePrintExportUtils.generateAndShareInvoicePdf(context, it, businessProfile, currencySymbol) }

@@ -107,7 +107,7 @@ fun EmployeePermissionsDialog(
             Spacer(modifier = Modifier.width(10.dp))
             Column {
               Text(
-                text = "Employee RBAC Permissions",
+                text = t("Employee RBAC Permissions", "عملے کی اجازتیں"),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -120,7 +120,7 @@ fun EmployeePermissionsDialog(
             }
           }
           IconButton(onClick = onDismiss) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Default.Close, contentDescription = t("Close", "بند کریں"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
 
@@ -216,7 +216,15 @@ fun EmployeePermissionsDialog(
           onCheckedChange = { canViewProfits = it }
         )
 
-        Spacer(modifier = Modifier.height(18.dp))
+        PermissionSwitchRow(
+          urdu = urdu,
+          title = "Access customer balances",
+          urduTitle = "گاہکوں کے بقایا جات دیکھیں",
+          description = "Allow staff to view outstanding accounts.",
+          checked = canAccessDebts,
+          onCheckedChange = { canAccessDebts = it }
+        )
+        Spacer(modifier = Modifier.height(8.dp))
 
         Button(
           onClick = {
@@ -231,7 +239,7 @@ fun EmployeePermissionsDialog(
               canAccessDebts = canAccessDebts
             )
             onSavePermissions(perms)
-            Toast.makeText(context, "Employee permissions updated successfully!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, t("Employee permissions updated successfully!", "عملے کی اجازتیں محفوظ ہو گئیں۔"), Toast.LENGTH_SHORT).show()
             onDismiss()
           },
           colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
@@ -241,7 +249,7 @@ fun EmployeePermissionsDialog(
           Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Save Permissions (اختیارات محفوظ کریں)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(t("Save permissions", "اجازتیں محفوظ کریں"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
           }
         }
       }

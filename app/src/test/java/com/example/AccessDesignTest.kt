@@ -94,6 +94,22 @@ class AccessDesignTest {
    compose.onNodeWithTag("tour_open_free_khata").performClick()
    Assert.assertTrue(openedFree)
  }
+ @Test fun classicBillKeepsLongShopNameAndActionsUsable() {
+   var settingsOpened = false
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.dialogs.LegacyAddEditInvoiceDialog(
+       businessProfile = com.example.util.BusinessProfile(businessName = com.example.business.AppBrand.name, phone = ""),
+       customers = emptyList(), inventoryItems = emptyList(),
+       onOpenShopProfile = { settingsOpened = true }, onSaveInvoice = { _, _, _, _ -> }, onDismiss = {}
+     )
+   } }
+   compose.onNodeWithTag("invoice_shop_details").assertIsDisplayed().performClick()
+   compose.onNodeWithText("Save bill").assertIsDisplayed()
+   compose.onNodeWithText("WhatsApp").assertIsDisplayed()
+   Assert.assertTrue(settingsOpened)
+   val output = File("build/reports/studio-qa").apply { mkdirs() }
+   compose.onRoot().captureRoboImage(filePath = File(output, "compact-customer-bill.png").absolutePath)
+ }
  @Test fun developerWithoutCredentialCanOpenFreeKhataDirectly() {
    var openedFree = false
    compose.setContent { MyApplicationTheme {

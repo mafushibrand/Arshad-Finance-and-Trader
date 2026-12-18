@@ -1,5 +1,7 @@
 package com.example.ui.dialogs
 
+import com.example.business.AppBrand
+import com.example.data.model.AppLanguage
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,9 +83,11 @@ fun ProfileDialog(
   onLoadDemoData: () -> Unit = {},
   onResetAllData: () -> Unit = {},
   onOpenUpgradePro: () -> Unit = {},
-  onDismiss: () -> Unit
+  onDismiss: () -> Unit,
+  appLanguage: AppLanguage = AppLanguage.ENGLISH
 ) {
   val context = LocalContext.current
+  fun t(en: String, ur: String) = if (appLanguage == AppLanguage.URDU) ur else en
   val currencies = listOf("Rs", "$", "PKR", "AED", "€", "£")
 
   var isEditingBusiness by remember { mutableStateOf(false) }
@@ -101,23 +105,23 @@ fun ProfileDialog(
   if (showResetConfirmation) {
     AlertDialog(
       onDismissRequest = { showResetConfirmation = false },
-      title = { Text(text = "Reset All App Data?") },
-      text = { Text("Are you sure you want to clear all transactions, accounts, and budgets?") },
+      title = { Text(text = t("Reset All App Data?", "تمام ریکارڈ حذف کریں؟")) },
+      text = { Text(t("Are you sure you want to clear all transactions, accounts, and budgets?", "کیا آپ تمام لین دین، اکاؤنٹس اور بجٹ حذف کرنا چاہتے ہیں؟")) },
       confirmButton = {
         Button(
           onClick = {
             showResetConfirmation = false
             onResetAllData()
-            Toast.makeText(context, "All data reset successfully", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, t("All data reset successfully", "تمام ریکارڈ حذف ہو گیا"), Toast.LENGTH_SHORT).show()
           },
           colors = ButtonDefaults.buttonColors(containerColor = ExpenseRed)
         ) {
-          Text("Yes, Clear")
+          Text(t("Yes, Clear", "ہاں، حذف کریں"))
         }
       },
       dismissButton = {
         TextButton(onClick = { showResetConfirmation = false }) {
-          Text("Cancel")
+          Text(t("Cancel", "منسوخ"))
         }
       }
     )
@@ -146,23 +150,23 @@ fun ProfileDialog(
           verticalAlignment = Alignment.CenterVertically
         ) {
           Text(
-            text = "Business Profile & Settings",
+            text = t("Business Profile & Settings", "کاروباری پروفائل اور سیٹنگز"),
             style = MaterialTheme.typography.titleMedium.copy(
               fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.onSurface
             )
           )
           IconButton(onClick = onDismiss) {
-            Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(imageVector = Icons.Default.Close, contentDescription = t("Close", "بند کریں"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         // Avatar & Store Badge
         Box(
           modifier = Modifier
-            .size(68.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .background(IceBlueContainerLight)
             .border(3.dp, IceBlueContainer, CircleShape),
@@ -173,7 +177,7 @@ fun ProfileDialog(
             style = MaterialTheme.typography.headlineMedium.copy(
               fontWeight = FontWeight.Bold,
               color = DeepNavyText,
-              fontSize = 30.sp
+              fontSize = 23.sp
             )
           )
         }
@@ -213,7 +217,7 @@ fun ProfileDialog(
           )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // 1-CLICK PAKISTANI CLIENT DEMO BUTTON
         Card(
@@ -222,7 +226,7 @@ fun ProfileDialog(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
           border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBEDBC8))
         ) {
-          Column(modifier = Modifier.padding(14.dp)) {
+          Column(modifier = Modifier.padding(10.dp)) {
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -267,7 +271,7 @@ fun ProfileDialog(
           }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         // GENERATE FULL PDF STATEMENT BUTTON
         Card(
@@ -276,7 +280,7 @@ fun ProfileDialog(
           colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4)),
           border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0))
         ) {
-          Column(modifier = Modifier.padding(14.dp)) {
+          Column(modifier = Modifier.padding(10.dp)) {
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -287,14 +291,14 @@ fun ProfileDialog(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                   Text(
-                    text = "Full Account Statement PDF",
+                    text = t("Full Account Statement PDF", "مکمل اکاؤنٹ اسٹیٹمنٹ PDF"),
                     style = MaterialTheme.typography.titleSmall.copy(
                       fontWeight = FontWeight.Bold,
                       color = Color(0xFF166534)
                     )
                   )
                   Text(
-                    text = "Export official business ledger",
+                    text = t("Export official business ledger", "کاروباری کھاتہ ایکسپورٹ کریں"),
                     style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF15803D))
                   )
                 }
@@ -326,12 +330,12 @@ fun ProfileDialog(
             ) {
               Icon(imageVector = Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(modifier = Modifier.width(6.dp))
-              Text(text = "Export Statement PDF", fontWeight = FontWeight.Bold)
+              Text(text = t("Export Statement PDF", "اسٹیٹمنٹ PDF"), fontWeight = FontWeight.Bold)
             }
           }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         // Business Profile Form Toggle
         if (isEditingBusiness) {
@@ -341,9 +345,9 @@ fun ProfileDialog(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0))
           ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(10.dp)) {
               Text(
-                text = "Edit Business Information",
+                text = t("Edit Business Information", "کاروباری معلومات تبدیل کریں"),
                 style = MaterialTheme.typography.titleSmall.copy(
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.onSurface
@@ -365,7 +369,7 @@ fun ProfileDialog(
               OutlinedTextField(
                 value = bOwner,
                 onValueChange = { bOwner = it },
-                label = { Text("Owner / Manager Name") },
+                label = { Text(t("Owner / Manager Name", "مالک یا منیجر کا نام")) },
                 textStyle = InputFieldStyles.textStyle,
                 colors = InputFieldStyles.colors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -376,7 +380,7 @@ fun ProfileDialog(
               OutlinedTextField(
                 value = bPhone,
                 onValueChange = { bPhone = it },
-                label = { Text("WhatsApp Phone (+92 ...)") },
+                label = { Text(t("WhatsApp Phone (+92 ...)", "واٹس ایپ نمبر")) },
                 textStyle = InputFieldStyles.textStyle,
                 colors = InputFieldStyles.colors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -387,7 +391,7 @@ fun ProfileDialog(
               OutlinedTextField(
                 value = bAddress,
                 onValueChange = { bAddress = it },
-                label = { Text("Shop Address") },
+                label = { Text(t("Shop Address", "دکان کا پتہ")) },
                 textStyle = InputFieldStyles.textStyle,
                 colors = InputFieldStyles.colors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -398,7 +402,7 @@ fun ProfileDialog(
               OutlinedTextField(
                 value = bTagline,
                 onValueChange = { bTagline = it },
-                label = { Text("Invoice Tagline / Note") },
+                label = { Text(t("Invoice Tagline / Note", "بل کا تعارف یا نوٹ")) },
                 textStyle = InputFieldStyles.textStyle,
                 colors = InputFieldStyles.colors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -409,7 +413,7 @@ fun ProfileDialog(
               OutlinedTextField(
                 value = bNtn,
                 onValueChange = { bNtn = it },
-                label = { Text("NTN / Tax ID (Optional)") },
+                label = { Text(t("NTN / Tax ID (Optional)", "این ٹی این / ٹیکس شناخت (اختیاری)")) },
                 textStyle = InputFieldStyles.textStyle,
                 colors = InputFieldStyles.colors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -421,7 +425,7 @@ fun ProfileDialog(
                 OutlinedTextField(
                   value = bLogoEmoji,
                   onValueChange = { bLogoEmoji = it },
-                  label = { Text("Logo Emoji") },
+                  label = { Text(t("Logo Emoji", "لوگو آئیکن")) },
                   placeholder = { Text("🏪 💅 👗 💊 🛒 📱") },
                   textStyle = InputFieldStyles.textStyle,
                   colors = InputFieldStyles.colors(),
@@ -432,7 +436,7 @@ fun ProfileDialog(
                 OutlinedTextField(
                   value = bShopType,
                   onValueChange = { bShopType = it },
-                  label = { Text("Shop Category") },
+                  label = { Text(t("Shop Category", "کاروبار کی قسم")) },
                   placeholder = { Text("e.g. Beauty Parlour / Cloth Shop") },
                   textStyle = InputFieldStyles.textStyle,
                   colors = InputFieldStyles.colors(),
@@ -449,25 +453,25 @@ fun ProfileDialog(
               ) {
                 Button(
                   onClick = {
-                    val updated = BusinessProfile(
-                      businessName = bName.ifBlank { "Arshad Traders" },
-                      ownerName = bOwner.ifBlank { "Muhammad Arshad" },
-                      phone = bPhone.ifBlank { "+92 300 1234567" },
+                    val updated = businessProfile.copy(
+                      businessName = AppBrand.workspaceName(bName),
+                      ownerName = bOwner.trim(),
+                      phone = bPhone.trim(),
                       address = bAddress.trim(),
-                      tagline = bTagline.ifBlank { "Official Invoice" },
+                      tagline = bTagline.trim(),
                       ntnNumber = bNtn,
                       shopType = bShopType.ifBlank { "General Store" },
                       logoEmoji = bLogoEmoji.ifBlank { "🏪" }
                     )
                     onSaveBusinessProfile(updated)
                     isEditingBusiness = false
-                    Toast.makeText(context, "Business profile saved", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, t("Business profile saved", "کاروباری پروفائل محفوظ ہو گئی"), Toast.LENGTH_SHORT).show()
                   },
                   shape = RoundedCornerShape(12.dp),
                   colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                   modifier = Modifier.weight(1f)
                 ) {
-                  Text("Save Details")
+                  Text(t("Save Details", "تفصیل محفوظ کریں"))
                 }
 
                 OutlinedButton(
@@ -475,7 +479,7 @@ fun ProfileDialog(
                   shape = RoundedCornerShape(12.dp),
                   modifier = Modifier.weight(1f)
                 ) {
-                  Text("Cancel")
+                  Text(t("Cancel", "منسوخ"))
                 }
               }
             }
@@ -488,15 +492,15 @@ fun ProfileDialog(
           ) {
             Icon(imageVector = Icons.Default.Store, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Customize Business & Shop Info")
+            Text(t("Customize Business & Shop Info", "دکان کی تفصیل تبدیل کریں"))
           }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         // Currency Selector
         Text(
-          text = "Preferred Currency",
+          text = t("Preferred Currency", "کرنسی"),
           style = MaterialTheme.typography.labelLarge.copy(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
@@ -531,7 +535,7 @@ fun ProfileDialog(
           }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Commercial / Pro Licensing Button
         FilledTonalButton(
@@ -563,7 +567,7 @@ fun ProfileDialog(
           Text("Reset / Clear All Data")
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         Button(
           onClick = onDismiss,
@@ -573,7 +577,7 @@ fun ProfileDialog(
         ) {
           Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(modifier = Modifier.width(8.dp))
-          Text(text = "Done")
+          Text(text = t("Done", "مکمل"))
         }
       }
     }
