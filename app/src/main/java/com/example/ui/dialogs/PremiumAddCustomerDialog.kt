@@ -61,6 +61,7 @@ fun AddCustomerDialog(
   val context = LocalContext.current
   val translationScope = rememberCoroutineScope()
   var translating by remember { mutableStateOf(false) }
+  var loadingPhoto by remember { mutableStateOf(false) }
   var profilePhotoUri by remember { mutableStateOf(metadata.optString("profilePhotoUri", "")) }
   fun saveCustomerPhoto(bitmap:Bitmap):String {
     val folder=File(context.filesDir,"customer-photos").apply{mkdirs()}
@@ -70,6 +71,7 @@ fun AddCustomerDialog(
   }
   val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
     if (uri != null) translationScope.launch {
+      loadingPhoto = true
       try {
         profilePhotoUri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
           com.example.ui.components.copyPartyPhoto(context, uri)
@@ -79,6 +81,8 @@ fun AddCustomerDialog(
         throw cancelled
       } catch (_: Exception) {
         error = label("Choose a photo under 20 MB.", "۲۰ ایم بی سے چھوٹی تصویر منتخب کریں۔")
+      } finally {
+        loadingPhoto = false
       }
     }
   }
@@ -86,7 +90,8 @@ fun AddCustomerDialog(
     if(bitmap!=null) runCatching { saveCustomerPhoto(bitmap) }.onSuccess { profilePhotoUri=it }.onFailure { error=it.localizedMessage ?: label("Camera photo could not be saved","کیمرے کی تصویر محفوظ نہیں ہوئی") }
   }
   BusinessForm(if (!isEditingCustomer) label(if(partyRole=="SUPPLIER") "Add Supplier" else "Add Customer",if(partyRole=="SUPPLIER") "نیا سپلائر شامل کریں" else "نیا گاہک شامل کریں") else label("Edit Account", "کھاتے کی ترمیم"), label(if(partyRole=="SUPPLIER") "Save Supplier" else "Save Customer",if(partyRole=="SUPPLIER") "سپلائر محفوظ کریں" else "گاہک محفوظ کریں"), onDismiss, {
-    if (name.isBlank()) error = label("Enter the customer name.", "گاہک کا نام درج کریں۔")
+    if (loadingPhoto) error = label("Wait for the photo to finish loading.", "تصویر تیار ہونے کا انتظار کریں۔")
+    else if (name.isBlank()) error = label("Enter the customer name.", "گاہک کا نام درج کریں۔")
     else if (email.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) error = label("Enter a valid email address.", "درست ای میل درج کریں۔")
     else if(opening.toDoubleOrNull()?.isFinite()!=true || credit.toDoubleOrNull()?.let {it.isFinite()&&it>=0}!=true) error=label("Enter valid opening balance and credit limit.","ابتدائی بقایا اور ادھار کی حد درست درج کریں۔")
     else if(!translating) {
@@ -107,13 +112,13 @@ fun AddCustomerDialog(
     }
   }) {
     Text(label(if(partyRole=="SUPPLIER") "A complete account for every supplier" else "A clear khata for every customer",if(partyRole=="SUPPLIER") "ہر سپلائر کے لیے مکمل کھاتہ" else "ہر گاہک کے لیے صاف کھاتہ"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    if(translating) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if(translating || loadingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
       com.example.ui.components.PartyPhoto(profilePhotoUri, label("Account photo", "کھاتے کی تصویر"), 76.dp,
         label("Close", "بند کریں"), label("Photo unavailable", "تصویر دستیاب نہیں"))
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick={photoPicker.launch("image/*")}) { Text(label("Upload / change photo", "تصویر اپ لوڈ / تبدیل کریں")) }
-        OutlinedButton(onClick={cameraPicker.launch(null)}) { Text(label("Take photo with camera", "موبائل کیمرے سے تصویر لیں")) }
+        OutlinedButton(onClick={photoPicker.launch("image/*")}, enabled = !loadingPhoto && !translating) { Text(label("Upload / change photo", "تصویر اپ لوڈ / تبدیل کریں")) }
+        OutlinedButton(onClick={cameraPicker.launch(null)}, enabled = !loadingPhoto && !translating) { Text(label("Take photo with camera", "موبائل کیمرے سے تصویر لیں")) }
         if (profilePhotoUri.isNotBlank()) TextButton(onClick={profilePhotoUri=""}) { Text(label("Delete photo", "تصویر حذف کریں"),color=MaterialTheme.colorScheme.error) }
       }
     }

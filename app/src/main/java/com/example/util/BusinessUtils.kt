@@ -160,7 +160,9 @@ object BusinessUtils {
       paint.color = Color.WHITE
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       paint.textSize = 24f
-      canvas.drawText(businessProfile.businessName, 36f, 50f, paint)
+      AppBrand.distinctIssuer(businessProfile.businessName).takeIf(String::isNotBlank)?.let {
+        canvas.drawText(it, 36f, 50f, paint)
+      }
 
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
       paint.textSize = 12f
@@ -239,7 +241,7 @@ object BusinessUtils {
 
       paint.textSize = 9f
       paint.color = Color.rgb(148, 163, 184)
-      DocumentBranding.footer(canvas, 595f, 819f, 9f)
+      DocumentBranding.receiptFooter(canvas, 595f, 816f, 9f, ReceiptFooter.load(context))
 
       document.finishPage(page)
 

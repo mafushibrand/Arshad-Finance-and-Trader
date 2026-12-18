@@ -151,7 +151,8 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
         val avatar=payload.optString("profilePhotoUri","");val personDescription=payload.optString("description","")
         Card {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
           Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            if(avatar.isNotBlank()) AsyncImage(model=avatar,contentDescription=state.word("Person photo","شخص کی تصویر"),contentScale=ContentScale.Crop,modifier=Modifier.size(58.dp)) else Icon(Icons.Default.AccountCircle,null,Modifier.size(58.dp),tint=MaterialTheme.colorScheme.primary)
+            com.example.ui.components.PartyPhoto(avatar, state.word("Person photo", "شخص کی تصویر"), 58.dp,
+              state.word("Close", "بند کریں"), state.word("Photo unavailable", "تصویر دستیاب نہیں"))
             Column(Modifier.weight(1f).clickable { openedPersonId=person.id }) {Text(person.title,style=MaterialTheme.typography.titleLarge);if(payload.optString("phone").isNotBlank())Text(payload.optString("phone"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);if(openedPersonId.isBlank())Text(state.word("Open ledger →","کھاتہ کھولیں ←"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
             IconButton(onClick={name=person.title;phone=payload.optString("phone");description=personDescription;personPhoto=avatar;editingPerson=person.id;pendingOldPhoto="";error=""}){Icon(Icons.Default.Edit,state.word("Edit profile","پروفائل میں ترمیم"))}
             IconButton(onClick={deleteTarget=person.id}){Icon(Icons.Default.Delete,state.word("Delete person","شخص حذف کریں"),tint=MaterialTheme.colorScheme.error)}
