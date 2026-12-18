@@ -1,5 +1,8 @@
 package com.example
 
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -20,10 +23,12 @@ import com.example.ui.FinanceUiState
 import com.example.ui.components.BottomNavBar
 import com.example.ui.screens.*
 import com.example.ui.theme.MyApplicationTheme
+import com.example.util.BusinessReportExport
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,6 +125,29 @@ class WorkspaceUiQaTest {
     compose.runOnIdle { assertEquals(FinanceTab.DOCUMENT_STUDIO, selected.value) }
   }
 
+  @Test fun bilingualReportOpensAndPaginates() {
+    val pdf = File.createTempFile("bilingual-qa", ".pdf")
+    try {
+      val rows = listOf(listOf("تاریخ", "Reference / تفصیل", "رقم")) + (1..65).map { index ->
+        listOf("18 Dec 2026", "ادائیگی $index • Bill AF-261218-$index", "Rs 1,250.00")
+      }
+      BusinessReportExport.writePdf(pdf, "کاروباری رپورٹ • Business report", rows)
+      PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+        assertTrue(renderer.pageCount > 1)
+        renderer.openPage(0).use { page ->
+          val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+          try {
+            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            val dir = File("build/reports/studio-qa").apply { mkdirs() }
+            File(dir, "workspace-qa-bilingual-report.png").outputStream().use {
+              assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+          } finally { bitmap.recycle() }
+        }
+      }
+    } finally { pdf.delete() }
+  }
+
   @Test fun urduPurchasesAndSettingsRenderOnTheSelectedPalette() {
     val selected = mutableStateOf(FinanceTab.PURCHASES)
     val product = InventoryItem(id = 1, name = "QA purchase")
@@ -137,6 +165,8 @@ class WorkspaceUiQaTest {
       }
     }
     compose.onNodeWithText("خریداری").assertIsDisplayed()
+    compose.onNodeWithTag("premium-page-list").performScrollToNode(hasText("ابھی کوئی خریداری درج نہیں"))
+    compose.onNodeWithText("ابھی کوئی خریداری درج نہیں").assertIsDisplayed()
     screenshot("purchases-urdu")
     compose.runOnIdle { selected.value = FinanceTab.SETTINGS }
     compose.onNodeWithTag("premium-page-list").performScrollToNode(hasText("زبان اور تھیم"))

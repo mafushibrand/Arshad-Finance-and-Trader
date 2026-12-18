@@ -64,7 +64,14 @@ fun SettingsScreen(
     "access" -> w("Account & access", "اکاؤنٹ اور رسائی")
     else -> w("Settings", "ترتیبات")
   }
-  key(section) { PremiumPage(title, uiState.businessProfile.businessName, Icons.Default.Settings, modifier) {
+  val subtitle = when (section) {
+    "details" -> w("Tax, inventory, and account tools", "ٹیکس، اسٹاک اور اکاؤنٹ کے ٹولز")
+    "tax" -> w("Sales tax and receipt approval", "سیلز ٹیکس اور رسیدوں کی منظوری")
+    "stock" -> w("Catalog, imports, exports, and backups", "کیٹلاگ، درآمد، برآمد اور بیک اپ")
+    "access" -> w("Workspace, staff, and sign-in", "ورک اسپیس، عملہ اور سائن اِن")
+    else -> w("Business details and app preferences", "کاروباری تفصیل اور ایپ کی ترجیحات")
+  }
+  key(section) { PremiumPage(title, subtitle, Icons.Default.Settings, modifier) {
     if (section.isNotEmpty()) {
       item {
         TextButton(onClick = { section = if (section == "details") "" else "details" }) {
