@@ -277,7 +277,7 @@ fun LegacyAddEditInvoiceDialog(
           // Customer Selector Section
           item {
             Text(
-              text = "👤 Customer / Client Details (گاہک کی تفصیل):",
+              text = t("Customer details", "گاہک کی تفصیل"),
               style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -292,7 +292,7 @@ fun LegacyAddEditInvoiceDialog(
                 onExpandedChange = { customerDropdownExpanded = !customerDropdownExpanded }
               ) {
                 OutlinedTextField(
-                  value = if (selectedCustomerId > 0L) customerName else "Pick Saved Customer (or enter new below)...",
+                  value = if (selectedCustomerId > 0L) customerName else t("Choose a saved customer", "محفوظ گاہک منتخب کریں"),
                   onValueChange = {},
                   readOnly = true,
                   label = { Text(t("Choose a customer from Khata", "کھاتے سے گاہک منتخب کریں")) },
@@ -308,7 +308,7 @@ fun LegacyAddEditInvoiceDialog(
                   onDismissRequest = { customerDropdownExpanded = false }
                 ) {
                   DropdownMenuItem(
-                    text = { Text("➕ New / Walk-in Customer", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+                    text = { Text(t("New or walk-in customer", "نیا گاہک"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
                     onClick = {
                       selectedCustomerId = 0L
                       customerName = ""
@@ -351,8 +351,8 @@ fun LegacyAddEditInvoiceDialog(
                   customerName = it
                   if (selectedCustomerId > 0L) selectedCustomerId = 0L
                 },
-                label = { Text("Customer Name *") },
-                placeholder = { Text("e.g. Ali Khan / Mrs. Fatima") },
+                label = { Text(t("Customer name", "گاہک کا نام")) },
+                placeholder = { Text(t("Full name", "پورا نام")) },
                 textStyle = InputFieldStyles.textStyle,
                 colors = InputFieldStyles.colors(),
                 modifier = Modifier
@@ -364,7 +364,7 @@ fun LegacyAddEditInvoiceDialog(
               OutlinedTextField(
                 value = customerPhone,
                 onValueChange = { customerPhone = it },
-                label = { Text(t("Phone / WhatsApp", "فون / واٹس ایپ")) },
+                label = { Text(t(t("Phone", "فون"), "فون / واٹس ایپ")) },
                 placeholder = { Text("0300-1234567") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 textStyle = InputFieldStyles.textStyle,
@@ -381,8 +381,8 @@ fun LegacyAddEditInvoiceDialog(
             OutlinedTextField(
               value = customerAddress,
               onValueChange = { customerAddress = it },
-              label = { Text("Address / City (Optional)") },
-              placeholder = { Text("e.g. Commercial Market, Faisalabad") },
+              label = { Text(t("Address or city (optional)", "پتہ یا شہر (اختیاری)")) },
+              placeholder = { Text(t("City or market", "شہر یا مارکیٹ")) },
               textStyle = InputFieldStyles.textStyle,
               colors = InputFieldStyles.colors(),
               modifier = Modifier.fillMaxWidth(),
@@ -400,7 +400,7 @@ fun LegacyAddEditInvoiceDialog(
               verticalAlignment = Alignment.CenterVertically
             ) {
               Text(
-                text = "🛍️ Items & Services (${billItems.size})",
+                text = t("Items and services (${billItems.size})", "اشیا اور خدمات (${billItems.size})"),
                 style = MaterialTheme.typography.labelLarge.copy(
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.primary
@@ -412,7 +412,7 @@ fun LegacyAddEditInvoiceDialog(
                 modifier = Modifier.clickable { showAddItemSection = !showAddItemSection }
               ) {
                 Text(
-                  text = if (showAddItemSection) "▲ Hide Add Box" else "▼ + Add Item / Service",
+                  text = if (showAddItemSection) t("Hide item form", "آئٹم فارم چھپائیں") else "▼ + Add Item / Service",
                   fontSize = 11.sp,
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.primary,
@@ -443,7 +443,7 @@ fun LegacyAddEditInvoiceDialog(
                         value = selectedInventoryItem?.name ?: "Select from Stock / Service (or enter below)...",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Pick from Shop Inventory") },
+                        label = { Text(t("Choose from inventory", "اسٹاک سے منتخب کریں")) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = itemDropdownExpanded) },
                         textStyle = InputFieldStyles.textStyle,
                         colors = InputFieldStyles.colors(),
@@ -490,8 +490,8 @@ fun LegacyAddEditInvoiceDialog(
                         selectedInventoryItem = null
                       }
                     },
-                    label = { Text("Item Name / Service (چیز یا سروس کا نام) *") },
-                    placeholder = { Text("e.g. Lawn Suit, Bridal Makeup, Panadol, Rice...") },
+                    label = { Text(t("Item or service", "آئٹم یا خدمت")) },
+                    placeholder = { Text(t("Enter or search by name", "نام درج کریں یا تلاش کریں")) },
                     textStyle = InputFieldStyles.textStyle,
                     colors = InputFieldStyles.colors(),
                     modifier = Modifier
@@ -507,7 +507,7 @@ fun LegacyAddEditInvoiceDialog(
                     OutlinedTextField(
                       value = newItemQtyStr,
                       onValueChange = { newItemQtyStr = it },
-                      label = { Text("Qty (تعداد)") },
+                      label = { Text(t("Quantity", "مقدار")) },
                       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                       textStyle = InputFieldStyles.textStyle,
                       colors = InputFieldStyles.colors(),
@@ -518,7 +518,7 @@ fun LegacyAddEditInvoiceDialog(
                     OutlinedTextField(
                       value = newItemUnit,
                       onValueChange = { newItemUnit = it },
-                      label = { Text("Unit") },
+                      label = { Text(t("Unit", "اکائی")) },
                       placeholder = { Text("Piece/Kg") },
                       textStyle = InputFieldStyles.textStyle,
                       colors = InputFieldStyles.colors(),
@@ -529,7 +529,7 @@ fun LegacyAddEditInvoiceDialog(
                     OutlinedTextField(
                       value = newItemRateStr,
                       onValueChange = { newItemRateStr = it },
-                      label = { Text("Rate ($currencySymbol)") },
+                      label = { Text(t("Rate ($currencySymbol)", "نرخ ($currencySymbol)")) },
                       placeholder = { Text("500") },
                       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                       textStyle = InputFieldStyles.textStyle,
@@ -542,7 +542,7 @@ fun LegacyAddEditInvoiceDialog(
                   // Quick Weight & Quantity Fraction Selector (Daal, Sugar, Karyana, Meat, Medicines, Fast Food)
                   Spacer(modifier = Modifier.height(6.dp))
                   Text(
-                    text = "Quick Weight / Qty (وزن یا مقدار منتخب کریں):",
+                    text = t("Quick quantities", "فوری مقدار"),
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -576,7 +576,7 @@ fun LegacyAddEditInvoiceDialog(
                         }
                       ) {
                         Text(
-                          text = lbl,
+                          text = t(lbl.substringBefore(" ("), lbl.substringAfter(" (").trimEnd(')')),
                           fontSize = 10.5.sp,
                           fontWeight = FontWeight.Bold,
                           color = if (newItemQtyStr == q && newItemUnit == u) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -605,7 +605,7 @@ fun LegacyAddEditInvoiceDialog(
                       )
                       Spacer(modifier = Modifier.width(4.dp))
                       Text(
-                        text = "📦 Save to Shop Stock (دکان کے اسٹاک میں بھی شامل کریں)",
+                        text = t("Add to shop stock", "دکان کے اسٹاک میں شامل کریں"),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (saveAsNewProductToInventory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -621,7 +621,7 @@ fun LegacyAddEditInvoiceDialog(
                         OutlinedTextField(
                           value = newProductCostPriceStr,
                           onValueChange = { newProductCostPriceStr = it },
-                          label = { Text("Cost / خرید ($currencySymbol)") },
+                          label = { Text(t("Cost ($currencySymbol)", "لاگت ($currencySymbol)")) },
                           placeholder = { Text("0") },
                           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                           textStyle = InputFieldStyles.textStyle,
@@ -632,7 +632,7 @@ fun LegacyAddEditInvoiceDialog(
                         OutlinedTextField(
                           value = newProductInitialStockStr,
                           onValueChange = { newProductInitialStockStr = it },
-                          label = { Text("Store Stock") },
+                          label = { Text(t("Opening stock", "ابتدائی اسٹاک")) },
                           placeholder = { Text("10") },
                           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                           textStyle = InputFieldStyles.textStyle,
@@ -716,7 +716,7 @@ fun LegacyAddEditInvoiceDialog(
                   ) {
                     Icon(Icons.Default.Add, contentDescription = "Add")
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add to Bill / بل میں شامل کریں", fontWeight = FontWeight.Bold)
+                    Text(t("Add to bill", "بل میں شامل کریں"), fontWeight = FontWeight.Bold)
                   }
                 }
               }
@@ -735,7 +735,7 @@ fun LegacyAddEditInvoiceDialog(
                 contentAlignment = Alignment.Center
               ) {
                 Text(
-                  text = "No items in this bill yet.\nAdd items or services using the box above.",
+                  text = t("Add an item or service to this bill.", "اس بل میں کوئی آئٹم یا خدمت شامل کریں۔"),
                   style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
                   textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
@@ -829,7 +829,7 @@ fun LegacyAddEditInvoiceDialog(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                  Text("Subtotal (آئٹمز ٹوٹل):", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  Text(t("Subtotal", "ذیلی کل"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                   Text(
                     "$currencySymbol ${"%,.0f".format(subtotal)}",
                     fontWeight = FontWeight.Bold,
@@ -845,7 +845,7 @@ fun LegacyAddEditInvoiceDialog(
                   OutlinedTextField(
                     value = discountStr,
                     onValueChange = { discountStr = it },
-                    label = { Text("Discount ($currencySymbol)") },
+                    label = { Text(t("Discount ($currencySymbol)", "رعایت ($currencySymbol)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = InputFieldStyles.textStyle,
                     colors = InputFieldStyles.colors(),
@@ -856,7 +856,7 @@ fun LegacyAddEditInvoiceDialog(
                   OutlinedTextField(
                     value = extraChargesStr,
                     onValueChange = { extraChargesStr = it },
-                    label = { Text("Delivery / Extra ($currencySymbol)") },
+                    label = { Text(t("Delivery or extras ($currencySymbol)", "ترسیل یا اضافی خرچ ($currencySymbol)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = InputFieldStyles.textStyle,
                     colors = InputFieldStyles.colors(),
@@ -883,7 +883,7 @@ fun LegacyAddEditInvoiceDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                   ) {
-                    Text("GRAND TOTAL (کل رقم):", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF1E1B4B))
+                    Text(t("Bill total", "بل کی کل رقم"), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF1E1B4B))
                     Text(
                       "$currencySymbol ${"%,.0f".format(grandTotal)}",
                       fontWeight = FontWeight.Bold,
@@ -903,7 +903,7 @@ fun LegacyAddEditInvoiceDialog(
                       isPaidManuallyEdited = true
                       paidAmountStr = it
                     },
-                    label = { Text("Amount Paid (وصول شدہ) *") },
+                    label = { Text(t("Amount paid", "وصول شدہ رقم")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = InputFieldStyles.boldTextStyle,
                     colors = InputFieldStyles.colors(),
@@ -917,7 +917,7 @@ fun LegacyAddEditInvoiceDialog(
                     modifier = Modifier.weight(0.9f),
                     horizontalAlignment = Alignment.End
                   ) {
-                    Text("Remaining (بقایا / ادھار):", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Amount due", "بقایا رقم"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                       text = "$currencySymbol ${"%,.0f".format(remainingBalance)}",
                       fontWeight = FontWeight.Bold,
@@ -945,7 +945,7 @@ fun LegacyAddEditInvoiceDialog(
                         paidAmountStr = grandTotal.toInt().toString()
                       }
                   ) {
-                    Text("✓ Full Paid", modifier = Modifier.padding(vertical = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = IncomeGreen)
+                    Text(t("Paid in full", "مکمل ادائیگی"), modifier = Modifier.padding(vertical = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = IncomeGreen)
                   }
 
                   Surface(
@@ -959,7 +959,7 @@ fun LegacyAddEditInvoiceDialog(
                         paidAmountStr = "0"
                       }
                   ) {
-                    Text("⚠️ Udhar (0 Paid)", modifier = Modifier.padding(vertical = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ExpenseRed)
+                    Text(t("On credit", "ادھار"), modifier = Modifier.padding(vertical = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ExpenseRed)
                   }
 
                   Surface(
@@ -973,14 +973,14 @@ fun LegacyAddEditInvoiceDialog(
                         paidAmountStr = (grandTotal / 2).toInt().toString()
                       }
                   ) {
-                    Text("½ Half Paid", modifier = Modifier.padding(vertical = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(t("Half paid", "نصف ادائیگی"), modifier = Modifier.padding(vertical = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                   }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Payment Method Selector
-                Text("Payment Method (ادائیگی کا طریقہ):", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Payment method", "ادائیگی کا طریقہ"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                   modifier = Modifier
                     .fillMaxWidth()
@@ -1027,7 +1027,7 @@ fun LegacyAddEditInvoiceDialog(
                     onCheckedChange = { syncWithInventory = it },
                     colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                   )
-                  Text("Automatically deduct sold items from stock", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                  Text(t("Deduct sold items from stock", "فروخت شدہ اشیا اسٹاک سے کم کریں"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -1035,8 +1035,8 @@ fun LegacyAddEditInvoiceDialog(
                 OutlinedTextField(
                   value = note,
                   onValueChange = { note = it },
-                  label = { Text("Note / Instructions (Optional)") },
-                  placeholder = { Text("e.g. Delivery by evening, bridal fitting") },
+                  label = { Text(t("Note (optional)", "نوٹ (اختیاری)")) },
+                  placeholder = { Text(t("Add any instructions", "ضروری ہدایات شامل کریں")) },
                   textStyle = InputFieldStyles.textStyle,
                   colors = InputFieldStyles.colors(),
                   modifier = Modifier.fillMaxWidth(),

@@ -78,20 +78,20 @@ class AccessDesignTest {
    compose.onNodeWithTag("tour_preview_khata").assertExists()
    compose.onNodeWithText("1 / 10").assertDoesNotExist()
    compose.onNodeWithText("Khata").assertIsDisplayed()
-   compose.onNodeWithText("Next").performClick()
+   compose.onNodeWithText("Next").performScrollTo().performClick()
    compose.onNodeWithText("POS system").assertIsDisplayed()
-   repeat(2) { compose.onNodeWithText("Next").performClick() }
+   repeat(2) { compose.onNodeWithText("Next").performScrollTo().performClick() }
    compose.onNodeWithTag("tour_product_catalog").assertIsDisplayed()
    val output = File("build/reports/studio-qa").apply { mkdirs() }
    compose.onRoot().captureRoboImage(filePath = File(output, "feature-tour-products.png").absolutePath)
-   compose.onNodeWithText("Next").performClick()
+   compose.onNodeWithText("Next").performScrollTo().performClick()
    compose.onNodeWithTag("tour_service_catalog").assertIsDisplayed()
    compose.onRoot().captureRoboImage(filePath = File(output, "feature-tour-services.png").absolutePath)
-   compose.onNodeWithText("Next").performClick()
+   compose.onNodeWithText("Next").performScrollTo().performClick()
    compose.onNodeWithText("Visiting cards").assertIsDisplayed()
    compose.onNodeWithTag("tour_preview_studio").assertExists()
    compose.onRoot().captureRoboImage(filePath = File(output, "feature-tour-studio.png").absolutePath)
-   compose.onNodeWithTag("tour_open_free_khata").performClick()
+   compose.onNodeWithTag("tour_open_free_khata").performScrollTo().performClick()
    Assert.assertTrue(openedFree)
  }
  @Test fun classicBillKeepsLongShopNameAndActionsUsable() {

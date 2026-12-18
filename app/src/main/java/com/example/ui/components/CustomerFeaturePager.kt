@@ -65,6 +65,8 @@ internal fun CustomerFeatureTour(
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
   val pager = rememberPagerState(pageCount = { items.size })
   val dragged by pager.interactionSource.collectIsDraggedAsState()
+  val screenScroll = rememberScrollState()
+  LaunchedEffect(pager.settledPage) { screenScroll.scrollTo(0) }
   val scope = rememberCoroutineScope()
   var paused by remember { mutableStateOf(false) }
   LaunchedEffect(autoPlay, paused, dragged, pager.settledPage, lifecycle) {
@@ -84,64 +86,64 @@ internal fun CustomerFeatureTour(
         Text(w("اردو", "English"), color = tourInk)
       }
     }
-    Box(Modifier.weight(1f).fillMaxWidth()) {
-      if (items.isNotEmpty()) HorizontalPager(pager, modifier = Modifier.matchParentSize().testTag("customer_features"),
-        key = { items[it].id }) { index -> TourArtwork(items[index], urdu, Modifier.fillMaxSize()) }
-    }
-    Surface(color = tourCream, contentColor = tourInk) {
-      Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 6.dp)) {
-        if (items.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween) {
-          TextButton(onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1 + items.size) % items.size) } }) {
-            Text(w("Previous", "پچھلا"), color = tourInk)
-          }
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            if (items.size <= 12) Row(horizontalArrangement = Arrangement.spacedBy(3.dp),
-              modifier = Modifier.testTag("tour_page_dots")) {
-              repeat(items.size) { page ->
-                val active = pager.currentPage == page
-                Box(Modifier.size(if (active) 7.dp else 4.dp).clip(CircleShape)
-                  .background(if (active) tourAccent else tourAccent.copy(alpha = .38f))
-                  .align(Alignment.CenterVertically))
+    Column(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().verticalScroll(screenScroll)) {
+      if (items.isNotEmpty()) HorizontalPager(pager, modifier = Modifier.fillMaxWidth().testTag("customer_features"),
+        key = { items[it].id }) { index -> TourArtwork(items[index], urdu, Modifier.fillMaxWidth()) }
+      Surface(color = tourCream, contentColor = tourInk) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+          if (items.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1 + items.size) % items.size) } }) {
+              Text(w("Previous", "پچھلا"), color = tourInk)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              if (items.size <= 12) Row(horizontalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.testTag("tour_page_dots")) {
+                repeat(items.size) { page ->
+                  val active = pager.currentPage == page
+                  Box(Modifier.size(if (active) 7.dp else 4.dp).clip(CircleShape)
+                    .background(if (active) tourAccent else tourAccent.copy(alpha = .38f))
+                    .align(Alignment.CenterVertically))
+                }
+              }
+              if (autoPlay) IconButton(onClick = { paused = !paused }, modifier = Modifier.size(44.dp)) {
+                Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                  if (paused) w("Play slideshow", "سلائیڈز چلائیں") else w("Pause slideshow", "سلائیڈز روکیں"))
               }
             }
-            if (autoPlay) IconButton(onClick = { paused = !paused }, modifier = Modifier.size(44.dp)) {
-              Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                if (paused) w("Play slideshow", "سلائیڈز چلائیں") else w("Pause slideshow", "سلائیڈز روکیں"))
+            TextButton(onClick = { scope.launch { pager.animateScrollToPage(nextTourPage(pager.currentPage, items.size)) } }) {
+              Text(w("Next", "اگلا"), color = tourInk)
             }
           }
-          TextButton(onClick = { scope.launch { pager.animateScrollToPage(nextTourPage(pager.currentPage, items.size)) } }) {
-            Text(w("Next", "اگلا"), color = tourInk)
+          val primary = onBusiness ?: onVerifyDeveloper ?: onFree
+          if (primary != null) Button(onClick = primary,
+            colors = ButtonDefaults.buttonColors(containerColor = tourAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(if (primary === onFree) "tour_open_free_khata" else "tour_start_workspace")) {
+            Text(when {
+              onBusiness != null -> w("Set up my business", "اپنا کاروبار شروع کریں")
+              onVerifyDeveloper != null -> w("Developer sign-in", "ڈیولپر سائن اِن")
+              else -> w("Open free Personal Khata", "مفت ذاتی کھاتہ کھولیں")
+            })
           }
-        }
-        val primary = onBusiness ?: onVerifyDeveloper ?: onFree
-        if (primary != null) Button(onClick = primary,
-          colors = ButtonDefaults.buttonColors(containerColor = tourAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
-          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(if (primary === onFree) "tour_open_free_khata" else "tour_start_workspace")) {
-          Text(when {
-            onBusiness != null -> w("Set up my business", "اپنا کاروبار شروع کریں")
-            onVerifyDeveloper != null -> w("Developer sign-in", "ڈیولپر سائن اِن")
-            else -> w("Open free Personal Khata", "مفت ذاتی کھاتہ کھولیں")
-          })
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          if (onPlans != null) TextButton(onClick = onPlans, modifier = Modifier.weight(1f)) {
-            Text(w("Plans & pricing", "پلان اور قیمتیں"), color = tourInk)
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            if (onPlans != null) TextButton(onClick = onPlans, modifier = Modifier.weight(1f)) {
+              Text(w("Plans & pricing", "پلان اور قیمتیں"), color = tourInk)
+            }
+            if (onFree != null && primary !== onFree) TextButton(onClick = onFree, modifier = Modifier.weight(1f).testTag("tour_open_free_khata")) {
+              Text(w("Free Personal Khata", "مفت ذاتی کھاتہ"), color = tourInk)
+            }
+            if (onDeveloperSignIn != null && onVerifyDeveloper == null) TextButton(onClick = onDeveloperSignIn, modifier = Modifier.weight(1f)) {
+              Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
+            }
           }
-          if (onFree != null && primary !== onFree) TextButton(onClick = onFree, modifier = Modifier.weight(1f).testTag("tour_open_free_khata")) {
-            Text(w("Free Personal Khata", "مفت ذاتی کھاتہ"), color = tourInk)
-          }
-          if (onDeveloperSignIn != null && onVerifyDeveloper == null) TextButton(onClick = onDeveloperSignIn, modifier = Modifier.weight(1f)) {
+          if (onVerifyDeveloper != null && onBusiness != null) TextButton(onClick = onVerifyDeveloper, modifier = Modifier.fillMaxWidth()) {
             Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
           }
+          Text(AppBrand.name, Modifier.fillMaxWidth().testTag("tour_app_brand"), textAlign = TextAlign.Center,
+            color = tourInk, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
+          Text(AppBrand.footer, Modifier.fillMaxWidth().testTag("tour_developer_footer"), textAlign = TextAlign.Center,
+            color = tourInk.copy(alpha = .86f), style = MaterialTheme.typography.labelSmall)
         }
-        if (onVerifyDeveloper != null && onBusiness != null) TextButton(onClick = onVerifyDeveloper, modifier = Modifier.fillMaxWidth()) {
-          Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
-        }
-        Text(AppBrand.name, Modifier.fillMaxWidth().testTag("tour_app_brand"), textAlign = TextAlign.Center,
-          color = tourInk, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
-        Text(AppBrand.footer, Modifier.fillMaxWidth().testTag("tour_developer_footer"), textAlign = TextAlign.Center,
-          color = tourInk.copy(alpha = .86f), style = MaterialTheme.typography.labelSmall)
       }
     }
   }
@@ -204,7 +206,7 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
     else -> emptyList()
   }
   Box(modifier.background(tourCream)) {
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxWidth()
       .padding(horizontal = 16.dp, vertical = 5.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
