@@ -1,5 +1,9 @@
 package com.example.ui.dialogs
 
+import com.example.business.LedgerPeriods
+import com.example.ui.components.LedgerPeriodActions
+import com.example.ui.components.LedgerStatementLine
+import com.example.ui.components.ledgerAmountColor
 import android.content.Intent
 
 import androidx.compose.foundation.layout.*
@@ -55,6 +59,8 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
   var runningBalance=0.0
   val allLedgerRows=ledgerEntries.map { entry -> runningBalance += if(entry.kind=="CUSTOMER_DEBIT") entry.amount else -entry.amount; entry to runningBalance }
   val ledgerRows=allLedgerRows.filter { inDateRange(it.first.createdAt) }
+  fun signedLedgerAmount(entry: com.example.business.BusinessRecord): Double? =
+    if (entry.kind != "CUSTOMER_CREDIT") null else if (isSupplier) -entry.amount else entry.amount
   fun shareLedgerReceipt(entry: com.example.business.BusinessRecord, balance: Double, pdf: Boolean = false) {
     val debit=entry.kind=="CUSTOMER_DEBIT"
     val date=java.text.SimpleDateFormat("dd MMM yyyy • hh:mm a",java.util.Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(java.util.Date(entry.createdAt))
@@ -62,7 +68,7 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
       it.id.toString() == runCatching { JSONObject(entry.payload).optString("invoiceId") }.getOrDefault("") }
     val detail = listOfNotNull(entry.title,
       invoice?.let { PaymentPromise.read(it.detailsJson) }?.takeIf { debit }?.let { PaymentPromise.label(it, urdu) }).joinToString("\n")
-    ThermalReceiptImage.shareSingleTransactionReceipt(context=context,title=label("Khata Transaction Receipt","کھاتہ لین دین کی رسید"),businessName=businessProfile.businessName,receiptRef="KH-"+entry.id.takeLast(8).uppercase(),partyLabel=label(if(isSupplier) "Supplier" else "Customer",if(isSupplier) "سپلائر" else "گاہک"),partyName=customer.name,transactionLabel=label("Transaction","لین دین"),transactionValue=if(debit) label("Debit / payable","ادھار / واجب الادا") else label("Credit / payment received","جمع / رقم وصول"),amountLabel=label("Amount","رقم"),amount=money(entry.amount),dateLabel=label("Date","تاریخ"),date=date,detailsLabel=label("Details","تفصیل"),details=detail,balanceLabel=label("Running balance","مسلسل بقایا"),balance=money(balance),stamp=if(debit) "DUE" else "RECEIVED",profile=businessProfile,pdf=pdf)
+    ThermalReceiptImage.shareSingleTransactionReceipt(context=context,title=label("Khata Transaction Receipt","کھاتہ لین دین کی رسید"),businessName=businessProfile.businessName,receiptRef="KH-"+entry.id.takeLast(8).uppercase(),partyLabel=label(if(isSupplier) "Supplier" else "Customer",if(isSupplier) "سپلائر" else "گاہک"),partyName=customer.name,transactionLabel=label("Transaction","لین دین"),transactionValue=if(debit) label("Debit / payable","ادھار / واجب الادا") else label("Credit / payment received","جمع / رقم وصول"),amountLabel=label("Amount","رقم"),amount=signedLedgerAmount(entry)?.let { LedgerPeriods.signed(it, currencySymbol) } ?: money(entry.amount),dateLabel=label("Date","تاریخ"),date=date,detailsLabel=label("Details","تفصیل"),details=detail,balanceLabel=label("Running balance","مسلسل بقایا"),balance=money(balance),stamp=if(debit) "DUE" else "RECEIVED",profile=businessProfile,pdf=pdf)
   }
   var billSearch by remember { mutableStateOf("") }
   var receive by remember { mutableStateOf(false) }
@@ -107,6 +113,9 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
       Button(onClick={amount="";note="";error="";supplierBill=true},modifier=Modifier.fillMaxWidth().height(52.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(label("Record purchase / new payable","خریداری / نیا واجب الادا درج کریں"))}
       OutlinedButton(onClick={amount="";note="";error="";supplierPayment=true},enabled=customer.currentBalance>0.000001,modifier=Modifier.fillMaxWidth().height(52.dp)){Icon(Icons.Default.Payments,null);Spacer(Modifier.width(8.dp));Text(label("Pay supplier","سپلائر کو ادائیگی کریں"))}
     } else Button(onClick = { receive = true }, enabled = customer.currentBalance > 0, modifier = Modifier.fillMaxWidth().height(54.dp)) { Icon(Icons.Default.Add, null); Text(label("Cash Received", "پیسے وصول ہوئے")) }
+    LedgerPeriodActions(customer.name, ledgerRows.map { (entry, _) ->
+      LedgerStatementLine(entry.createdAt, entry.title, signedLedgerAmount(entry), originalAmount = money(entry.amount))
+    }, businessProfile, currencySymbol, urdu)
     OutlinedButton(onClick = {
       val statement=buildString { appendLine(businessProfile.businessName);appendLine(if(isSupplier) label("SUPPLIER LEDGER","سپلائر کھاتہ") else label("CUSTOMER LEDGER","گاہک کھاتہ"));appendLine(customer.name);appendLine(label("Current balance: ","موجودہ بقایا: ")+money(customer.currentBalance));ledgerRows.forEach { (entry,balance) -> appendLine(java.text.SimpleDateFormat("dd MMM yyyy HH:mm",java.util.Locale.getDefault()).format(java.util.Date(entry.createdAt))+" • "+(if(entry.kind=="CUSTOMER_DEBIT") label("Debit","ادھار") else label("Credit","وصولی"))+" • "+money(entry.amount)+" • "+label("Balance ","بقایا ")+money(balance)+if(entry.title.isBlank()) "" else " • "+entry.title) };bills.forEach { bill ->
         val billDate = rangeDateFormat.format(java.util.Date(bill.dateMillis))
@@ -138,12 +147,14 @@ fun CustomerDetailDialog(customer: Customer, invoices: List<Invoice>, businessPr
         Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
           Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Text(if(entry.kind=="CUSTOMER_DEBIT") label(if(isSupplier) "Purchase / Debit" else "Credit given / Debit",if(isSupplier) "خریداری / ادھار" else "ادھار دیا") else label(if(isSupplier) "Payment / Credit" else "Cash received / Credit",if(isSupplier) "ادائیگی / جمع" else "رقم وصول"),fontWeight=FontWeight.SemiBold)
-            Text(money(entry.amount),fontWeight=FontWeight.Bold,color=if(entry.kind=="CUSTOMER_DEBIT") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            val signed = signedLedgerAmount(entry)
+            Text(signed?.let { LedgerPeriods.signed(it, currencySymbol) } ?: money(entry.amount),
+              fontWeight = FontWeight.Bold, color = ledgerAmountColor(signed))
           }
           Text(java.text.SimpleDateFormat("dd MMM yyyy • hh:mm a",java.util.Locale("en","PK")).format(java.util.Date(entry.createdAt)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
           Text(entry.title,style=MaterialTheme.typography.bodySmall)
           Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-            Text(label("Running balance: ","مسلسل بقایا: ")+money(balance),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
+            Text(label("Running balance: ","مسلسل بقایا: ")+LedgerPeriods.signed(balance, currencySymbol),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
             IconButton(onClick = { shareLedgerReceipt(entry, balance, pdf = true) }) {
               Icon(Icons.Default.PictureAsPdf, label("Share PDF receipt", "پی ڈی ایف رسید شیئر کریں"))
             }

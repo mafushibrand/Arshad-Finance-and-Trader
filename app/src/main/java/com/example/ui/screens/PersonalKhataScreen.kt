@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.business.LedgerPeriods
+import com.example.ui.components.LedgerPeriodActions
+import com.example.ui.components.LedgerStatementLine
+import com.example.ui.components.ledgerAmountColor
+import com.example.util.ThermalReceiptImage
 import android.graphics.Bitmap
 import android.net.Uri
 import android.content.Intent
@@ -148,12 +153,28 @@ fun PersonalKhataScreen(state:FinanceUiState,onBusiness:()->Unit,onLanguage:()->
             FilledTonalButton(onClick={selected=person.id;direction="RECEIVED";error="";dateText=SimpleDateFormat("yyyy-MM-dd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date())},modifier=Modifier.weight(1f).heightIn(min=54.dp)){Icon(Icons.Default.SouthWest,null);Text(state.word("I received","مجھے ملے"))}
           }
           val entries=state.businessRecords.filter {it.kind=="PERSONAL_ENTRY" && it.party==person.id && !it.archived}.sortedByDescending{it.createdAt}
+          if (openedPersonId == person.id) LedgerPeriodActions(person.title, entries.map { entry ->
+            val payload = runCatching { org.json.JSONObject(entry.payload) }.getOrNull()
+            val amount = if (payload?.optString("direction") == "GAVE") -entry.amount else entry.amount
+            LedgerStatementLine(entry.createdAt, entry.title, amount)
+          }, state.businessProfile, state.currencySymbol, state.appLanguage == com.example.data.model.AppLanguage.URDU)
           if(openedPersonId==person.id) entries.groupBy{SimpleDateFormat("yyyy-MM-dd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(it.createdAt))}.forEach { (day,dayEntries)->
             Text(day,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
             dayEntries.forEach {entry->
               val ep=runCatching{org.json.JSONObject(entry.payload)}.getOrDefault(org.json.JSONObject());val gave=ep.optString("direction")=="GAVE"
               Column(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(state.word(if(gave)"Gave" else "Received",if(gave)"دیے" else "وصول")+" • "+state.money(entry.amount),fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold);Text(SimpleDateFormat("hh:mm a",Locale.getDefault()).format(Date(entry.createdAt)),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                val amount = if (gave) -entry.amount else entry.amount
+                val date = LedgerPeriods.date(entry.createdAt, "dd MMM yyyy • hh:mm a", state.appLanguage == com.example.data.model.AppLanguage.URDU)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                  Text(state.word(if (gave) "Money given" else "Money received", if (gave) "دی گئی رقم" else "وصول شدہ رقم"))
+                  Text(LedgerPeriods.signed(amount, state.currencySymbol), color = ledgerAmountColor(amount))
+                }
+                Text(date, style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = {
+                  val details = listOf(state.businessProfile.businessName, person.title, date, entry.title,
+                    LedgerPeriods.signed(amount, state.currencySymbol)).filter(String::isNotBlank).joinToString("\n")
+                  ThermalReceiptImage.shareKhataStatement(context, state.word("Khata receipt", "کھاتے کی رسید"), details, state.businessProfile)
+                }) { Text(state.word("Share receipt", "رسید شیئر کریں")) }
                 if(entry.title.isNotBlank())Text(entry.title,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 val attachment=ep.optString("attachmentUri","");if(attachment.isNotBlank())AsyncImage(model=attachment,contentDescription=state.word("Transaction attachment","لین دین کی منسلک تصویر"),contentScale=ContentScale.Fit,modifier=Modifier.fillMaxWidth().heightIn(max=160.dp))
               }

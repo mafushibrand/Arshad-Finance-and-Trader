@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -104,6 +107,7 @@ fun LegacyAddEditInvoiceDialog(
 ) {
   val context = LocalContext.current
   val isEditing = editingInvoice != null
+  fun t(en: String, ur: String) = if (appLanguage == com.example.data.model.AppLanguage.URDU) ur else en
   var savingInvoice by remember { mutableStateOf(false) }
   val dateNow = SimpleDateFormat("dd-MMM-yyyy", Locale.getDefault()).format(Date())
 
@@ -202,7 +206,7 @@ fun LegacyAddEditInvoiceDialog(
         .fillMaxWidth(0.96f)
         .clip(RoundedCornerShape(24.dp))
         .testTag("add_edit_invoice_dialog"),
-      colors = CardDefaults.cardColors(containerColor = Color.White),
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
       elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
       Column(
@@ -216,7 +220,7 @@ fun LegacyAddEditInvoiceDialog(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Box(
               modifier = Modifier
                 .size(42.dp)
@@ -229,10 +233,10 @@ fun LegacyAddEditInvoiceDialog(
             Spacer(modifier = Modifier.width(10.dp))
             Column {
               Text(
-                text = if (isEditing) "Edit Bill #${editingInvoice!!.invoiceNumber}" else "New Customer Bill (نیا بل بنائیں)",
+                text = if (isEditing) t("Edit bill", "بل تبدیل کریں") + " #${editingInvoice!!.invoiceNumber}" else t("New customer bill", "گاہک کا نیا بل"),
                 style = MaterialTheme.typography.titleMedium.copy(
                   fontWeight = FontWeight.Bold,
-                  color = DeepNavyText
+                  color = MaterialTheme.colorScheme.onSurface
                 )
               )
               Text(
@@ -246,43 +250,23 @@ fun LegacyAddEditInvoiceDialog(
           }
         }
 
-        // 1.5 Quick Shop Branding Edit Banner
         Surface(
+          onClick = onOpenShopProfile,
+          modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("invoice_shop_details"),
           shape = RoundedCornerShape(10.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCBD5E1)),
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .clickable { onOpenShopProfile() }
+          color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Text("🏪", fontSize = 15.sp)
-              Spacer(modifier = Modifier.width(6.dp))
-              Text(
-                text = "Shop: ${businessProfile.businessName} (Ph: ${businessProfile.phone})",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-              )
+          Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 36.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Default.Storefront, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+              Text(businessProfile.businessName, maxLines = 2, style = MaterialTheme.typography.titleSmall)
+              if (businessProfile.phone.isNotBlank()) Text(businessProfile.phone, maxLines = 1,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(
-              text = "Edit Logo & Info ➔",
-              fontSize = 10.5.sp,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.primary
-            )
+            Icon(Icons.Default.Edit, t("Edit shop details", "دکان کی تفصیل تبدیل کریں"), Modifier.size(19.dp))
           }
         }
-
-        HorizontalDivider(color = Color(0xFFE2E8F0))
-        Spacer(modifier = Modifier.height(8.dp))
 
         // Scrollable Body
         LazyColumn(
@@ -311,7 +295,7 @@ fun LegacyAddEditInvoiceDialog(
                   value = if (selectedCustomerId > 0L) customerName else "Pick Saved Customer (or enter new below)...",
                   onValueChange = {},
                   readOnly = true,
-                  label = { Text("Select Customer from Khata / Records") },
+                  label = { Text(t("Choose a customer from Khata", "کھاتے سے گاہک منتخب کریں")) },
                   trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = customerDropdownExpanded) },
                   textStyle = InputFieldStyles.textStyle,
                   colors = InputFieldStyles.colors(),
@@ -380,7 +364,7 @@ fun LegacyAddEditInvoiceDialog(
               OutlinedTextField(
                 value = customerPhone,
                 onValueChange = { customerPhone = it },
-                label = { Text("WhatsApp / Phone") },
+                label = { Text(t("Phone / WhatsApp", "فون / واٹس ایپ")) },
                 placeholder = { Text("0300-1234567") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 textStyle = InputFieldStyles.textStyle,
@@ -1065,133 +1049,37 @@ fun LegacyAddEditInvoiceDialog(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 4. Save & Share Action Buttons (WhatsApp, PDF, Image, Print, Save)
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-          // WhatsApp Share
-          Button(
-            onClick = {
-              if (customerName.isBlank()) {
-                Toast.makeText(context, "Please enter customer name", Toast.LENGTH_SHORT).show()
-                return@Button
-              }
-              if (billItems.isEmpty()) {
-                Toast.makeText(context, "Please add at least one item to bill", Toast.LENGTH_SHORT).show()
-                return@Button
-              }
-              val inv = buildInvoiceObject()
-              if (savingInvoice) return@Button
-              savingInvoice = true
-              onSaveInvoice(inv, billItems.toList(), syncWithInventory) { saved ->
-                savingInvoice = false
-                if (saved != null) {
-                  InvoicePrintExportUtils.shareInvoiceViaWhatsApp(context, saved, businessProfile, currencySymbol)
-                  onDismiss()
-                }
-              }
-            },
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
-            modifier = Modifier.weight(1f)
-          ) {
-            Icon(Icons.Default.Send, contentDescription = "WhatsApp", modifier = Modifier.size(15.dp))
-            Spacer(modifier = Modifier.width(3.dp))
-            Text("WhatsApp", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+        fun saveAndShare(afterSave: (Invoice) -> Unit = {}) {
+          if (savingInvoice) return
+          if (customerName.isBlank() || billItems.isEmpty()) {
+            val message = if (customerName.isBlank()) t("Enter the customer name.", "گاہک کا نام درج کریں۔")
+              else t("Add at least one item to the bill.", "بل میں کم از کم ایک آئٹم شامل کریں۔")
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            return
           }
-
-          // PDF Share
-          Button(
-            onClick = {
-              if (customerName.isBlank()) {
-                Toast.makeText(context, "Please enter customer name", Toast.LENGTH_SHORT).show()
-                return@Button
-              }
-              if (billItems.isEmpty()) {
-                Toast.makeText(context, "Please add at least one item to bill", Toast.LENGTH_SHORT).show()
-                return@Button
-              }
-              val inv = buildInvoiceObject()
-              if (savingInvoice) return@Button
-              savingInvoice = true
-              onSaveInvoice(inv, billItems.toList(), syncWithInventory) { saved ->
-                savingInvoice = false
-                if (saved != null) {
-                  InvoicePrintExportUtils.generateAndShareInvoicePdf(context, saved, businessProfile, currencySymbol)
-                  onDismiss()
-                }
-              }
-            },
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            modifier = Modifier.weight(1f)
-          ) {
-            Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF", modifier = Modifier.size(15.dp))
-            Spacer(modifier = Modifier.width(3.dp))
-            Text("PDF Bill", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+          savingInvoice = true
+          onSaveInvoice(buildInvoiceObject(), billItems.toList(), syncWithInventory) { saved ->
+            savingInvoice = false
+            if (saved != null) {
+              afterSave(saved)
+              onDismiss()
+            }
           }
-
-          // Image Share
-          Button(
-            onClick = {
-              if (customerName.isBlank()) {
-                Toast.makeText(context, "Please enter customer name", Toast.LENGTH_SHORT).show()
-                return@Button
-              }
-              if (billItems.isEmpty()) {
-                Toast.makeText(context, "Please add at least one item to bill", Toast.LENGTH_SHORT).show()
-                return@Button
-              }
-              val inv = buildInvoiceObject()
-              if (savingInvoice) return@Button
-              savingInvoice = true
-              onSaveInvoice(inv, billItems.toList(), syncWithInventory) { saved ->
-                savingInvoice = false
-                if (saved != null) {
-                  InvoicePrintExportUtils.generateAndShareInvoiceImage(context, saved, businessProfile, currencySymbol)
-                  onDismiss()
-                }
-              }
-            },
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
-            modifier = Modifier.weight(1f)
-          ) {
-            Icon(Icons.Default.Image, contentDescription = "Image", modifier = Modifier.size(15.dp))
-            Spacer(modifier = Modifier.width(3.dp))
-            Text("Image", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(enabled = !savingInvoice, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp), onClick = {
+              saveAndShare { InvoicePrintExportUtils.shareInvoiceViaWhatsApp(context, it, businessProfile, currencySymbol) }
+            }) { Text("WhatsApp", maxLines = 1) }
+            OutlinedButton(enabled = !savingInvoice, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp), onClick = {
+              saveAndShare { InvoicePrintExportUtils.generateAndShareInvoicePdf(context, it, businessProfile, currencySymbol) }
+            }) { Text("PDF", maxLines = 1) }
+            OutlinedButton(enabled = !savingInvoice, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp), onClick = {
+              saveAndShare { InvoicePrintExportUtils.generateAndShareInvoiceImage(context, it, businessProfile, currencySymbol) }
+            }) { Text(t("Image", "تصویر"), maxLines = 1) }
           }
-
-          // Save Only
-          Button(
-            onClick = {
-              if (customerName.isBlank()) {
-                Toast.makeText(context, "Please enter customer name", Toast.LENGTH_SHORT).show()
-                return@Button
-              }
-              if (billItems.isEmpty()) {
-                Toast.makeText(context, "Please add at least one item to bill", Toast.LENGTH_SHORT).show()
-                return@Button
-              }
-              val inv = buildInvoiceObject()
-              if (savingInvoice) return@Button
-              savingInvoice = true
-              onSaveInvoice(inv, billItems.toList(), syncWithInventory) { saved ->
-                savingInvoice = false
-                if (saved != null) {
-                  Toast.makeText(context, if (isEditing) "Bill updated successfully!" else "Bill saved successfully!", Toast.LENGTH_SHORT).show()
-                  onDismiss()
-                }
-              }
-            },
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            modifier = Modifier.weight(1.1f)
-          ) {
-            Icon(Icons.Default.Save, contentDescription = "Save", modifier = Modifier.size(15.dp))
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(if (isEditing) "Update" else "Save Bill", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+          Button(enabled = !savingInvoice, modifier = Modifier.fillMaxWidth(), onClick = { saveAndShare() }) {
+            Text(if (savingInvoice) t("Saving…", "محفوظ ہو رہا ہے…") else if (isEditing) t("Update bill", "بل اپڈیٹ کریں") else t("Save bill", "بل محفوظ کریں"))
           }
         }
       }

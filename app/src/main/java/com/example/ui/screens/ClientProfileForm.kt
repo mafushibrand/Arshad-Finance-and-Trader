@@ -27,8 +27,8 @@ internal fun ClientProfileForm(
   var city by remember(account) { mutableStateOf(account.cityRegion) }
   var invalid by remember { mutableStateOf(false) }
   val locked = account.identityLocked
-  Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(22.dp)
-    .testTag("client_profile_form"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)
+    .testTag("client_profile_form"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(if (onboarding) w("Set up your profile", "اپنی پروفائل بنائیں") else w("Client profile", "کلائنٹ پروفائل"),
       style = MaterialTheme.typography.headlineMedium)
     Text(if (locked) w("Name, mobile, email and CNIC are locked.", "نام، موبائل، ای میل اور شناختی کارڈ محفوظ ہیں اور تبدیل نہیں ہو سکتے۔")

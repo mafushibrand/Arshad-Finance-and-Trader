@@ -1,5 +1,6 @@
 package com.example.ui.dialogs
 
+import com.example.data.model.AppLanguage
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +52,12 @@ import com.example.ui.theme.EmeraldSuccess
 fun EmployeePermissionsDialog(
   currentPermissions: EmployeePermissions,
   onSavePermissions: (EmployeePermissions) -> Unit,
-  onDismiss: () -> Unit
+  onDismiss: () -> Unit,
+  appLanguage: AppLanguage = AppLanguage.ENGLISH
 ) {
   val context = LocalContext.current
+  val urdu = appLanguage == AppLanguage.URDU
+  fun t(en: String, ur: String) = if (urdu) ur else en
 
   var canAddProducts by remember { mutableStateOf(currentPermissions.canAddProducts) }
   var canUploadStock by remember { mutableStateOf(currentPermissions.canUploadStock) }
@@ -120,18 +124,19 @@ fun EmployeePermissionsDialog(
           }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(5.dp))
 
         Text(
-          text = "مالک یہاں سے ملازم کو مخصوص کاموں کی اجازت دے سکتا ہے۔ ملازم ماسٹر شاپ منافع اور بینک اکاؤنٹس کو کبھی نہیں دیکھ سکے گا۔",
+          text = t("Choose which actions staff can perform in this workspace.", "منتخب کریں کہ عملہ اس ورک اسپیس میں کون سے کام کر سکے گا۔"),
           fontSize = 11.sp,
           color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(5.dp))
 
         // 1. Add New Products
         PermissionSwitchRow(
+          urdu = urdu,
           title = "Add New Products",
           urduTitle = "سامان / نیا پراڈکٹ شامل کرنا",
           description = "Employee can add products to inventory list",
@@ -139,10 +144,11 @@ fun EmployeePermissionsDialog(
           onCheckedChange = { canAddProducts = it }
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 2.dp))
 
         // 2. Upload / Adjust Stock
         PermissionSwitchRow(
+          urdu = urdu,
           title = "Upload & Restock Inventory",
           urduTitle = "اسٹاک و گودام کا سامان داخل کرنا",
           description = "Employee can update quantities and stock balance",
@@ -150,10 +156,11 @@ fun EmployeePermissionsDialog(
           onCheckedChange = { canUploadStock = it }
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 2.dp))
 
         // 3. Generate POS Invoices
         PermissionSwitchRow(
+          urdu = urdu,
           title = "Generate POS Invoices & Bills",
           urduTitle = "کاؤنٹر پر بل اور رسید بنانا",
           description = "Employee can sell goods and print receipts",
@@ -161,10 +168,11 @@ fun EmployeePermissionsDialog(
           onCheckedChange = { canGenerateInvoice = it }
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 2.dp))
 
         // 4. Daily / Weekly Shift Closure Reports
         PermissionSwitchRow(
+          urdu = urdu,
           title = "Daily & Weekly Closure Report",
           urduTitle = "روزانہ اور ہفتہ وار شفٹ رپورٹ نکالنا",
           description = "Employee can generate sales summary to clear cash drawer",
@@ -172,10 +180,11 @@ fun EmployeePermissionsDialog(
           onCheckedChange = { canGenerateDailyWeeklyReport = it }
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 2.dp))
 
         // 5. Monthly Report Access (Owner configurable)
         PermissionSwitchRow(
+          urdu = urdu,
           title = "Monthly Full Financial Report",
           urduTitle = "ماہانہ مکمل رپورٹ نکالنے کی اجازت",
           description = "Owner can optionally unlock monthly sales closure for manager",
@@ -183,10 +192,11 @@ fun EmployeePermissionsDialog(
           onCheckedChange = { canGenerateMonthlyReport = it }
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 2.dp))
 
         // 6. Give Discounts
         PermissionSwitchRow(
+          urdu = urdu,
           title = "Give Discounts at POS",
           urduTitle = "بل بناتے وقت رعایت (ڈسکاؤنٹ) دینا",
           description = "Employee can apply custom discount % or flat PKR",
@@ -194,10 +204,11 @@ fun EmployeePermissionsDialog(
           onCheckedChange = { canGiveDiscounts = it }
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(vertical = 2.dp))
 
         // 7. View Net Profits (strictly owner by default)
         PermissionSwitchRow(
+          urdu = urdu,
           title = "View Shop Net Profits",
           urduTitle = "دکان کا کل منافع (پرافٹ) دیکھنا",
           description = "Warning: Exposes owner margins and net profit sheet",
@@ -240,6 +251,7 @@ fun EmployeePermissionsDialog(
 
 @Composable
 private fun PermissionSwitchRow(
+  urdu: Boolean,
   title: String,
   urduTitle: String,
   description: String,
@@ -253,18 +265,12 @@ private fun PermissionSwitchRow(
   ) {
     Column(modifier = Modifier.weight(1f)) {
       Text(
-        text = title,
+        text = if (urdu) urduTitle else title,
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface
       )
-      Text(
-        text = urduTitle,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary
-      )
-      Text(
+      if (!urdu) Text(
         text = description,
         fontSize = 10.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant

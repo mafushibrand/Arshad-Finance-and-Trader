@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.business.LedgerPeriods
+import com.example.ui.components.ledgerAmountColor
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -32,7 +34,8 @@ internal data class LedgerFilePreview(
 @Composable
 internal fun LedgerEntryCard(
   row: ArchivedLedgerRow, source: String, w: (String, String) -> String,
-  onEdit: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, onReceipt: (() -> Unit)? = null
+  onEdit: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, onReceipt: (() -> Unit)? = null,
+  currency: String = "Rs", urdu: Boolean = false
 ) {
   OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(
     containerColor = MaterialTheme.colorScheme.surface
@@ -46,12 +49,16 @@ internal fun LedgerEntryCard(
           if (row.party.isNotBlank()) Text(row.party, style = MaterialTheme.typography.bodySmall,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (row.amount.isNotBlank()) Text(row.amount, style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        val amount = LedgerPeriods.archiveAmount(row)
+        if (row.amount.isNotBlank()) Text(amount?.let { LedgerPeriods.signed(it, currency) } ?: row.amount,
+          style = MaterialTheme.typography.titleSmall, color = ledgerAmountColor(amount), fontWeight = FontWeight.SemiBold)
       }
-      val metadata = listOf(row.date, row.direction, source).filter(String::isNotBlank).joinToString("  •  ")
+      val date = LedgerPeriods.parseDate(row.date)?.let { LedgerPeriods.date(it, urdu = urdu) }
+        ?: row.date.ifBlank { w("Date missing", "تاریخ درج نہیں") }
+      val metadata = listOf(date, row.direction).filter(String::isNotBlank).joinToString("  •  ")
       if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+      if (source.isNotBlank()) Text(source, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
       if (onEdit != null || onDelete != null || onReceipt != null) {
         HorizontalDivider(Modifier.padding(top = 3.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

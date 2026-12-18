@@ -20,7 +20,7 @@ import java.util.Date
 import java.util.Locale
 
 data class BusinessProfile(
-  val businessName: String = "Arshad Finance & Traders",
+  val businessName: String = AppBrand.name,
   val ownerName: String = "",
   val phone: String = "",
   val address: String = "",

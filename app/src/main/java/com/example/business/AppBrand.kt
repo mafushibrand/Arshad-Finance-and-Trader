@@ -6,4 +6,10 @@ internal object AppBrand {
   const val developer = "Developed by Muhammad Arshad"
   const val contact = "+92 302 7761415"
   const val footer = "$developer  •  $contact"
+
+  fun workspaceName(value: String): String = when (value.trim().lowercase(java.util.Locale.ROOT)) {
+    "", "arshad finance & traders", "arshad finance and traders", "arshad finance and trader",
+    "arshad finance and digital shop solution" -> name
+    else -> value.trim()
+  }
 }

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.business.LedgerPeriods
+import com.example.ui.components.LedgerPeriodActions
+import com.example.ui.components.LedgerStatementLine
 import com.example.business.isServiceItem
 import com.example.business.saleUnit
 import com.example.ui.components.studioTypesLabel
@@ -177,9 +180,16 @@ private fun PosToolsDashboard(
         state.cartItems.forEach { (id,qty) -> val product=state.posCatalogItems.firstOrNull{it.id==id};if(product!=null) ListTile(product.name,"$qty ${product.unit}",Icons.Default.Inventory2,state.money(product.salePrice*qty)) }
         Metric(state.word("Current bill total","موجودہ بل کا ٹوٹل"),state.money(state.cartSubtotal))
         Text(state.word("Recent completed sales","حالیہ مکمل فروخت"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+        val urdu = state.appLanguage == AppLanguage.URDU
+        LedgerPeriodActions(state.word("POS collections", "پی او ایس وصولی"), state.invoices.map { invoice ->
+          LedgerStatementLine(invoice.dateMillis, "${invoice.customerName} · ${invoice.invoiceNumber}",
+            invoice.amountPaid.takeUnless { invoice.paymentStatus.equals("PENDING_APPROVAL", true) })
+        }, state.businessProfile, state.currencySymbol, urdu)
         if(state.invoices.isEmpty()) EmptyList(state.word("No completed sales yet","ابھی کوئی مکمل فروخت نہیں"),state.word("Completed POS invoices will appear here.","مکمل پی او ایس انوائس یہاں نظر آئیں گی۔"),Icons.Default.ReceiptLong)
         state.invoices.sortedByDescending{it.dateMillis}.take(20).forEach { invoice ->
-          ListTile(invoice.invoiceNumber,invoice.customerName+" • "+invoice.paymentStatus,Icons.Default.ReceiptLong,state.money(invoice.netTotal()),click={selectedInvoice=invoice})
+          ListTile(invoice.invoiceNumber, listOf(invoice.customerName, LedgerPeriods.date(invoice.dateMillis, urdu = urdu),
+            state.word("Total", "کل") + " " + state.money(invoice.netTotal())).joinToString(" • "),
+            Icons.Default.ReceiptLong, LedgerPeriods.signed(invoice.amountPaid, state.currencySymbol), click = { selectedInvoice = invoice })
         }
         Text(state.word("Held bills","محفوظ بل"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         if(resumeMessage.isNotBlank()) Text(resumeMessage,color=MaterialTheme.colorScheme.primary)

@@ -95,7 +95,15 @@ fun FinanceApp(
   onThemeSelected:(String)->Unit={},
   modifier: Modifier = Modifier
 ) {
-  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val storedState by viewModel.uiState.collectAsStateWithLifecycle()
+  val uiState = remember(storedState) {
+    storedState.copy(
+      businessProfile = storedState.businessProfile.copy(
+        businessName = com.example.business.AppBrand.workspaceName(storedState.businessProfile.businessName)),
+      userAccount = storedState.userAccount.copy(
+        shopName = com.example.business.AppBrand.workspaceName(storedState.userAccount.shopName))
+    )
+  }
   var selectedCashAccount by remember { mutableStateOf("") }
   var backupDialog by remember { mutableStateOf(false) }
   var businessBuilder by remember { mutableStateOf(false) }
@@ -121,6 +129,17 @@ fun FinanceApp(
   val openFreeKhata: () -> Unit = { showFeatureTour = false; closePlans(); viewModel.continueWithFreeKhata() }
   val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
   CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
+    if (uiState.showAuthDialog) AuthDialog(
+      currentAccount = uiState.userAccount, appLanguage = uiState.appLanguage,
+      onDismiss = viewModel::closeAuthDialog,
+      onContinue = {
+        val account = uiState.userAccount
+        if (!account.isLoggedIn) viewModel.loginUser(account.mobileNumber, account.shopName, account.ownerName, account.cityRegion)
+        viewModel.closeAuthDialog()
+      },
+      onProfile = { viewModel.closeAuthDialog(); openClientProfile() },
+      onRecovery = { viewModel.closeAuthDialog(); openBackup() }
+    )
     if (backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
       viewModel::exportBusinessBackup, viewModel::restoreBusinessBackup, { backupDialog = false },
       workspace = com.example.ui.dialogs.WorkspaceRecordSummary.from(uiState))
@@ -254,6 +273,7 @@ fun FinanceApp(
         onCancelBusinessSetup = { businessSetup = false },
         onSaveClientProfile = { viewModel.saveClientProfile(it, openWorkspace = true).also { saved -> if (saved) businessSetup = true } },
         onUseFree = openFreeKhata,
+        onOpenAccount = viewModel::openAuthDialog,
         onOpenDeveloperSignIn = openDeveloperSignIn,
         onOpenPlans = viewModel::openTrialLockDialog,
         onDeveloperSignIn = { viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE) }
@@ -289,7 +309,9 @@ fun FinanceApp(
             onToggleLanguage = { viewModel.toggleLanguage() },
             onTrialAlertClick = { viewModel.openTrialLockDialog() },
             onAuthClick = { viewModel.openAuthDialog() },
-            businessName = uiState.businessProfile.businessName,
+            businessName = uiState.businessProfile.businessName.takeUnless {
+              com.example.business.AppBrand.workspaceName(it) == com.example.business.AppBrand.name
+            } ?: if (uiState.appLanguage == AppLanguage.URDU) "کاروباری مرکز" else "Business workspace",
             showSubscriptionAccess = false,
             businessLogoUri = uiState.businessProfile.logoImageUri
           )
@@ -794,6 +816,7 @@ fun FinanceApp(
     if (uiState.showEmployeePermissionsDialog) {
       EmployeePermissionsDialog(
         currentPermissions = uiState.employeePermissions,
+        appLanguage = uiState.appLanguage,
         onSavePermissions = { perms -> viewModel.updateEmployeePermissions(perms) },
         onDismiss = { viewModel.closeEmployeePermissionsDialog() }
       )
@@ -806,15 +829,6 @@ fun FinanceApp(
         onApprove = { invoice -> viewModel.approveScreenshotInvoice(invoice) },
         onReject = { invoice -> viewModel.rejectScreenshotInvoice(invoice) },
         onDismiss = { viewModel.closePendingScreenshotDialog() }
-      )
-    }
-
-    if (uiState.showAuthDialog) {
-      AuthDialog(
-        currentAccount = uiState.userAccount,
-        appLanguage = uiState.appLanguage,
-        onDismiss = { viewModel.closeAuthDialog() },
-        onLoginSuccess = { mob, shop, reg -> viewModel.loginUser(mob, shop, reg) }
       )
     }
 

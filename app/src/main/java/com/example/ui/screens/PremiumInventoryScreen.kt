@@ -49,7 +49,7 @@ internal fun PremiumPage(title: String, subtitle: String, icon: ImageVector,
   modifier: Modifier = Modifier, action: String = "", onAction: () -> Unit = {},
   footer: @Composable () -> Unit = {}, body: LazyListScope.() -> Unit) {
   Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
       Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) { Icon(icon, null, Modifier.padding(12.dp).size(24.dp), tint = MaterialTheme.colorScheme.primary) }
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
@@ -58,8 +58,8 @@ internal fun PremiumPage(title: String, subtitle: String, icon: ImageVector,
       }
       if (action.isNotEmpty()) FilledTonalIconButton(onClick = onAction) { Icon(if (action.contains("export", true) || action.contains("download", true)) Icons.Default.FileDownload else Icons.Default.Add, action) }
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("premium-page-list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp), content = body)
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("premium-page-list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp), content = body)
     footer()
   }
 }

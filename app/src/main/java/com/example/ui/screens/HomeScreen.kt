@@ -95,7 +95,7 @@ fun HomeScreen(
 ) {
   val isUrdu = uiState.appLanguage == AppLanguage.URDU
   val currency = uiState.currencySymbol
-  val businessName = uiState.businessProfile.businessName.ifBlank { "Arshad Finance & Traders" }
+  val businessName = com.example.business.AppBrand.workspaceName(uiState.businessProfile.businessName)
   val invoices = uiState.invoices
   val customers = uiState.customers
   val inventoryItems = uiState.inventoryItems
@@ -195,9 +195,8 @@ fun HomeScreen(
       .background(MaterialTheme.colorScheme.background)
       .padding(horizontal = 14.dp),
     contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 120.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp)
+    verticalArrangement = Arrangement.spacedBy(10.dp)
   ) {
-    item { Spacer(modifier = Modifier.height(2.dp)) }
 
     // 1. Balance Hero Card (Total Balance)
     item {
@@ -1051,7 +1050,7 @@ fun HomeScreen(
       }
     }
 
-    item { Spacer(modifier = Modifier.height(70.dp)) }
+    item { Spacer(modifier = Modifier.height(10.dp)) }
   }
 }
 

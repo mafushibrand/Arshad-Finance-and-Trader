@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.business.LedgerPeriods
+import com.example.ui.components.LedgerPeriodActions
+import com.example.ui.components.LedgerStatementLine
+import com.example.ui.components.ledgerAmountColor
 import com.example.business.PaymentPromise
 import com.example.ui.components.PaymentPromiseField
 import com.example.ui.components.PaymentReminderActions
@@ -139,8 +143,8 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       }
       item {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-          Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(horizontal=9.dp,vertical=10.dp)) { Text(text("Cash In","وصولی"),color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium); Text(state.money(received),color=MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
-          Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) { Column(Modifier.padding(12.dp)) { Text(text("Cash Out","ادائیگی"),color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium); Text(state.money(paid),color=MaterialTheme.colorScheme.onSecondaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+          Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(horizontal=9.dp,vertical=10.dp)) { Text(text("Cash In","وصولی"),color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium); Text(LedgerPeriods.signed(received, state.currencySymbol),color=MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+          Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) { Column(Modifier.padding(12.dp)) { Text(text("Cash Out","ادائیگی"),color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium); Text(LedgerPeriods.signed(-paid, state.currencySymbol),color=MaterialTheme.colorScheme.onSecondaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
           Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=if(due>0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(12.dp)) { Text(if(due>0) text("Pending","بقایا") else text("Clear","صاف"),color=if(due>0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium); Text(state.money(kotlin.math.abs(due)),color=if(due>0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
         }
       }
@@ -176,13 +180,19 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
         PaymentReminderActions(selectedRoznamchaParty, currentDue, state.currencySymbol, state.businessProfile,
           urdu, promise, masterData.optString("email"), masterData.optString("phone"), supplier = !isClient)
       }
+      item {
+        LedgerPeriodActions(selectedRoznamchaParty, history.map {
+          LedgerStatementLine(it.dateMillis, it.note.ifBlank { it.title },
+            if (it.type == TransactionType.INCOME) it.amount else -it.amount)
+        }, state.businessProfile, state.currencySymbol, urdu)
+      }
       if(history.isEmpty()) item { EmptyList(text("No transactions yet","ابھی کوئی لین دین نہیں"),text("Entries for this party will appear here.","اس پارٹی کے اندراجات یہاں نظر آئیں گے۔"),Icons.Default.ReceiptLong) }
       items(history.sortedByDescending { it.dateMillis },key={"ledger-${it.id}"}) { tx ->
         val incoming=tx.type==TransactionType.INCOME
         val stamp=SimpleDateFormat("dd MMM yyyy • hh:mm a",Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(tx.dateMillis))
         fun shareReceipt(pdf: Boolean) {
                 val receiptRef="RZ-"+SimpleDateFormat("yyMMdd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(tx.dateMillis))+"-"+tx.id.toString().padStart(4,'0')
-                ThermalReceiptImage.shareSingleTransactionReceipt(context=receiptContext,title=text("Roznamcha Receipt","روزنامچہ رسید"),businessName=state.businessProfile.businessName,receiptRef=receiptRef,partyLabel=text("Party","پارٹی"),partyName=selectedRoznamchaParty,transactionLabel=text("Entry","اندراج"),transactionValue=if(incoming) text("Cash received","نقد وصولی") else text("Cash paid","نقد ادائیگی"),amountLabel=text("Amount","رقم"),amount=state.money(tx.amount),dateLabel=text("Date & time","تاریخ اور وقت"),date=stamp,accountLabel=text("Account","اکاؤنٹ"),account=tx.accountName,detailsLabel=text("Description","تفصیل"),details=listOfNotNull(tx.note.takeIf(String::isNotBlank),
+                ThermalReceiptImage.shareSingleTransactionReceipt(context=receiptContext,title=text("Roznamcha Receipt","روزنامچہ رسید"),businessName=state.businessProfile.businessName,receiptRef=receiptRef,partyLabel=text("Party","پارٹی"),partyName=selectedRoznamchaParty,transactionLabel=text("Entry","اندراج"),transactionValue=if(incoming) text("Cash received","نقد وصولی") else text("Cash paid","نقد ادائیگی"),amountLabel=text("Amount","رقم"),amount=LedgerPeriods.signed(if (incoming) tx.amount else -tx.amount, state.currencySymbol),dateLabel=text("Date & time","تاریخ اور وقت"),date=stamp,accountLabel=text("Account","اکاؤنٹ"),account=tx.accountName,detailsLabel=text("Description","تفصیل"),details=listOfNotNull(tx.note.takeIf(String::isNotBlank),
                   promise?.takeIf { currentDue > .000001 && (if (isClient) !incoming else incoming) }?.let { PaymentPromise.label(it, urdu) }).joinToString("\n"),
                   stamp=if ((if (isClient) !incoming else incoming) && currentDue > .000001) "DUE" else "PAID",profile=state.businessProfile,pdf=pdf)
         }
@@ -190,7 +200,8 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
           Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
               Column(Modifier.weight(1f)) { Text(if(incoming) text("CASH IN • RECEIVED","نقد وصولی") else text("CASH OUT • PAID","نقد ادائیگی"),fontWeight=FontWeight.Bold,color=if(incoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary);Text(stamp,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-              Text((if(incoming) "+ " else "− ")+state.money(tx.amount),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=if(incoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
+              Text(LedgerPeriods.signed(if (incoming) tx.amount else -tx.amount, state.currencySymbol),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ledgerAmountColor(if (incoming) tx.amount else -tx.amount))
             }
             Text(text("Account: ","اکاؤنٹ: ")+tx.accountName,style=MaterialTheme.typography.bodySmall)
             if(tx.note.isNotBlank()) Text(tx.note,style=MaterialTheme.typography.bodyMedium)
@@ -253,11 +264,15 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
               if(rangeStartMillis!=null || rangeEndMillis!=null) IconButton(onClick={rangeStartMillis=null;rangeEndMillis=null}){Icon(Icons.Default.Close,text("Clear date filter","تاریخ فلٹر صاف کریں"))}
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-              Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(horizontal=9.dp,vertical=10.dp)) { Text(text("Cash In","وصولی"),color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(state.money(cashIn),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
-              Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) { Column(Modifier.padding(13.dp)) { Text(text("Cash Out","ادائیگی"),color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(state.money(cashOut),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+              Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(horizontal=9.dp,vertical=10.dp)) { Text(text("Cash In","وصولی"),color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(LedgerPeriods.signed(cashIn, state.currencySymbol),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+              Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) { Column(Modifier.padding(13.dp)) { Text(text("Cash Out","ادائیگی"),color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(LedgerPeriods.signed(-cashOut, state.currencySymbol),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
               val pendingTotal=partyMasters.sumOf { master -> val history=all.filter { it.paymentMethod=="ROZNAMCHA_PARTY:${master.id}" || (it.paymentMethod.isBlank() && it.recipientInfo.equals(master.title,true)) };val d=runCatching{JSONObject(master.payload)}.getOrDefault(JSONObject());val inc=history.filter{it.type==TransactionType.INCOME}.sumOf{it.amount};val out=history.filter{it.type==TransactionType.EXPENSE}.sumOf{it.amount};maxOf(0.0,if(d.optString("type").equals("CLIENT",true)) out-inc else inc-out) }
               Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.tertiaryContainer)) { Column(Modifier.padding(13.dp)) { Text(text("Pending","بقایا"),color=MaterialTheme.colorScheme.onTertiaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(state.money(pendingTotal),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onTertiaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
             }
+            LedgerPeriodActions(text("Roznamcha", "روزنامچہ"), all.map {
+              LedgerStatementLine(it.dateMillis, listOf(it.recipientInfo, it.note.ifBlank { it.title }).filter(String::isNotBlank).joinToString(" · "),
+                if (it.type == TransactionType.INCOME) it.amount else -it.amount)
+            }, state.businessProfile, state.currencySymbol, urdu)
             Text(text("Party accounts","پارٹیوں کے کھاتے"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
           }
         }

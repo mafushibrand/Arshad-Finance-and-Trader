@@ -61,6 +61,8 @@ class AccessDesignTest {
    compose.onNodeWithTag("customer_payment_checkout").performScrollTo().performClick()
    compose.onNodeWithText("PKR 300").assertIsDisplayed()
    compose.onNodeWithText("Monthly Business plan").assertIsDisplayed()
+   compose.onNodeWithTag("pick_payment_receipt").assertExists()
+   compose.onNodeWithTag("checkout_signed_activation").assertExists()
    compose.onNodeWithText("Send proof for verification").assertDoesNotExist()
    compose.onNodeWithText("Developer sign-in").assertDoesNotExist()
  }

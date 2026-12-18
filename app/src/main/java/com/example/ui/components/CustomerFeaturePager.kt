@@ -38,10 +38,10 @@ import com.example.business.AppBrand
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val tourInk = Color(0xFF102828)
-private val tourCream = Color(0xFFF7F5EF)
-private val tourAccent = Color(0xFF286653)
-private val tourMint = Color(0xFFE2EFE8)
+private val tourInk: Color @Composable get() = MaterialTheme.colorScheme.onBackground
+private val tourCream: Color @Composable get() = MaterialTheme.colorScheme.background
+private val tourAccent: Color @Composable get() = MaterialTheme.colorScheme.primary
+private val tourMint: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
 internal const val TOUR_INTERVAL = 5500L
 
 internal fun nextTourPage(index: Int, count: Int): Int = if (count <= 1) 0 else (index + 1) % count
@@ -55,7 +55,8 @@ internal fun CustomerFeatureTour(
   onBusiness: (() -> Unit)? = null,
   onVerifyDeveloper: (() -> Unit)? = null,
   onDeveloperSignIn: (() -> Unit)? = null,
-  onLanguage: (() -> Unit)? = null
+  onLanguage: (() -> Unit)? = null,
+  onAccount: (() -> Unit)? = null
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
   val context = LocalContext.current
@@ -74,23 +75,18 @@ internal fun CustomerFeatureTour(
   }
   BackHandler(enabled = onClose != null) { onClose?.invoke() }
   Column(Modifier.fillMaxSize().background(tourCream).testTag("feature_tour_screen")) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp),
+      horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+      if (onAccount != null) TextButton(onClick = onAccount) { Text(w("Account", "اکاؤنٹ"), color = tourInk) }
+      if (onClose != null) IconButton(onClick = onClose) {
+        Icon(Icons.Default.Close, w("Close tour", "تعارف بند کریں"), tint = tourInk)
+      } else if (onLanguage != null) TextButton(onClick = onLanguage) {
+        Text(w("اردو", "English"), color = tourInk)
+      }
+    }
     Box(Modifier.weight(1f).fillMaxWidth()) {
       if (items.isNotEmpty()) HorizontalPager(pager, modifier = Modifier.matchParentSize().testTag("customer_features"),
         key = { items[it].id }) { index -> TourArtwork(items[index], urdu, Modifier.fillMaxSize()) }
-      else Box(Modifier.matchParentSize().background(tourCream), contentAlignment = Alignment.Center) {
-        Text(AppBrand.name, color = tourInk, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-      }
-      Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 15.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = tourInk) {
-          Text(AppBrand.name, Modifier.padding(horizontal = 12.dp, vertical = 7.dp).testTag("tour_app_brand"),
-            color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-        }
-        if (onClose != null || onLanguage != null) Surface(shape = RoundedCornerShape(50), color = tourInk) {
-          if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Default.Close, w("Close tour", "تعارف بند کریں"), tint = Color.White) }
-          else TextButton(onClick = { onLanguage?.invoke() }) { Text(w("اردو", "English"), color = Color.White) }
-        }
-      }
     }
     Surface(color = tourCream, contentColor = tourInk) {
       Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 6.dp)) {
@@ -120,7 +116,7 @@ internal fun CustomerFeatureTour(
         }
         val primary = onBusiness ?: onVerifyDeveloper ?: onFree
         if (primary != null) Button(onClick = primary,
-          colors = ButtonDefaults.buttonColors(containerColor = tourInk, contentColor = Color.White),
+          colors = ButtonDefaults.buttonColors(containerColor = tourAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(if (primary === onFree) "tour_open_free_khata" else "tour_start_workspace")) {
           Text(when {
             onBusiness != null -> w("Set up my business", "اپنا کاروبار شروع کریں")
@@ -142,6 +138,8 @@ internal fun CustomerFeatureTour(
         if (onVerifyDeveloper != null && onBusiness != null) TextButton(onClick = onVerifyDeveloper, modifier = Modifier.fillMaxWidth()) {
           Text(w("Developer sign-in", "ڈیولپر سائن اِن"), color = tourInk)
         }
+        Text(AppBrand.name, Modifier.fillMaxWidth().testTag("tour_app_brand"), textAlign = TextAlign.Center,
+          color = tourInk, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
         Text(AppBrand.footer, Modifier.fillMaxWidth().testTag("tour_developer_footer"), textAlign = TextAlign.Center,
           color = tourInk.copy(alpha = .86f), style = MaterialTheme.typography.labelSmall)
       }
@@ -205,11 +203,10 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
       benefit(Icons.Default.ReceiptLong, "Receipts", "رسیدیں", "Share a dated payment record", "تاریخ کے ساتھ رسید بھیجیں"))
     else -> emptyList()
   }
-  BoxWithConstraints(modifier.background(tourCream).statusBarsPadding().padding(top = 61.dp)) {
-    val availableHeight = maxHeight
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = availableHeight)
-      .padding(horizontal = 20.dp, vertical = 15.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+  Box(modifier.background(tourCream)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+      .padding(horizontal = 16.dp, vertical = 5.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title.isNotBlank()) Text(title, color = tourInk,
           style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -233,10 +230,11 @@ private data class TourBenefit(val icon: androidx.compose.ui.graphics.vector.Ima
 @Composable
 private fun TourBenefitDiagram(hub: androidx.compose.ui.graphics.vector.ImageVector, benefits: List<TourBenefit>) {
   val split = (benefits.size + 1) / 2
+  val branchInk = tourAccent
   Row(Modifier.fillMaxWidth().testTag("tour_feature_diagram").drawBehind {
     val center = Offset(size.width / 2, size.height / 2)
     val branchOffset = 48.dp.toPx().coerceAtMost(size.width / 3)
-    val lineColor = tourAccent.copy(alpha = .45f)
+    val lineColor = branchInk.copy(alpha = .45f)
     listOf(-1 to split, 1 to benefits.size - split).forEach { (direction, count) ->
       repeat(count) { index ->
         val x = center.x + direction * branchOffset
@@ -246,7 +244,7 @@ private fun TourBenefitDiagram(hub: androidx.compose.ui.graphics.vector.ImageVec
           cubicTo(center.x + direction * branchOffset * .62f, center.y, center.x + direction * branchOffset * .5f, y, x, y)
         }
         drawPath(branch, color = lineColor, style = Stroke(1.3.dp.toPx()))
-        drawCircle(tourAccent, radius = 2.2.dp.toPx(), center = Offset(x, y))
+        drawCircle(branchInk, radius = 2.2.dp.toPx(), center = Offset(x, y))
       }
     }
   }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -255,7 +253,7 @@ private fun TourBenefitDiagram(hub: androidx.compose.ui.graphics.vector.ImageVec
     }
     Surface(shape = CircleShape, color = tourMint, border = androidx.compose.foundation.BorderStroke(1.dp, tourAccent.copy(alpha = .45f))) {
       Box(Modifier.size(65.dp), contentAlignment = Alignment.Center) {
-        Surface(shape = CircleShape, color = tourAccent, contentColor = Color.White) {
+        Surface(shape = CircleShape, color = tourAccent, contentColor = MaterialTheme.colorScheme.onPrimary) {
           Box(Modifier.size(49.dp), contentAlignment = Alignment.Center) { Icon(hub, null, Modifier.size(27.dp)) }
         }
       }
@@ -268,7 +266,7 @@ private fun TourBenefitDiagram(hub: androidx.compose.ui.graphics.vector.ImageVec
 
 @Composable
 private fun TourBenefitCard(benefit: TourBenefit) {
-  Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = Color.White, contentColor = tourInk) {
+  Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
     Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Surface(shape = CircleShape, color = tourMint, contentColor = tourAccent) {
         Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { Icon(benefit.icon, null, Modifier.size(16.dp)) }
@@ -286,14 +284,14 @@ private fun TourFeaturePreview(id: String, urdu: Boolean) {
   val panel = Modifier.fillMaxWidth().testTag("tour_preview_" + id.removePrefix("tour-"))
   if (id == "tour-studio") {
     Row(panel, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Surface(Modifier.weight(1f).height(86.dp), shape = shape, color = tourInk, contentColor = Color.White) {
+      Surface(Modifier.weight(1f).height(86.dp), shape = shape, color = tourAccent, contentColor = MaterialTheme.colorScheme.onPrimary) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.Center) {
-          Icon(Icons.Default.Badge, null, Modifier.size(18.dp), tint = Color(0xFFB5DEC9))
+          Icon(Icons.Default.Badge, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
           Spacer(Modifier.height(5.dp))
           Text(AppBrand.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         }
       }
-      Surface(Modifier.weight(1f).height(86.dp), shape = shape, color = Color.White, contentColor = tourInk) {
+      Surface(Modifier.weight(1f).height(86.dp), shape = shape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
           Text(w("Invoice", "انوائس"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
           listOf(.9f, .7f, .8f).forEach { fraction ->
@@ -314,10 +312,25 @@ private fun TourFeaturePreview(id: String, urdu: Boolean) {
     "tour-import" -> Icons.Default.ImportExport
     else -> Icons.Default.Shield
   }
-  Surface(panel, shape = shape, color = Color.White, contentColor = tourInk) {
+  Surface(panel, shape = shape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
     Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-      Surface(shape = RoundedCornerShape(12.dp), color = tourMint, contentColor = tourAccent) {
-        Box(Modifier.size(43.dp), contentAlignment = Alignment.Center) { Icon(exampleIcon, null, Modifier.size(24.dp)) }
+      if (id == "tour-sales") {
+        Image(painterResource(R.drawable.af_demo_grocery), null, Modifier.size(70.dp).clip(RoundedCornerShape(10.dp)),
+          contentScale = ContentScale.Crop)
+      } else {
+        val outline = tourAccent.copy(alpha = .35f)
+        val paper = MaterialTheme.colorScheme.surface
+        Box(Modifier.size(70.dp).clip(RoundedCornerShape(15.dp)).background(tourMint).drawBehind {
+          val w = size.width
+          val h = size.height
+          val rounded = androidx.compose.ui.geometry.CornerRadius(w * .09f)
+          drawRoundRect(color = outline, topLeft = Offset(w * .23f, h * .14f),
+            size = androidx.compose.ui.geometry.Size(w * .55f, h * .62f), cornerRadius = rounded)
+          drawRoundRect(color = paper, topLeft = Offset(w * .16f, h * .22f),
+            size = androidx.compose.ui.geometry.Size(w * .56f, h * .63f), cornerRadius = rounded)
+        }, contentAlignment = Alignment.Center) {
+          Icon(exampleIcon, null, Modifier.offset(x = (-3).dp, y = 3.dp).size(25.dp), tint = tourAccent)
+        }
       }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (id == "tour-reports" || id == "tour-budget") {
@@ -378,7 +391,7 @@ private fun DigitalShopPreview(services: Boolean, urdu: Boolean, modifier: Modif
       cards.chunked(2).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           row.forEach { (image, label, category) ->
-            Surface(Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = Color.White, contentColor = tourInk) {
+            Surface(Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
               Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Image(painterResource(image), null, Modifier.fillMaxWidth().height(83.dp).clip(RoundedCornerShape(9.dp)),
                   contentScale = ContentScale.Crop)

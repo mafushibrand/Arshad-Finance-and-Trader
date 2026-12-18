@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import com.example.business.AppBrand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -76,7 +75,7 @@ fun HomePromoBannerSlider(
           Box(Modifier.fillMaxWidth().height(imageHeight)) {
             AsyncImage(model = if (image.isNotBlank()) image else demo,
               contentDescription = title.ifBlank { if (isUrdu) "تشہیری تصویر" else "Promotional image" },
-              modifier = Modifier.fillMaxSize().padding(8.dp).testTag("home_promo_artwork"),
+              modifier = Modifier.fillMaxSize().testTag("home_promo_artwork"),
               contentScale = homeBannerContentScale)
             if (hasText) {
               Box(Modifier.matchParentSize().background(
@@ -101,11 +100,7 @@ fun HomePromoBannerSlider(
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
             }
           }
-          Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(AppBrand.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-            Text(AppBrand.footer, style = MaterialTheme.typography.labelSmall)
-          }
+
         }
       }
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

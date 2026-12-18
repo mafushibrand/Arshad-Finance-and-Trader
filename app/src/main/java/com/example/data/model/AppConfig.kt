@@ -29,7 +29,7 @@ enum class AppLanguage {
 
 data class UserAccount(
   val mobileNumber: String = "",
-  val shopName: String = "Arshad Finance & Traders",
+  val shopName: String = com.example.business.AppBrand.name,
   val ownerName: String = "",
   val email: String = "",
   val cityRegion: String = "",

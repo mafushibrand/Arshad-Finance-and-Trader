@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.business.LedgerPeriods
+import com.example.ui.components.LedgerPeriodActions
+import com.example.ui.components.LedgerStatementLine
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -61,6 +64,7 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
   }
   var draft by remember { mutableStateOf<LedgerArchiveDraft?>(null) }
   var query by rememberSaveable { mutableStateOf("") }
+  var yearly by rememberSaveable { mutableStateOf(false) }
   var showSources by rememberSaveable { mutableStateOf(false) }
   var busy by remember { mutableStateOf(false) }
   var preview by remember { mutableStateOf<LedgerFilePreview?>(null) }
@@ -128,10 +132,12 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
       if (error == null) { editingEntry = null; deletingEntry = null }
     }
   }
-  val exportRows = remember(entries, urdu) {
+  val exportRows = remember(entries, urdu, state.currencySymbol) {
     listOf(listOf(w("Name", "نام"), w("Item", "تفصیل"), w("Date", "تاریخ"),
       w("Amount", "رقم"), w("Type", "قسم"), w("Source", "اصل فائل"))) + entries.map {
-      listOf(it.row.party, it.row.item, it.row.date, it.row.amount, it.row.direction, it.source.title)
+      val date = LedgerPeriods.parseDate(it.row.date)?.let { d -> LedgerPeriods.date(d, urdu = urdu) } ?: it.row.date
+      val amount = LedgerPeriods.archiveAmount(it.row)?.let { n -> LedgerPeriods.signed(n, state.currencySymbol) } ?: it.row.amount
+      listOf(it.row.party, it.row.item, date, amount, it.row.direction, it.source.title)
     }
   }
   fun prepareExport(format: LedgerArchiveFormat, single: PickedLedgerArchive? = null) {
@@ -226,7 +232,7 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
           preview = null
         } else prepareExport(LedgerArchiveFormat.ORIGINALS, PickedLedgerArchive(shown.name, shown.mime, shown.file))
       }
-    }, onShare = if (!shown.temporary || shown.mime != "image/png") null else {
+    }, onShare = if (!shown.temporary || shown.mime !in setOf("image/png", "application/pdf")) null else {
       {
         runCatching {
           val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", shown.file)
@@ -339,6 +345,10 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
     } else {
       item {
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(w("Find name or item", "نام یا سامان تلاش کریں")) })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FilterChip(!yearly, { yearly = false }, { Text(w("By month", "ماہ وار")) })
+          FilterChip(yearly, { yearly = true }, { Text(w("By year", "سال وار")) })
+        }
         if (shown.isEmpty()) Text(w("No matching uploaded entries.", "کوئی متعلقہ اندراج موجود نہیں۔"))
       }
       for ((partyKey, ledger) in shown.toSortedMap()) {
@@ -353,11 +363,27 @@ internal fun LedgerArchiveScreen(state: FinanceUiState, viewModel: FinanceViewMo
             Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
           }
         }
-        if (expanded) itemsIndexed(ledger, key = { _, entry -> "${entry.source.id}-${entry.index}" }) { _, entry ->
-          LedgerEntryCard(entry.row, entry.source.title, ::w,
-            onEdit = if (writable && !busy) ({ editingEntry = entry }) else null,
-            onDelete = if (writable && !busy) ({ deletingEntry = entry }) else null,
-            onReceipt = if (!busy) ({ showReceipt(entry) }) else null)
+        if (expanded) {
+          val sorted = ledger.map { it to LedgerPeriods.parseDate(it.row.date) }.sortedByDescending { it.second }
+          val periodPattern = if (yearly) "yyyy" else "MMMM yyyy"
+          item(key = "report-$partyKey") {
+            LedgerPeriodActions("$section · $party", sorted.map { (entry, date) ->
+              LedgerStatementLine(date, entry.row.item, LedgerPeriods.archiveAmount(entry.row), entry.row.date, entry.row.amount)
+            }, state.businessProfile, state.currencySymbol, urdu)
+          }
+          for ((period, entriesInPeriod) in sorted.groupBy { (_, date) ->
+            date?.let { LedgerPeriods.date(it, periodPattern, urdu) } ?: w("Date missing", "تاریخ درج نہیں")
+          }) {
+            item(key = "date-$partyKey-$period") {
+              Text(period, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            }
+            itemsIndexed(entriesInPeriod, key = { _, (entry, _) -> "${entry.source.id}-${entry.index}" }) { _, (entry, _) ->
+              LedgerEntryCard(entry.row, entry.source.title, ::w, currency = state.currencySymbol, urdu = urdu,
+                onEdit = if (writable && !busy) ({ editingEntry = entry }) else null,
+                onDelete = if (writable && !busy) ({ deletingEntry = entry }) else null,
+                onReceipt = if (!busy) ({ showReceipt(entry) }) else null)
+            }
+          }
         }
       }
     }
@@ -418,9 +444,9 @@ private fun receiptContent(entry: LedgerArchiveEntry, state: FinanceUiState): St
   fun label(en: String, ur: String, value: String) { if (value.isNotBlank()) appendLine("${if (urdu) ur else en}: $value") }
   appendLine(state.businessProfile.businessName)
   label("Name", "نام", row.party)
-  label("Date", "تاریخ", row.date)
+  label("Date", "تاریخ", LedgerPeriods.parseDate(row.date)?.let { LedgerPeriods.date(it, urdu = urdu) } ?: row.date)
   label("Item", "تفصیل", row.item)
-  label("Amount", "رقم", row.amount)
+  label("Amount", "رقم", LedgerPeriods.archiveAmount(row)?.let { LedgerPeriods.signed(it, state.currencySymbol) } ?: row.amount)
   label("Type", "قسم", row.direction)
   label("Source", "اصل فائل", entry.source.title)
 }
