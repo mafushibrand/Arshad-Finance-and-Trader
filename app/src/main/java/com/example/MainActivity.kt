@@ -526,6 +526,7 @@ fun FinanceApp(
             onImportStock = { viewModel.openStockImportDialog() },
             onOpenAuthDialog = { viewModel.openAuthDialog() },
             onOpenClientProfile = openClientProfile,
+            onAppearance = openAppearance,
             onToggleFbrTaxMode = { viewModel.toggleFbrTaxMode() },
             onOpenFbrTaxReport = { viewModel.openFbrTaxReportDialog() },
             onOpenModeSelection = { viewModel.openModeSelection() },

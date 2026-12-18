@@ -38,6 +38,7 @@ fun SettingsScreen(
   onImportStock: () -> Unit = {},
   onOpenAuthDialog: () -> Unit = {},
   onOpenClientProfile: (() -> Unit)? = null,
+  onAppearance: (() -> Unit)? = null,
   onToggleFbrTaxMode: () -> Unit = {},
   onOpenFbrTaxReport: () -> Unit = {},
   onOpenModeSelection: () -> Unit = {},
@@ -76,13 +77,18 @@ fun SettingsScreen(
     when (section) {
       "" -> {
         item { SettingsSectionHeading(w("Business", "کاروبار")) }
-        if (onOpenClientProfile != null) item { SettingsRow(w("Client profile", "کلائنٹ پروفائل"),
+        if (onOpenClientProfile != null) item { SettingsRow(w("Profile settings", "پروفائل کی ترتیبات"),
           w("Identity and workspace details", "شناخت اور ورک اسپیس کی تفصیل"), Icons.Default.Person, click = onOpenClientProfile) }
         item { SettingsRow(w("Business profile", "کاروبار کی تفصیل"), w("Logo, contacts and invoice branding", "لوگو، رابطہ اور بل کی برانڈنگ"), Icons.Default.Badge, click = onOpenShopProfile) }
         item { SettingsRow(w("Business Builder", "کاروباری سیٹ اپ"), w("Industry, currency and modules", "کاروبار، کرنسی اور فیچرز"), Icons.Default.Storefront, click = onOpenBusinessBuilder) }
         item { SettingsRow(w("Accounts & wallets", "اکاؤنٹس اور والٹس"), w("Balances, payments and transfers", "بیلنس، ادائیگیاں اور منتقلی"), Icons.Default.AccountBalanceWallet, click = onOpenAccounts) }
         item { SettingsSectionHeading(w("Preferences", "ترجیحات")) }
-        item { SettingsRow(w("Language", "زبان"), if (uiState.appLanguage == AppLanguage.URDU) "اردو" else "English", Icons.Default.Language, click = onToggleLanguage) }
+        item {
+          if (onAppearance != null) SettingsRow(w("Language & theme", "زبان اور تھیم"),
+            w("English, Urdu and app colors", "انگریزی، اردو اور ایپ کے رنگ"), Icons.Default.Language, click = onAppearance)
+          else SettingsRow(w("Language", "زبان"), if (uiState.appLanguage == AppLanguage.URDU) "اردو" else "English",
+            Icons.Default.Language, click = onToggleLanguage)
+        }
         item { SettingsRow(w("Features", "فیچرز"), w("Choose the modules available to your business", "اپنے کاروبار کے لیے فیچرز منتخب کریں"), Icons.Default.ToggleOn, click = onOpenFeatureToggles) }
         item { SettingsRow(w("Detailed settings", "تفصیلی ترتیبات"), w("Tax, inventory, data and account access", "ٹیکس، اسٹاک، ڈیٹا اور اکاؤنٹ کی رسائی"), Icons.Default.Tune, click = { section = "details" }) }
       }

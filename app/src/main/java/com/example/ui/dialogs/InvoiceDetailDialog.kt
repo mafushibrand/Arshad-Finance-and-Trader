@@ -139,32 +139,24 @@ fun InvoiceDetailDialog(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Text(AppBrand.name, style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-          Spacer(Modifier.height(6.dp))
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Box(
-              modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+              modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
               contentAlignment = Alignment.Center
             ) {
               Text(businessProfile.logoEmoji.ifBlank { "🧾" }, fontSize = 22.sp)
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-              Text(
-                text = businessProfile.businessName,
-                style = MaterialTheme.typography.titleMedium.copy(
-                  fontWeight = FontWeight.Bold,
-                  color = DeepNavyText
-                )
-              )
-              Text(
-                text = "${businessProfile.shopType} • Ph: ${businessProfile.phone}",
-                style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-              )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+              val issuer = AppBrand.distinctIssuer(businessProfile.businessName)
+              Text(issuer.ifBlank { AppBrand.name }, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold, color = DeepNavyText)
+              if (issuer.isNotBlank()) Text(AppBrand.name, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary)
+              val contact = listOf(businessProfile.shopType, businessProfile.phone)
+                .filter(String::isNotBlank).joinToString(" • ")
+              if (contact.isNotBlank()) Text(contact, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
           IconButton(onClick = onDismiss) {
