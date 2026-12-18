@@ -81,14 +81,42 @@ object BusinessReportExport {
 
   fun exportPdf(context: Context, title: String, rows: List<List<String>>) {
     val file = File(context.cacheDir, ReportExportFormat.fileName(title, "pdf"))
-    writePdf(file, title, rows)
+    try {
+      writePdf(file, title, rows)
+    } catch (_: Exception) {
+      file.delete()
+      Toast.makeText(context, "Could not create the PDF report.", Toast.LENGTH_LONG).show()
+      return
+    }
     saveAndShare(context, file, "application/pdf", title)
   }
 
+  internal const val PDF_PAGE_WIDTH = 595
+  internal const val PDF_PAGE_HEIGHT = 842
+
   internal fun writePdf(file: File, title: String, rows: List<List<String>>) {
     val pdf = PdfDocument()
-    val pageWidth = 595
-    val pageHeight = 842
+    var activePage: PdfDocument.Page? = null
+    try {
+      drawReportPages(title, rows, start = { number ->
+        pdf.startPage(PdfDocument.PageInfo.Builder(PDF_PAGE_WIDTH, PDF_PAGE_HEIGHT, number).create())
+          .also { activePage = it }.canvas
+      }, finish = {
+        pdf.finishPage(checkNotNull(activePage))
+        activePage = null
+      })
+      file.outputStream().use { pdf.writeTo(it) }
+    } finally {
+      try { activePage?.let(pdf::finishPage) }
+      finally { pdf.close() }
+    }
+  }
+
+  internal fun drawReportPages(
+    title: String, rows: List<List<String>>, start: (Int) -> Canvas, finish: () -> Unit
+  ) {
+    val pageWidth = PDF_PAGE_WIDTH
+    val pageHeight = PDF_PAGE_HEIGHT
     val margin = 32f
     val contentWidth = pageWidth - margin * 2f
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -111,8 +139,7 @@ object BusinessReportExport {
     val headers = rows.firstOrNull().orEmpty()
     val dataRows = rows.drop(1)
     var pageNumber = 0
-    var page: PdfDocument.Page? = null
-    var canvas: android.graphics.Canvas? = null
+    var canvas: Canvas? = null
     var y = 0f
 
     fun layoutCell(value: String, paint: Paint, maxWidth: Float, lines: Int): StaticLayout {
@@ -150,9 +177,8 @@ object BusinessReportExport {
 
     fun beginPage() {
       pageNumber += 1
-      page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-      canvas = page!!.canvas
-      val c = canvas!!
+      val c = start(pageNumber)
+      canvas = c
       c.drawColor(0xFFFFFFFF.toInt())
       DocumentBranding.heading(c, pageWidth.toFloat(), 15f, 9f)
       drawCell(c, titleLayout, margin, 22f)
@@ -164,13 +190,11 @@ object BusinessReportExport {
     }
 
     fun finishPage() {
-      val currentPage = page ?: return
       val c = canvas ?: return
       c.drawLine(margin, pageHeight - 34f, pageWidth - margin, pageHeight - 34f, borderPaint)
       c.drawText("Page $pageNumber", margin, pageHeight - 20f, metaPaint)
       DocumentBranding.footer(c, pageWidth.toFloat(), pageHeight - 20f, 8.5f)
-      pdf.finishPage(currentPage)
-      page = null
+      finish()
       canvas = null
     }
 
@@ -203,8 +227,6 @@ object BusinessReportExport {
       }
     }
     finishPage()
-    try { file.outputStream().use { pdf.writeTo(it) } }
-    finally { pdf.close() }
   }
 
   private fun saveAndShare(context: Context, source: File, mime: String, title: String) {

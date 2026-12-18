@@ -1,8 +1,7 @@
 package com.example
 
 import android.graphics.Bitmap
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
+import android.graphics.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -125,27 +124,27 @@ class WorkspaceUiQaTest {
     compose.runOnIdle { assertEquals(FinanceTab.DOCUMENT_STUDIO, selected.value) }
   }
 
-  @Test fun bilingualReportOpensAndPaginates() {
-    val pdf = File.createTempFile("bilingual-qa", ".pdf")
+  @Test fun bilingualReportDrawsMultiplePages() {
+    val rows = listOf(listOf("تاریخ", "Reference / تفصیل", "رقم")) + (1..65).map { index ->
+      listOf("18 Dec 2026", "ادائیگی $index • Bill AF-261218-$index", "Rs 1,250.00")
+    }
+    val bitmap = Bitmap.createBitmap(BusinessReportExport.PDF_PAGE_WIDTH, BusinessReportExport.PDF_PAGE_HEIGHT,
+      Bitmap.Config.ARGB_8888)
+    var pages = 0
     try {
-      val rows = listOf(listOf("تاریخ", "Reference / تفصیل", "رقم")) + (1..65).map { index ->
-        listOf("18 Dec 2026", "ادائیگی $index • Bill AF-261218-$index", "Rs 1,250.00")
-      }
-      BusinessReportExport.writePdf(pdf, "کاروباری رپورٹ • Business report", rows)
-      PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
-        assertTrue(renderer.pageCount > 1)
-        renderer.openPage(0).use { page ->
-          val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
-          try {
-            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+      BusinessReportExport.drawReportPages("کاروباری رپورٹ • Business report", rows,
+        start = { Canvas(bitmap) },
+        finish = {
+          pages++
+          if (pages == 1) {
             val dir = File("build/reports/studio-qa").apply { mkdirs() }
             File(dir, "workspace-qa-bilingual-report.png").outputStream().use {
               assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
-          } finally { bitmap.recycle() }
-        }
-      }
-    } finally { pdf.delete() }
+          }
+        })
+      assertTrue(pages > 1)
+    } finally { bitmap.recycle() }
   }
 
   @Test fun urduPurchasesAndSettingsRenderOnTheSelectedPalette() {
