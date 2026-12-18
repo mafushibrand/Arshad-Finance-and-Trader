@@ -57,7 +57,7 @@ fun LoginScreen(
   LaunchedEffect(launchBusinessSetup) { if (launchBusinessSetup && !hasProfile) setup = true }
   fun cancelSetup() { setup = false; onCancelBusinessSetup() }
   BackHandler(enabled = setup) { cancelSetup() }
-  if (!setup) {
+  if (!setup || hasProfile) {
     CustomerFeatureTour(
       urdu, onClose = null, onFree = onUseFree, onPlans = onOpenPlans,
       onBusiness = { if (hasProfile) onOpenAccount?.invoke() else setup = true }, onVerifyDeveloper = onOpenDeveloperSignIn,

@@ -82,6 +82,19 @@ class AccessDesignTest {
    compose.onNodeWithTag("appearance_language").assertIsDisplayed().performClick()
    Assert.assertEquals(1, languageChanges)
  }
+ @Test fun urduShopPaymentFormKeepsCloseAndSaveInView() {
+   compose.setContent { MyApplicationTheme {
+     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+       com.example.ui.dialogs.ShopAccountsDialog(BusinessProfile(), {}, {}, urdu = true)
+     }
+   } }
+   compose.onNodeWithContentDescription("بند کریں").assertIsDisplayed()
+   compose.onNodeWithText("اکاؤنٹس محفوظ کریں").assertIsDisplayed()
+   val dir = File("build/reports/studio-qa").apply { mkdirs() }
+   compose.onNodeWithTag("shop_accounts_dialog")
+     .captureRoboImage(filePath = File(dir, "shop-payment-accounts-urdu.png").absolutePath)
+ }
+
  @Test fun customerPlansKeepFreeAndCheckoutSeparate() {
    var freeOpened = false
    compose.setContent { MyApplicationTheme {
