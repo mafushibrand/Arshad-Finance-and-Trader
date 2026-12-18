@@ -3,6 +3,8 @@ package com.example
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.data.model.*
@@ -155,8 +157,12 @@ class AccessDesignTest {
      } }
      compose.onNodeWithTag("premium-page-list").performScrollToNode(hasText("Receipt footer"))
      compose.onNodeWithText("Receipt footer").performClick()
-     compose.onNodeWithTag("receipt_footer_name").performTextReplacement("QA Shop")
-     compose.onNodeWithTag("receipt_footer_contact").performTextReplacement("03000000000")
+     compose.onNodeWithTag("receipt_footer_name").performSemanticsAction(SemanticsActions.SetText) {
+       Assert.assertTrue(it(AnnotatedString("QA Shop")))
+     }
+     compose.onNodeWithTag("receipt_footer_contact").performSemanticsAction(SemanticsActions.SetText) {
+       Assert.assertTrue(it(AnnotatedString("03000000000")))
+     }
      compose.onNodeWithText("Save footer").performClick()
      Assert.assertEquals("QA Shop\n03000000000", com.example.util.ReceiptFooter.load(context).text)
    } finally {
