@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.business.BusinessLibrary
 import com.example.business.LedgerPeriods
 import com.example.ui.components.LedgerPeriodActions
 import com.example.ui.components.LedgerStatementLine
@@ -78,19 +79,29 @@ fun PosCounterScreen(
   var holdDialog by remember {mutableStateOf(false)}
   var checkout by remember { mutableStateOf(false) }
   var saving by remember { mutableStateOf(false) }
+  var checkoutFailed by remember { mutableStateOf(false) }
   var saved by remember { mutableStateOf<Invoice?>(null) }
   var tab by rememberSaveable { mutableIntStateOf(0) }
-  val catalog = uiState.posCatalogItems.filter {
-    (search.isBlank() || it.name.contains(search, true) || it.barcode.contains(search, true) ||
-      it.category.contains(search, true) || org.json.JSONObject(it.detailsJson).optString("urduName").contains(search, true)) &&
-      (tab != 1 || uiState.cartItems.containsKey(it.id))
+  val urdu = uiState.appLanguage == AppLanguage.URDU
+  val catalog = remember(uiState.posCatalogItems, uiState.cartItems, search, tab) {
+    val query = search.trim()
+    uiState.posCatalogItems.filter { item ->
+      val matchesSearch = query.isEmpty() || item.name.contains(query, true) ||
+        item.barcode.contains(query, true) || item.category.contains(query, true) ||
+        posProductName(item, true).contains(query, true) || posProductName(item, false).contains(query, true)
+      matchesSearch && (tab != 1 || item.id in uiState.cartItems)
+    }
   }
+  val hasCart = uiState.cartItemCount > 0
+  val noMatch = search.isNotBlank()
   PremiumPage(uiState.word("New Sale", "نئی فروخت"), uiState.word("Add items, review and complete your bill", "سامان شامل کریں اور بل مکمل کریں"), Icons.Default.PointOfSale,
     modifier, uiState.word("Add product", "نیا سامان"), onAddNewProduct,
-    footer = { Surface(color = Color.White, shadowElevation = 8.dp) { Column(Modifier.padding(16.dp)) {
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(uiState.word("Total amount", "کل رقم"), fontWeight = FontWeight.SemiBold); Text(uiState.money(uiState.cartSubtotal), fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Forest) }
+    footer = { Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp, shadowElevation = 3.dp) { Column(Modifier.padding(16.dp)) {
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(uiState.word("Total amount", "کل رقم"), fontWeight = FontWeight.SemiBold); Text(uiState.money(uiState.cartSubtotal), fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary) }
+      if (checkoutFailed) Text(uiState.word("The sale could not be saved. Your bill is still open.", "فروخت محفوظ نہیں ہو سکی۔ آپ کا بل ابھی موجود ہے۔"),
+        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
       Spacer(Modifier.height(10.dp))
-      Button(onClick = { checkout = true }, enabled = uiState.cartItemCount > 0 && !saving, modifier = Modifier.fillMaxWidth().height(54.dp).testTag("pos_checkout_button"), shape = RoundedCornerShape(18.dp)) {
+      Button(onClick = { checkoutFailed = false; checkout = true }, enabled = uiState.cartItemCount > 0 && !saving, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("pos_checkout_button"), shape = RoundedCornerShape(18.dp)) {
         Icon(Icons.Default.CheckCircleOutline, null); Spacer(Modifier.width(10.dp)); Text(if (saving) uiState.word("Saving…", "محفوظ ہو رہا ہے…") else uiState.word("Complete Sale • ${uiState.cartItemCount} items", "فروخت مکمل کریں • ${uiState.cartItemCount} اشیاء"))
       }
     } } }) {
@@ -99,11 +110,22 @@ fun PosCounterScreen(
     if(draftMessage.isNotBlank()) item {Text(draftMessage)}
     if(onResumeCart!=null) items(uiState.businessRecords.filter {it.kind=="POS_DRAFT"&&it.status=="OPEN"},key={it.id}) {draft-> ListTile(draft.title,uiState.word("Held bill • resume at current prices", "محفوظ بل • موجودہ قیمت پر کھولیں"),Icons.Default.PauseCircle,click={onResumeCart(draft.id){draftMessage=it ?: uiState.word("Bill resumed", "بل کھول دیا گیا")}}) }
     item { FilterRow(listOf(uiState.word("Products", "سامان"), uiState.word("Your bill", "آپ کا بل")), tab) { tab = it } }
-    if (catalog.isEmpty()) item { EmptyList(uiState.word("No items yet", "ابھی کوئی سامان نہیں"), uiState.word("Add products or add services from your catalog.", "سامان شامل کریں یا کیٹلاگ سے سروس شامل کریں۔"), Icons.Default.ShoppingBasket) }
+    if (catalog.isEmpty()) item {
+      val title = when {
+        noMatch -> uiState.word("No matching items", "کوئی متعلقہ سامان نہیں ملا")
+        tab == 1 -> uiState.word("Your bill is empty", "آپ کا بل خالی ہے")
+        else -> uiState.word("No items yet", "ابھی کوئی سامان نہیں")
+      }
+      val hint = when {
+        noMatch -> uiState.word("Try a different product name or barcode.", "کوئی اور نام یا بارکوڈ تلاش کریں۔")
+        tab == 1 -> uiState.word("Choose products to add them to this bill.", "بل میں شامل کرنے کے لیے سامان منتخب کریں۔")
+        else -> uiState.word("Add products or services from your catalog.", "کیٹلاگ سے سامان یا سروس شامل کریں۔")
+      }
+      EmptyList(title, hint, Icons.Default.ShoppingBasket)
+    }
     items(catalog, key = { it.id }) { product ->
       val qty = uiState.cartItems[product.id] ?: 0.0
-      val urduName = org.json.JSONObject(product.detailsJson).optString("urduName", product.name).ifBlank { product.name }
-      ListTile(uiState.word(product.name, urduName), if (product.isServiceItem()) uiState.word("Service", "سروس") else "${product.currentStock} ${product.unit} • ${product.category}", Icons.Default.ShoppingBasket, uiState.money(product.salePrice), click = { if (product.currentStock > 0 || product.isServiceItem()) onAddToCart(product, 1.0) }) {
+      ListTile(posProductName(product, urdu), if (product.isServiceItem()) uiState.word("Service", "سروس") else "${product.currentStock} ${product.unit} • ${product.category}", Icons.Default.ShoppingBasket, uiState.money(product.salePrice), click = { if (product.currentStock > 0 || product.isServiceItem()) onAddToCart(product, 1.0) }) {
         if (qty > 0) {
           IconButton(onClick = { onUpdateCartQty(product.id, qty - 1.0) }) { Icon(Icons.Default.RemoveCircleOutline, uiState.word("Reduce quantity", "مقدار کم کریں")) }
           TextButton(onClick={editingQty=product.id to qty.toString()}) { Text("$qty ${product.saleUnit()}", fontWeight = FontWeight.Bold) }
@@ -112,14 +134,25 @@ fun PosCounterScreen(
         } else TextButton(onClick = { onAddToCart(product, 1.0) }, enabled = product.currentStock > 0 || product.isServiceItem()) { Icon(Icons.Default.Add, null); Text(uiState.word("Add", "شامل کریں")) }
       }
     }
-    if (uiState.cartItemCount > 0) item { TextButton(onClick = onClearCart, modifier = Modifier.fillMaxWidth()) { Text(uiState.word("Clear bill", "بل خالی کریں")) } }
+    if (hasCart) item { TextButton(onClick = onClearCart, modifier = Modifier.fillMaxWidth()) { Text(uiState.word("Clear bill", "بل خالی کریں")) } }
     item { AdvancedButton(uiState) { advanced = true } }
   }
   if(holdDialog) AlertDialog(onDismissRequest={holdDialog=false},title={Text(uiState.word("Hold bill","بل محفوظ رکھیں"))},text={com.example.ui.dialogs.BusinessField(draftName,uiState.word("Bill name / customer","بل نام / گاہک")){draftName=it}},confirmButton={TextButton(onClick={onHoldCart?.invoke(draftName){draftMessage=it ?: uiState.word("Bill held","بل محفوظ ہے");if(it==null)holdDialog=false}}){Text(uiState.word("Hold","محفوظ"))}},dismissButton={TextButton(onClick={holdDialog=false}){Text(uiState.word("Cancel","منسوخ"))}})
   editingQty?.let { (id,value) -> AlertDialog(onDismissRequest={editingQty=null},title={Text(uiState.word("Quantity / weight", "مقدار / وزن"))},text={com.example.ui.dialogs.BusinessField(value,uiState.word("Decimal quantities allowed","اعشاریہ مقدار درج کر سکتے ہیں"),true){editingQty=id to it}},confirmButton={TextButton(onClick={val q=value.toDoubleOrNull(); if(q!=null&&q.isFinite()&&q>=0){onUpdateCartQty(id,q);editingQty=null}}){Text(uiState.word("Apply","محفوظ"))}},dismissButton={TextButton(onClick={editingQty=null}){Text(uiState.word("Cancel","منسوخ"))}}) }
   if (checkout) PremiumCheckout(uiState,
-    { invoice, entries, sync -> checkout = false; saving = true; onCompleteSale(invoice, entries, sync) { result -> saving = false; if (result != null) { onClearCart(); saved = result } } }, { checkout = false })
-  saved?.let { ThermalSlipDialog(it, uiState.businessProfile, uiState.currencySymbol, { saved = null }) }
+    { invoice, entries, sync -> checkout = false; saving = true; onCompleteSale(invoice, entries, sync) { result -> saving = false; if (result != null) { onClearCart(); saved = result } else checkoutFailed = true } }, { checkout = false })
+  saved?.let { ThermalSlipDialog(it, uiState.businessProfile, uiState.currencySymbol, { saved = null },
+    appLanguage = uiState.appLanguage) }
+}
+
+
+internal fun posProductName(product: InventoryItem, urdu: Boolean): String {
+  val details = BusinessLibrary.details(product.detailsJson)
+  return if (urdu) {
+    details.optString("nameUrdu").ifBlank { details.optString("urduName") }.ifBlank { product.name }
+  } else {
+    details.optString("nameEnglish").ifBlank { product.name }
+  }
 }
 
 

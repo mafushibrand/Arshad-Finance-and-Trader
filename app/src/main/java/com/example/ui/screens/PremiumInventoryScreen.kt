@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
@@ -83,10 +84,12 @@ internal fun PremiumButton(text: String, click: () -> Unit, enabled: Boolean = t
 
 @Composable
 internal fun ListTile(title: String, subtitle: String, icon: ImageVector, trailing: String = "",
-  tint: Color = Color.Unspecified, click: () -> Unit = {}, leadingEmoji: String = "", imageUri: String = "",
+  tint: Color = Color.Unspecified, click: (() -> Unit)? = null, leadingEmoji: String = "", imageUri: String = "",
   controls: @Composable RowScope.() -> Unit = {}) {
-  Surface(onClick = click, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
-    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+  val shape = RoundedCornerShape(20.dp)
+  val border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+  val container = MaterialTheme.colorScheme.surface
+  val tile: @Composable () -> Unit = {
     Column(Modifier.padding(14.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = RoundedCornerShape(14.dp), color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primaryContainer else tint) {
@@ -97,27 +100,35 @@ internal fun ListTile(title: String, subtitle: String, icon: ImageVector, traili
               Text(leadingEmoji, fontSize = 25.sp)
             }
           } else {
-            Icon(icon, null, Modifier.padding(12.dp).size(24.dp), tint = Forest)
+            Icon(icon, null, Modifier.padding(12.dp).size(24.dp), tint = MaterialTheme.colorScheme.primary)
           }
         }
         Column(Modifier.weight(1f)) {
           Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
           if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (trailing.isNotEmpty()) Text(trailing, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        if (trailing.isNotEmpty()) Text(trailing, Modifier.widthIn(max = 140.dp), fontWeight = FontWeight.Bold,
+          style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+          textAlign = androidx.compose.ui.text.style.TextAlign.End)
       }
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = controls)
     }
   }
+  if (click == null) Surface(Modifier.fillMaxWidth(), shape, container, border = border, content = tile)
+  else Surface(click, Modifier.fillMaxWidth(), shape = shape, color = container, border = border, content = tile)
 }
 
 @Composable
 internal fun Metric(title: String, value: String, tint: Color = Color.Unspecified, modifier: Modifier = Modifier) {
-  Surface(modifier = modifier, shape = RoundedCornerShape(20.dp), color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primaryContainer else tint) {
-    Column(Modifier.padding(16.dp)) {
-      Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Spacer(Modifier.height(6.dp))
-      Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 2)
+  val colors = MaterialTheme.colorScheme
+  val dark = colors.surface.luminance() < .35f
+  val useTheme = tint == Color.Unspecified || dark
+  Surface(modifier = modifier, shape = RoundedCornerShape(20.dp),
+    color = if (useTheme) colors.primaryContainer else tint,
+    contentColor = if (useTheme) colors.onPrimaryContainer else colors.onSurface) {
+    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(title, style = MaterialTheme.typography.labelMedium)
+      Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
   }
 }
@@ -132,10 +143,12 @@ internal fun FilterRow(labels: List<String>, selected: Int, changed: (Int) -> Un
 @Composable
 internal fun EmptyList(title: String, hint: String, icon: ImageVector) {
   Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.padding(vertical = 36.dp, horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-      Icon(icon, null, Modifier.size(44.dp), tint = Forest); Spacer(Modifier.height(12.dp))
-      Text(title, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(6.dp))
-      Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.padding(vertical = 22.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Icon(icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+      Text(title, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+      Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
   }
 }

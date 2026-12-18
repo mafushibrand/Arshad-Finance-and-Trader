@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import com.example.util.BusinessReportExport
 import java.text.SimpleDateFormat
@@ -54,15 +55,22 @@ internal object ReportDateRangeSpec {
 internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRange? = null) {
   var section by remember {mutableStateOf("Stock")}
   var standaloneDays by remember { mutableIntStateOf(0) }
-  val now = System.currentTimeMillis()
+  val now = remember { System.currentTimeMillis() }
   val period = dashboardRange ?: ReportDateRangeSpec.cutoff(now, standaloneDays)..now
   fun inRange(timestamp: Long): Boolean = timestamp in period
   fun appointmentDate(record: com.example.business.BusinessRecord): Long =
     reportJsonOrEmpty(record.payload).optLong("start", record.createdAt)
-  val reportSales = state.invoices.filter { inRange(it.dateMillis) }
-  val cost = if (section == "Profit") reportSales.sumOf { invoice ->
-    netInvoiceLines(invoice, state.businessRecords) { id -> state.inventoryItems.find { it.id == id }?.costPrice ?: 0.0 }.sumOf { it.cost }
-  } else 0.0
+  val reportSales = remember(state.invoices, period) { state.invoices.filter { inRange(it.dateMillis) } }
+  val linesByItem = remember(section, reportSales, state.businessRecords, state.inventoryItems) {
+    if (section != "Items" && section != "Profit") emptyMap()
+    else {
+      val costs = state.inventoryItems.associate { it.id to it.costPrice }
+      reportSales.flatMap { invoice ->
+        netInvoiceLines(invoice, state.businessRecords) { costs[it] ?: 0.0 }
+      }.groupBy { it.line.itemId }
+    }
+  }
+  val cost = if (section == "Profit") linesByItem.values.sumOf { rows -> rows.sumOf { it.cost } } else 0.0
   val grossMargin = reportSales.sumOf { invoice ->
     val net = invoice.netTotal()
     net - if (invoice.grandTotal > 0) invoice.taxAmount * net / invoice.grandTotal else 0.0
@@ -80,7 +88,10 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRan
     "Services" -> listOf(listOf("Service","Customer","Date","Amount"))+state.businessRecords.filter{it.kind in listOf("JOB_BILLING","DUES_POSTING")&&inRange(it.createdAt)}.map{listOf(it.title,it.party,SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(it.createdAt)),it.amount.toString())}
     "Profit" -> listOf(listOf("Metric", "Amount"), listOf("Net sales", reportSales.sumOf { it.netTotal() }.toString()),
       listOf("Estimated cost", cost.toString()), listOf("Estimated gross margin", grossMargin.toString()))
-    "Items" -> listOf(listOf("Product","Invoice lines","Net revenue"))+state.inventoryItems.map{item->val rows=reportSales.flatMap{inv->netInvoiceLines(inv,state.businessRecords){id->state.inventoryItems.find{it.id==id}?.costPrice?:0.0}.filter{it.line.itemId==item.id}};listOf(item.name,rows.size.toString(),rows.sumOf{it.revenue}.toString())}
+    "Items" -> listOf(listOf("Product", "Invoice lines", "Net revenue")) + state.inventoryItems.map { item ->
+      val rows = linesByItem[item.id].orEmpty()
+      listOf(item.name, rows.size.toString(), rows.sumOf { it.revenue }.toString())
+    }
     "Tax" -> listOf(listOf("Invoice","Date","Tax amount","Net total"))+reportSales.map{listOf(it.invoiceNumber,SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(it.dateMillis)),(if(it.grandTotal>0)it.taxAmount*it.netTotal()/it.grandTotal else 0.0).toString(),it.netTotal().toString())}
     else -> listOf(listOf("Report","No rows"))
   }
@@ -110,9 +121,12 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRan
         FilterChip(selected=standaloneDays==days,onClick={standaloneDays=days},label={Text(label,maxLines=1)})
       }
     }
+    val issuer = com.example.business.AppBrand.distinctIssuer(state.businessProfile.businessName)
+    val sectionLabel = reports.getValue(section)
+    val reportTitle = listOf(issuer, sectionLabel).filter(String::isNotBlank).joinToString(" · ")
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-      OutlinedButton(onClick={BusinessReportExport.exportPdf(context,"${state.businessProfile.businessName} $section Report",reportRows)},modifier=Modifier.weight(1f)){Text(state.word("Share PDF","PDF شیئر کریں"))}
-      OutlinedButton(onClick={BusinessReportExport.exportXlsx(context,"${state.businessProfile.businessName} $section Report",reportRows)},modifier=Modifier.weight(1f)){Text(state.word("Share Excel","Excel شیئر کریں"))}
+      OutlinedButton(onClick={BusinessReportExport.exportPdf(context,reportTitle,reportRows)},modifier=Modifier.weight(1f)){Text(state.word("Share PDF","PDF شیئر کریں"))}
+      OutlinedButton(onClick={BusinessReportExport.exportXlsx(context,reportTitle,reportRows)},modifier=Modifier.weight(1f)){Text(state.word("Share Excel","Excel شیئر کریں"))}
     }
     if (section == "Stock") Text(state.word("Current inventory snapshot","موجودہ اسٹاک کی صورت حال"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     when(section) {
@@ -154,10 +168,10 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRan
         Text(state.word("New invoices keep sale-time costs; older invoices use current costs. Service labour costs are excluded.","نئے بل میں فروخت وقت کی لاگت محفوظ ہے؛ پرانے بل میں موجودہ لاگت۔ سروس کی محنت لاگت شامل نہیں۔"))
       }
       "Items" -> {
-        state.inventoryItems.sortedByDescending {item->reportSales.sumOf {invoice->invoice.parseItems().count {it.itemId==item.id}}}.forEach {item->
-          val rows=reportSales.flatMap {invoice->netInvoiceLines(invoice,state.businessRecords){id->state.inventoryItems.find {it.id==id}?.costPrice ?: 0.0}.filter {it.line.itemId==item.id}}
-          val revenue=rows.sumOf {it.revenue}
-          Text(item.name+" • "+state.word("Invoice lines: ","بل کی لائنیں: ")+rows.size+" • "+state.word("Net line revenue: ","خالص لائن آمدنی: ")+state.money(revenue))
+        state.inventoryItems.sortedByDescending { linesByItem[it.id].orEmpty().size }.forEach { item ->
+          val rows = linesByItem[item.id].orEmpty()
+          Text(state.word("${item.name} • ${rows.size} invoice lines • ${state.money(rows.sumOf { it.revenue })}",
+            "${item.name} • ${rows.size} بل کی لائنیں • ${state.money(rows.sumOf { it.revenue })}"))
         }
       }
       "Tax" -> {
@@ -251,7 +265,7 @@ internal fun BusinessReportDetails(state:FinanceUiState, dashboardRange: LongRan
           if (previewRows.size > visibleRowCount) {
             OutlinedButton(
               onClick={visibleRowCount=ReportPreviewPaging.nextVisibleCount(visibleRowCount,previewRows.size)},
-              modifier=Modifier.fillMaxWidth()
+              modifier=Modifier.fillMaxWidth().testTag("report_show_more")
             ) {
               Text(state.word("Show next records","مزید ریکارڈ دکھائیں")+" • "+minOf(ReportPreviewPaging.PAGE_SIZE,previewRows.size-visibleRowCount))
             }

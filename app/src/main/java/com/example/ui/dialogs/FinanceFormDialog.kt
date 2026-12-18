@@ -26,7 +26,7 @@ internal fun FinanceFormDialog(
 ) {
   Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     Card(
-      modifier = Modifier.imePadding().padding(horizontal = 12.dp, vertical = 16.dp)
+      modifier = Modifier.safeDrawingPadding().imePadding().padding(horizontal = 12.dp, vertical = 10.dp)
         .widthIn(max = 560.dp).fillMaxWidth().testTag(tag),
       shape = RoundedCornerShape(24.dp),
       colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -36,7 +36,7 @@ internal fun FinanceFormDialog(
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 8.dp), content = header)
         Column(
           Modifier.weight(1f, fill = false).fillMaxWidth().testTag("${tag}_fields")
-            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
           content = body
         )
         HorizontalDivider()

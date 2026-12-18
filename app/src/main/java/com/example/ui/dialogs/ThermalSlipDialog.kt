@@ -63,10 +63,12 @@ fun ThermalSlipDialog(
   invoice: Invoice,
   businessProfile: BusinessProfile,
   currencySymbol: String = "Rs",
-  onDismiss: () -> Unit
+  onDismiss: () -> Unit,
+  appLanguage: AppLanguage? = null
 ) {
   val context = LocalContext.current
-  val isUrdu = remember { BusinessPreferences(context).read("language", AppLanguage.URDU) == AppLanguage.URDU }
+  val language = appLanguage ?: remember { BusinessPreferences(context).read("language", AppLanguage.URDU) }
+  val isUrdu = language == AppLanguage.URDU
   fun t(en: String, ur: String) = if (isUrdu) ur else en
   val paymentMethodLabel = if (isUrdu) when (invoice.paymentMethod.substringBefore(" (")) {
     "Cash" -> "نقد"

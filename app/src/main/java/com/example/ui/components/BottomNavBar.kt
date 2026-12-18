@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppMode
 import com.example.ui.FinanceTab
@@ -70,8 +72,8 @@ fun BottomNavBar(
           if (features.products) MenuDestination("Products & stock", "پروڈکٹس اور اسٹاک", Icons.Default.Inventory2, FinanceTab.STOCK, "nav_tab_products", urdu) { sheet = ""; onTabSelected(FinanceTab.STOCK) }
           if (features.services) MenuDestination("Services", "سروسز", Icons.Default.Handyman, FinanceTab.SERVICES, "nav_tab_services", urdu) { sheet = ""; onTabSelected(FinanceTab.SERVICES) }
         } else {
-          MenuDestination("Sales & invoices", "فروخت اور بل", Icons.Default.ReceiptLong, FinanceTab.LEDGERS, "nav_finance_sales", urdu) { sheet = ""; onTabSelected(FinanceTab.LEDGERS) }
-          MenuDestination("Purchases", "خریداری", Icons.Default.LocalShipping, FinanceTab.PURCHASES, "nav_purchases", urdu) { sheet = ""; onTabSelected(FinanceTab.PURCHASES) }
+          if (features.khata) MenuDestination("Sales & invoices", "فروخت اور بل", Icons.Default.ReceiptLong, FinanceTab.LEDGERS, "nav_finance_sales", urdu) { sheet = ""; onTabSelected(FinanceTab.LEDGERS) }
+          if (features.purchases) MenuDestination("Purchases", "خریداری", Icons.Default.LocalShipping, FinanceTab.PURCHASES, "nav_purchases", urdu) { sheet = ""; onTabSelected(FinanceTab.PURCHASES) }
           MenuDestination("Cash & accounts", "کیش اور اکاؤنٹس", Icons.Default.AccountBalanceWallet, FinanceTab.ACCOUNTS, "nav_tab_accounts", urdu) { sheet = ""; onTabSelected(FinanceTab.ACCOUNTS) }
           if (features.reports) MenuDestination("Reports", "رپورٹس", Icons.Default.Insights, FinanceTab.REPORTS, "nav_reports", urdu) { sheet = ""; onTabSelected(FinanceTab.REPORTS) }
           MenuDestination("Bills, budgets & recurring", "بل، بجٹ اور بار بار ادائیگی", Icons.Default.EventRepeat, FinanceTab.PLANNER, "nav_planner", urdu) { sheet = ""; onTabSelected(FinanceTab.PLANNER) }
@@ -99,7 +101,10 @@ fun BottomNavBar(
 @Composable
 private fun RowScope.NavBarChoice(label: String, icon: ImageVector, selected: Boolean, tag: String, click: () -> Unit) {
   NavigationBarItem(selected = selected, onClick = click,
-    icon = { Icon(icon, label) }, label = { Text(label) }, modifier = Modifier.testTag(tag))
+    icon = { Icon(icon, null) },
+    label = { Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+      style = MaterialTheme.typography.labelSmall, fontSize = if (label.length >= 8) 10.sp else 11.sp) },
+    modifier = Modifier.testTag(tag))
 }
 
 @Composable
