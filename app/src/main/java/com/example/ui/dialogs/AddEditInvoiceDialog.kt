@@ -103,11 +103,23 @@ fun LegacyAddEditInvoiceDialog(
   onSaveInvoice: (Invoice, List<InvoiceItemEntry>, Boolean, (Invoice?) -> Unit) -> Unit,
   onAddNewProductToInventory: ((InventoryItem) -> Unit)? = null,
   onDismiss: () -> Unit,
-  appLanguage: com.example.data.model.AppLanguage = com.example.data.model.AppLanguage.ENGLISH
+  appLanguage: com.example.data.model.AppLanguage = com.example.data.model.AppLanguage.ENGLISH,
+  onUpdateShopProfile: ((BusinessProfile) -> Unit)? = null
 ) {
   val context = LocalContext.current
   val isEditing = editingInvoice != null
   fun t(en: String, ur: String) = if (appLanguage == com.example.data.model.AppLanguage.URDU) ur else en
+  var shopDraft by remember { mutableStateOf<BusinessProfile?>(null) }
+  var stockQuery by remember { mutableStateOf("") }
+  var customerQuery by remember { mutableStateOf("") }
+  val matchingStock = remember(inventoryItems, stockQuery) {
+    val query = stockQuery.trim()
+    inventoryItems.filter { it.name.contains(query, true) || it.barcode.contains(query, true) || it.category.contains(query, true) }.take(7)
+  }
+  val matchingCustomers = remember(customers, customerQuery) {
+    val query = customerQuery.trim()
+    customers.filter { it.name.contains(query, true) || it.phone.contains(query, true) }.take(7)
+  }
   var savingInvoice by remember { mutableStateOf(false) }
   val dateNow = SimpleDateFormat("dd-MMM-yyyy", Locale.getDefault()).format(Date())
 
@@ -116,7 +128,6 @@ fun LegacyAddEditInvoiceDialog(
   var customerPhone by remember { mutableStateOf(editingInvoice?.customerPhone ?: initialCustomer?.phone ?: "") }
   var customerAddress by remember { mutableStateOf(editingInvoice?.customerAddress ?: initialCustomer?.address ?: "") }
   var selectedCustomerId by remember { mutableStateOf(editingInvoice?.customerId ?: initialCustomer?.id ?: 0L) }
-  var customerDropdownExpanded by remember { mutableStateOf(false) }
 
   // Invoice Items
   val billItems = remember {
@@ -134,16 +145,15 @@ fun LegacyAddEditInvoiceDialog(
   var newItemUnit by remember { mutableStateOf("Piece") }
   var newItemCategory by remember { mutableStateOf("General") }
   var selectedInventoryItem by remember { mutableStateOf<InventoryItem?>(null) }
-  var itemDropdownExpanded by remember { mutableStateOf(false) }
   var showAddItemSection by remember { mutableStateOf(true) }
   var saveAsNewProductToInventory by remember { mutableStateOf(false) }
   var newProductCostPriceStr by remember { mutableStateOf("") }
   var newProductInitialStockStr by remember { mutableStateOf("10") }
 
   // Financial calculations
-  var discountStr by remember { mutableStateOf(if (editingInvoice != null && editingInvoice.discountAmount > 0) editingInvoice.discountAmount.toInt().toString() else "0") }
-  var extraChargesStr by remember { mutableStateOf(if (editingInvoice != null && editingInvoice.deliveryOrLabour > 0) editingInvoice.deliveryOrLabour.toInt().toString() else "0") }
-  var paidAmountStr by remember { mutableStateOf(if (editingInvoice != null) editingInvoice.amountPaid.toInt().toString() else "") }
+  var discountStr by remember { mutableStateOf(if (editingInvoice != null && editingInvoice.discountAmount > 0) editingInvoice.discountAmount.toString() else "0") }
+  var extraChargesStr by remember { mutableStateOf(if (editingInvoice != null && editingInvoice.deliveryOrLabour > 0) editingInvoice.deliveryOrLabour.toString() else "0") }
+  var paidAmountStr by remember { mutableStateOf(if (editingInvoice != null) editingInvoice.amountPaid.toString() else "") }
   var paymentMethod by remember { mutableStateOf(editingInvoice?.paymentMethod ?: "Cash") }
   var syncWithInventory by remember { mutableStateOf(editingInvoice?.syncWithInventory ?: true) }
   var note by remember { mutableStateOf(editingInvoice?.note ?: "") }
@@ -152,7 +162,13 @@ fun LegacyAddEditInvoiceDialog(
   val subtotal = billItems.sumOf { it.total }
   val discount = discountStr.toDoubleOrNull() ?: 0.0
   val extra = extraChargesStr.toDoubleOrNull() ?: 0.0
-  val grandTotal = (subtotal - discount + extra).coerceAtLeast(0.0)
+  var taxRate by remember(editingInvoice?.id) {
+    mutableStateOf(if (editingInvoice != null && editingInvoice.subtotal > 0)
+      (editingInvoice.taxAmount / editingInvoice.subtotal * 100).toString()
+      else if (businessProfile.isFbrTaxEnabled) businessProfile.fbrTaxRatePercent.toString() else "0")
+  }
+  val tax = subtotal * (taxRate.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: 0.0) / 100
+  val grandTotal = (subtotal - discount + extra + tax).coerceAtLeast(0.0)
 
   // Auto-fill paid amount initially to grand total for new bill, or user entered
   var isPaidManuallyEdited by remember { mutableStateOf(editingInvoice != null) }
@@ -164,7 +180,7 @@ fun LegacyAddEditInvoiceDialog(
   val remainingBalance = (grandTotal - amountPaid).coerceAtLeast(0.0)
   val paymentStatus = if (remainingBalance <= 0.0) "Paid" else if (amountPaid > 0) "Partial" else "Unpaid"
 
-  val paymentMethods = listOf("Cash", "EasyPaisa", "JazzCash", "Bank", "Udhar")
+  val paymentMethods = listOf("Cash", "EasyPaisa", "JazzCash", "Bank", "Card", "Raast", "Udhar")
 
   fun buildInvoiceObject(): Invoice {
     val invoiceNumber = editingInvoice?.invoiceNumber ?: "${businessProfile.invoicePrefix.ifBlank { "AF" }}-${System.currentTimeMillis().toString()}"
@@ -179,7 +195,7 @@ fun LegacyAddEditInvoiceDialog(
       itemsJson = InvoiceItemEntry.toJsonString(billItems),
       subtotal = subtotal,
       discountAmount = discount,
-      taxAmount = 0.0,
+      taxAmount = tax,
       deliveryOrLabour = extra,
       grandTotal = grandTotal,
       amountPaid = amountPaid,
@@ -251,7 +267,10 @@ fun LegacyAddEditInvoiceDialog(
         }
 
         Surface(
-          onClick = onOpenShopProfile,
+          onClick = {
+            if (onUpdateShopProfile == null) onOpenShopProfile()
+            else shopDraft = if (shopDraft == null) businessProfile else null
+          },
           modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("invoice_shop_details"),
           shape = RoundedCornerShape(10.dp),
           color = MaterialTheme.colorScheme.surfaceContainerLow
@@ -274,6 +293,26 @@ fun LegacyAddEditInvoiceDialog(
             .fillMaxWidth()
             .weight(1f)
         ) {
+          shopDraft?.let { shop ->
+            item("inline-shop-profile") {
+              OutlinedCard(Modifier.fillMaxWidth().testTag("invoice_inline_shop_details")) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                  BusinessField(shop.businessName, t("Shop name", "دکان کا نام")) { shopDraft = shop.copy(businessName = it) }
+                  BusinessField(shop.phone, t("Shop phone", "دکان کا فون")) { shopDraft = shop.copy(phone = it) }
+                  BusinessField(shop.address, t("Shop address", "دکان کا پتہ")) { shopDraft = shop.copy(address = it) }
+                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { shopDraft = null }) { Text(t("Cancel", "منسوخ")) }
+                    Button(enabled = shop.businessName.isNotBlank(), onClick = {
+                      onUpdateShopProfile?.invoke(shop.copy(businessName = shop.businessName.trim(),
+                        phone = shop.phone.trim(), address = shop.address.trim()))
+                      shopDraft = null
+                    }) { Text(t("Save shop details", "دکان کی تفصیل محفوظ کریں")) }
+                  }
+                }
+              }
+              Spacer(Modifier.height(10.dp))
+            }
+          }
           // Customer Selector Section
           item {
             Text(
@@ -285,62 +324,26 @@ fun LegacyAddEditInvoiceDialog(
             )
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Pick Existing Customer Dropdown
             if (customers.isNotEmpty()) {
-              ExposedDropdownMenuBox(
-                expanded = customerDropdownExpanded,
-                onExpandedChange = { customerDropdownExpanded = !customerDropdownExpanded }
-              ) {
-                OutlinedTextField(
-                  value = if (selectedCustomerId > 0L) customerName else t("Choose a saved customer", "محفوظ گاہک منتخب کریں"),
-                  onValueChange = {},
-                  readOnly = true,
-                  label = { Text(t("Choose a customer from Khata", "کھاتے سے گاہک منتخب کریں")) },
-                  trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = customerDropdownExpanded) },
-                  textStyle = InputFieldStyles.textStyle,
-                  colors = InputFieldStyles.colors(),
-                  modifier = Modifier
-                    .menuAnchor()
-                    .fillMaxWidth()
-                )
-                ExposedDropdownMenu(
-                  expanded = customerDropdownExpanded,
-                  onDismissRequest = { customerDropdownExpanded = false }
-                ) {
+              OutlinedTextField(customerQuery, { customerQuery = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(t("Find a customer in Khata", "کھاتے میں گاہک تلاش کریں")) })
+              if (customerQuery.isNotBlank()) {
+                if (matchingCustomers.isEmpty()) Text(t("No matching customer", "کوئی گاہک نہیں ملا"))
+                matchingCustomers.forEach { customer ->
                   DropdownMenuItem(
-                    text = { Text(t("New or walk-in customer", "نیا گاہک"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+                    text = { Text(listOf(customer.name, customer.phone).filter(String::isNotBlank).joinToString(" · ")) },
                     onClick = {
-                      selectedCustomerId = 0L
-                      customerName = ""
-                      customerPhone = ""
-                      customerAddress = ""
-                      customerDropdownExpanded = false
+                      selectedCustomerId = customer.id
+                      customerName = customer.name
+                      customerPhone = customer.phone
+                      customerAddress = customer.address
+                      customerQuery = ""
                     }
                   )
-                  customers.forEach { cust ->
-                    DropdownMenuItem(
-                      text = {
-                        Column {
-                          Text(cust.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                          Text(
-                            "Ph: ${cust.phone.ifBlank { "N/A" }} • Bal: $currencySymbol ${"%,.0f".format(cust.currentBalance)}",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                          )
-                        }
-                      },
-                      onClick = {
-                        selectedCustomerId = cust.id
-                        customerName = cust.name
-                        customerPhone = cust.phone
-                        customerAddress = cust.address
-                        customerDropdownExpanded = false
-                      }
-                    )
-                  }
                 }
               }
-              Spacer(modifier = Modifier.height(8.dp))
+              Spacer(Modifier.height(8.dp))
             }
 
             // Customer Name & Phone Input
@@ -364,7 +367,7 @@ fun LegacyAddEditInvoiceDialog(
               OutlinedTextField(
                 value = customerPhone,
                 onValueChange = { customerPhone = it },
-                label = { Text(t(t("Phone", "فون"), "فون / واٹس ایپ")) },
+                label = { Text(t("Phone / WhatsApp", "فون / واٹس ایپ")) },
                 placeholder = { Text("0300-1234567") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 textStyle = InputFieldStyles.textStyle,
@@ -433,52 +436,28 @@ fun LegacyAddEditInvoiceDialog(
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCBD5E1))
               ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                  // Dropdown to pick from existing stock / services
                   if (inventoryItems.isNotEmpty()) {
-                    ExposedDropdownMenuBox(
-                      expanded = itemDropdownExpanded,
-                      onExpandedChange = { itemDropdownExpanded = !itemDropdownExpanded }
-                    ) {
-                      OutlinedTextField(
-                        value = selectedInventoryItem?.name ?: "Select from Stock / Service (or enter below)...",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(t("Choose from inventory", "اسٹاک سے منتخب کریں")) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = itemDropdownExpanded) },
-                        textStyle = InputFieldStyles.textStyle,
-                        colors = InputFieldStyles.colors(),
-                        modifier = Modifier
-                          .menuAnchor()
-                          .fillMaxWidth()
-                      )
-                      ExposedDropdownMenu(
-                        expanded = itemDropdownExpanded,
-                        onDismissRequest = { itemDropdownExpanded = false }
-                      ) {
-                        inventoryItems.forEach { invItem ->
-                          DropdownMenuItem(
-                            text = {
-                              Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                              ) {
-                                Text("${invItem.icon} ${invItem.name}", maxLines = 1, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Text("Rs ${invItem.salePrice.toInt()}", fontWeight = FontWeight.Bold, color = IncomeGreen)
-                              }
-                            },
-                            onClick = {
-                              selectedInventoryItem = invItem
-                              newItemName = invItem.name
-                              newItemRateStr = invItem.salePrice.toInt().toString()
-                              newItemUnit = invItem.unit
-                              newItemCategory = invItem.category
-                              itemDropdownExpanded = false
-                            }
-                          )
-                        }
+                    OutlinedTextField(stockQuery, { stockQuery = it },
+                      modifier = Modifier.fillMaxWidth().testTag("invoice_stock_search"), singleLine = true,
+                      label = { Text(t("Find a product or service", "مصنوعات یا خدمت تلاش کریں")) },
+                      placeholder = { Text(t("Name, category or barcode", "نام، زمرہ یا بارکوڈ")) })
+                    if (stockQuery.isNotBlank()) {
+                      if (matchingStock.isEmpty()) Text(t("No matching item", "کوئی آئٹم نہیں ملا"))
+                      matchingStock.forEach { product ->
+                        DropdownMenuItem(
+                          text = { Text("${product.name} · $currencySymbol ${"%,.2f".format(Locale.US, product.salePrice)}") },
+                          onClick = {
+                            selectedInventoryItem = product
+                            newItemName = product.name
+                            newItemRateStr = product.salePrice.toString()
+                            newItemUnit = product.unit
+                            newItemCategory = product.category
+                            stockQuery = ""
+                          }
+                        )
                       }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(Modifier.height(8.dp))
                   }
 
                   // Item Name (can be typed manually)
@@ -841,6 +820,7 @@ fun LegacyAddEditInvoiceDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Discount & Delivery/Extra
+                BusinessField(taxRate, t("Tax rate %", "ٹیکس کی شرح %"), true) { taxRate = it }
                 Row(modifier = Modifier.fillMaxWidth()) {
                   OutlinedTextField(
                     value = discountStr,
@@ -1055,6 +1035,14 @@ fun LegacyAddEditInvoiceDialog(
             val message = if (customerName.isBlank()) t("Enter the customer name.", "گاہک کا نام درج کریں۔")
               else t("Add at least one item to the bill.", "بل میں کم از کم ایک آئٹم شامل کریں۔")
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            return
+          }
+          val financialInputs = listOf(discountStr, extraChargesStr, taxRate) +
+            if (isPaidManuallyEdited) listOf(paidAmountStr) else emptyList()
+          if (financialInputs.any { input ->
+            input.isNotBlank() && input.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true
+          }) {
+            Toast.makeText(context, t("Check the amounts and tax rate.", "رقوم اور ٹیکس کی شرح چیک کریں۔"), Toast.LENGTH_SHORT).show()
             return
           }
           savingInvoice = true

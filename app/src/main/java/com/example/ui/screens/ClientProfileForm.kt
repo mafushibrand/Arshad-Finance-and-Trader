@@ -16,7 +16,8 @@ import com.example.data.model.UserAccount
 @Composable
 internal fun ClientProfileForm(
   account: UserAccount, urdu: Boolean, onSave: (ClientProfileInput) -> Boolean, onCancel: () -> Unit,
-  onboarding: Boolean = false, onAppearance: (() -> Unit)? = null
+  onboarding: Boolean = false, onAppearance: (() -> Unit)? = null,
+  workspacePicker: (@Composable () -> Unit)? = null
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
   var name by remember(account) { mutableStateOf(account.ownerName) }
@@ -27,13 +28,14 @@ internal fun ClientProfileForm(
   var city by remember(account) { mutableStateOf(account.cityRegion) }
   var invalid by remember { mutableStateOf(false) }
   val locked = account.identityLocked
-  Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)
+  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)
     .testTag("client_profile_form"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     if (onAppearance != null) TextButton(onClick = onAppearance) {
       Text(w("Language & theme", "زبان اور تھیم"))
     }
     Text(if (onboarding) w("Create your account", "اپنا اکاؤنٹ بنائیں") else w("Profile settings", "پروفائل کی ترتیبات"),
       style = MaterialTheme.typography.headlineMedium)
+    workspacePicker?.invoke()
     if (onboarding) Text(w("This account is saved on this device. Use your Android screen lock to sign in again.",
       "اکاؤنٹ اسی فون پر محفوظ ہوتا ہے۔ دوبارہ سائن اِن کے لیے اینڈرائیڈ اسکرین لاک استعمال کریں۔"))
     Text(if (locked) w("Name, mobile, email and CNIC are locked.", "نام، موبائل، ای میل اور شناختی کارڈ محفوظ ہیں اور تبدیل نہیں ہو سکتے۔")
@@ -54,7 +56,7 @@ internal fun ClientProfileForm(
     if (invalid) Text(w("Enter a valid name, mobile, email and business name. If entered, CNIC needs 13 digits.",
       "درست نام، موبائل، ای میل اور کاروباری نام درج کریں۔ شناختی کارڈ درج ہو تو ۱۳ ہندسے ضروری ہیں۔"), color = MaterialTheme.colorScheme.error)
     Button(onClick = { invalid = !onSave(ClientProfileInput(shop, city, name, mobile, email, cnic)) },
-      modifier = Modifier.fillMaxWidth()) { Text(if (onboarding) w("Save and choose workspace", "محفوظ کریں اور ورک اسپیس منتخب کریں") else w("Save profile", "پروفائل محفوظ کریں")) }
+      modifier = Modifier.fillMaxWidth()) { Text(if (onboarding && workspacePicker != null) w("Create workspace", "ورک اسپیس بنائیں") else if (onboarding) w("Save and choose workspace", "محفوظ کریں اور ورک اسپیس منتخب کریں") else w("Save profile", "پروفائل محفوظ کریں")) }
     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(w("Back", "واپس")) }
   }
 }

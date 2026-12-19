@@ -60,7 +60,8 @@ internal fun CustomerFeatureTour(
   onLanguage: (() -> Unit)? = null,
   onAccount: (() -> Unit)? = null,
   onAppearance: (() -> Unit)? = null,
-  accountLabel: String? = null
+  accountLabel: String? = null,
+  businessLabel: String? = null
 ) {
   fun w(en: String, ur: String) = if (urdu) ur else en
   val context = LocalContext.current
@@ -129,7 +130,7 @@ internal fun CustomerFeatureTour(
             colors = ButtonDefaults.buttonColors(containerColor = tourAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(if (primary === onFree) "tour_open_free_khata" else "tour_start_workspace")) {
             Text(when {
-              onBusiness != null -> w("Set up my business", "اپنا کاروبار شروع کریں")
+              onBusiness != null -> businessLabel ?: w("Set up my business", "اپنا کاروبار شروع کریں")
               onVerifyDeveloper != null -> w("Developer sign-in", "ڈیولپر سائن اِن")
               else -> w("Open free Personal Khata", "مفت ذاتی کھاتہ کھولیں")
             })
@@ -226,9 +227,16 @@ private fun TourArtwork(slide: HomePromoSlideConfig, urdu: Boolean, modifier: Mo
       verticalArrangement = Arrangement.spacedBy(10.dp)) {
       val lightAccent = tourAccent
       val deep = if (lightAccent.luminance() < .18f) lightAccent else Color(0xFF203552)
+      val artworkAccent = when (slide.id) {
+        "tour-products", "tour-services" -> Color(0xFF125747)
+        "tour-studio" -> Color(0xFF503A6D)
+        "tour-reports", "tour-budget" -> Color(0xFF274D78)
+        "tour-import", "tour-backup" -> Color(0xFF324969)
+        else -> Color(0xFF243D57)
+      }
       val heroShape = RoundedCornerShape(26.dp)
       Row(Modifier.fillMaxWidth().clip(heroShape)
-        .background(Brush.linearGradient(listOf(deep, Color(0xFF182A30), Color(0xFF243D57))))
+        .background(Brush.linearGradient(listOf(deep, Color(0xFF182A30), artworkAccent)))
         .drawBehind {
           val origin = Offset(size.width * .84f, size.height * .26f)
           for (ring in 1..3) {

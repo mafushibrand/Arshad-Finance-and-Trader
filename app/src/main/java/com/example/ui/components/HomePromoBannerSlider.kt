@@ -6,8 +6,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,10 +47,11 @@ fun HomePromoBannerSlider(
   if (!enabled || slides.isEmpty()) return
 
   val pager = rememberPagerState(pageCount = { slides.size })
-  if (slides.size > 1) LaunchedEffect(pager, slides.size) {
-    while (true) {
+  var paused by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(pager.settledPage, slides.size, paused) {
+    while (!paused && slides.size > 1) {
       delay(5000)
-      if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % slides.size)
+      if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.settledPage + 1) % slides.size)
     }
   }
   BoxWithConstraints(Modifier.fillMaxWidth().testTag("home_promo_banner_slider")) {
@@ -103,12 +108,19 @@ fun HomePromoBannerSlider(
 
         }
       }
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        repeat(slides.size) { index ->
-          val active = pager.currentPage == index
-          Box(Modifier.padding(horizontal = 3.dp).size(if (active) 22.dp else 7.dp, 7.dp).clip(CircleShape)
-            .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
-            .testTag("home_promo_dot_$index"))
+      if (slides.size > 1) Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          repeat(slides.size) { index ->
+            val active = pager.currentPage == index
+            Box(Modifier.padding(horizontal = 3.dp).size(if (active) 22.dp else 7.dp, 7.dp).clip(CircleShape)
+              .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+              .testTag("home_promo_dot_$index"))
+          }
+        }
+        IconButton(onClick = { paused = !paused }, modifier = Modifier.align(Alignment.CenterEnd)) {
+          Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+            if (paused) (if (isUrdu) "سلائیڈز چلائیں" else "Play slides")
+            else (if (isUrdu) "سلائیڈز روکیں" else "Pause slides"))
         }
       }
     }

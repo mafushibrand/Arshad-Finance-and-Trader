@@ -98,7 +98,8 @@ fun AddEditInventoryDialog(
   var confirmDelete by remember { mutableStateOf(false) }
   val context = LocalContext.current
   var productImageUri by remember { mutableStateOf(value("imageUri")) }
-  var isOnSale by remember { mutableStateOf(value("isOnSale").toBoolean()) }
+  var isOnSale by remember { mutableStateOf(item?.let { com.example.business.BusinessLibrary.details(it.detailsJson) }?.let { d ->
+    d.optBoolean("isOnSale") || d.optBoolean("saleActive") || d.optBoolean("isDiscountActive") || d.optDouble("discountPercent", 0.0) > 0 } ?: false) }
   val productImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) {
       runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -109,7 +110,10 @@ fun AddEditInventoryDialog(
   BusinessForm(if (item == null) label("Add New Product", "نیا سامان شامل کریں") else label("Edit Product", "سامان کی ترمیم"), label("Save Product", "سامان محفوظ کریں"), onDismiss, {
     val values = listOf(cost, price, stock, threshold).map { it.toDoubleOrNull() }
     if (name.isBlank() || unit.isBlank() || values.any { it == null || !it.isFinite() || it < 0 } || (values[1] ?: 0.0) <= 0) error = label("Enter a name, unit and valid prices/stock.", "نام، یونٹ، قیمت اور اسٹاک درست درج کریں۔")
-    else {
+    else if (isOnSale && value("regularPriceBeforeSale").isNotBlank() &&
+      value("regularPriceBeforeSale").toDoubleOrNull()?.let { it.isFinite() && it > values[1]!! } != true) {
+      error = label("The regular price must be higher than the selling price.", "عام قیمت فروخت کی قیمت سے زیادہ ہونی چاہیے۔")
+    } else {
       val conversion = value("conversion").ifBlank { "1" }.toDoubleOrNull()
       if (conversion == null || !conversion.isFinite() || conversion <= 0) { error = label("Conversion must be positive", "یونٹ تبدیلی مثبت درج کریں") }
       else if (onSaveFull != null) onSaveFull((item ?: InventoryItem(name=name.trim())).copy(name=name.trim(),category=category.trim(),icon=icon,costPrice=values[0]!!,salePrice=values[1]!!,currentStock=values[2]!!,unit=unit.trim(),lowStockThreshold=values[3]!!,barcode=barcode.trim(),supplierName=supplier.trim(),note=note,detailsJson=details,lastUpdatedMillis=System.currentTimeMillis()))
@@ -147,7 +151,27 @@ fun AddEditInventoryDialog(
     BusinessField(category, label("Category", "قسم")) { category = it }
     BusinessField(cost, label("Purchase price ($currencySymbol)", "خرید قیمت ($currencySymbol)"), true) { cost = it }
     BusinessField(price, label("Selling price ($currencySymbol)", "فروخت قیمت ($currencySymbol)"), true) { price = it }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text(label("Mark this product as SALE", "اس پروڈکٹ کو سیل پر لگائیں"), Modifier.weight(1f)); Switch(isOnSale, { isOnSale=it; change("isOnSale",it.toString()) }) }
+    if (onSaveFull != null) {
+      Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label("Show in On sale", "رعایتی اشیا میں دکھائیں"), Modifier.weight(1f))
+        Switch(isOnSale, {
+          isOnSale = it
+          change("isOnSale", it.toString())
+          if (!it) {
+            change("saleActive", "false")
+            change("isDiscountActive", "false")
+            change("discountPercent", "0")
+          }
+        })
+      }
+      if (isOnSale) {
+        BusinessField(value("regularPriceBeforeSale"), label("Regular price before discount (optional)", "رعایت سے پہلے قیمت (اختیاری)"), true) {
+          change("regularPriceBeforeSale", it)
+        }
+        Text(label("Customers are charged the selling price above.", "گاہک سے اوپر درج فروخت کی قیمت وصول ہوگی۔"),
+          style = MaterialTheme.typography.bodySmall)
+      }
+    }
     BusinessField(stock, label("Opening / available stock", "ابتدائی / دستیاب اسٹاک"), true) { stock = it }
     BusinessChoice(unit, label("Base / stock unit", "بنیادی / اسٹاک یونٹ"), com.example.business.BusinessLibrary.allUnits, allowCustom = true) { unit = it }
     BusinessChoice(value("purchaseUnit").ifBlank { unit },label("Purchase unit", "خرید یونٹ"),com.example.business.BusinessLibrary.allUnits, allowCustom = true) { change("purchaseUnit",it) }

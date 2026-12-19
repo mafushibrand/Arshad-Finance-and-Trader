@@ -1095,6 +1095,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     // Local profile access must never load demo data or modify business records.
   }
 
+  fun resumeLocalWorkspace() {
+    val account = _userAccount.value
+    if (!account.identityLocked && account.mobileNumber.isBlank() && account.email.isBlank()) return
+    _userAccount.value = account.copy(isLoggedIn = true, lastLoginTimeMillis = System.currentTimeMillis())
+  }
+
   fun saveClientProfile(input: com.example.business.ClientProfileInput, openWorkspace: Boolean): Boolean {
     if (_userRole.value == UserRole.EMPLOYEE) return false
     val previous = _userAccount.value
@@ -1200,8 +1206,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     _subscriptionState.value=com.example.business.SubscriptionPolicy.clearDeveloperAccess(_subscriptionState.value)
     preferences.write("subscription",_subscriptionState.value)
     _userAccount.value = _userAccount.value.copy(
-      isLoggedIn = false,
-      hasSelectedMode = false
+      isLoggedIn = false
     )
   }
 
@@ -1404,7 +1409,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
   fun closeAddCustomerDialog() {
     _showAddCustomerDialog.value = false
-    _selectedCustomer.value = null
+    if (!_showCustomerDetailDialog.value) _selectedCustomer.value = null
   }
 
   fun openCustomerDetailDialog(customer: Customer) {
@@ -1455,7 +1460,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   fun saveCustomer(customer: Customer) {
     if(!businessAllowed()) return
     viewModelScope.launch(Dispatchers.IO) {
-      try { repository.saveCustomerAtomically(customer);closeAddCustomerDialog() }
+      try {
+        val saved = repository.saveCustomerAtomically(customer)
+        withContext(Dispatchers.Main) {
+          if (_showCustomerDetailDialog.value && _selectedCustomer.value?.id == saved.id) _selectedCustomer.value = saved
+          closeAddCustomerDialog()
+        }
+      }
       catch(error:Exception){showOperationError(error)}
     }
   }

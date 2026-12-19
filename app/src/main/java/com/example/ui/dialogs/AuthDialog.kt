@@ -31,30 +31,10 @@ fun AuthDialog(
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   fun t(en: String, ur: String) = if (urdu) ur else en
-  val context = LocalContext.current
   var recovery by remember { mutableStateOf(false) }
   var message by remember { mutableStateOf("") }
   val hasProfile = currentAccount.hasLocalIdentity()
-  val latestContinue by rememberUpdatedState(onContinue)
-  val unlock = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-    if (it.resultCode == Activity.RESULT_OK) latestContinue()
-    else message = t("Device verification was canceled.", "فون کی تصدیق منسوخ ہو گئی۔")
-  }
-  @Suppress("DEPRECATION")
-  fun requestUnlock() {
-    val keyguard = context.getSystemService(KeyguardManager::class.java)
-    val request = keyguard?.createConfirmDeviceCredentialIntent(
-      t("Sign in to your workspace", "اپنے ورک اسپیس میں سائن اِن کریں"),
-      t("Confirm your phone’s screen lock.", "فون کے اسکرین لاک کی تصدیق کریں۔")
-    )
-    if (request == null) {
-      message = t("Set a screen lock in Android Settings, then return to sign in.",
-        "اینڈرائیڈ کی ترتیبات میں اسکرین لاک لگائیں، پھر یہاں سائن اِن کریں۔")
-    } else {
-      message = ""
-      unlock.launch(request)
-    }
-  }
+  val requestUnlock = rememberLocalAccountUnlock(urdu, onContinue) { message = it }
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -95,7 +75,7 @@ fun AuthDialog(
     },
     confirmButton = {
       if (!recovery && !currentAccount.isLoggedIn) {
-        if (hasProfile) TextButton(onClick = ::requestUnlock, modifier = Modifier.testTag("auth_login_btn")) {
+        if (hasProfile) TextButton(onClick = requestUnlock, modifier = Modifier.testTag("auth_login_btn")) {
           Text(t("Sign in", "سائن اِن"))
         } else TextButton(onClick = onSignUp, modifier = Modifier.testTag("auth_sign_up_btn")) {
           Text(t("Sign up", "نیا اکاؤنٹ بنائیں"))
@@ -108,4 +88,30 @@ fun AuthDialog(
       }
     }
   )
+}
+
+@Composable
+internal fun rememberLocalAccountUnlock(urdu: Boolean, onVerified: () -> Unit, onMessage: (String) -> Unit): () -> Unit {
+  val context = LocalContext.current
+  fun t(en: String, ur: String) = if (urdu) ur else en
+  val latestVerified by rememberUpdatedState(onVerified)
+  val latestMessage by rememberUpdatedState(onMessage)
+  val unlock = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    if (it.resultCode == Activity.RESULT_OK) latestVerified()
+    else latestMessage(t("Device verification was canceled.", "فون کی تصدیق منسوخ ہو گئی۔"))
+  }
+  @Suppress("DEPRECATION")
+  return {
+    val keyguard = context.getSystemService(KeyguardManager::class.java)
+    val request = keyguard?.createConfirmDeviceCredentialIntent(
+      t("Sign in to your workspace", "اپنے ورک اسپیس میں سائن اِن کریں"),
+      t("Confirm your phone’s screen lock.", "فون کے اسکرین لاک کی تصدیق کریں۔")
+    )
+    if (request == null) latestMessage(t("Set an Android screen lock before signing in.",
+      "سائن اِن سے پہلے اینڈرائیڈ اسکرین لاک لگائیں۔"))
+    else {
+      latestMessage("")
+      unlock.launch(request)
+    }
+  }
 }

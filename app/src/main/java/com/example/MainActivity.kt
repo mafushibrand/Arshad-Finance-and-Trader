@@ -151,7 +151,7 @@ fun FinanceApp(
       onDismiss = viewModel::closeAuthDialog,
       onContinue = {
         val account = uiState.userAccount
-        if (!account.isLoggedIn) viewModel.loginUser(account.mobileNumber, account.shopName, account.ownerName, account.cityRegion)
+        if (!account.isLoggedIn) viewModel.resumeLocalWorkspace()
         viewModel.closeAuthDialog()
       },
       onSignUp = { viewModel.closeAuthDialog(); businessSetup = true },
@@ -294,6 +294,12 @@ fun FinanceApp(
         launchBusinessSetup = businessSetup,
         onCancelBusinessSetup = { businessSetup = false },
         onSaveClientProfile = { viewModel.saveClientProfile(it, openWorkspace = true).also { saved -> if (saved) businessSetup = true } },
+        onVerifiedSignIn = viewModel::resumeLocalWorkspace,
+        onCreateWorkspace = { input, mode ->
+          viewModel.saveClientProfile(input, openWorkspace = true).also { saved ->
+            if (saved) { businessSetup = false; viewModel.confirmAppMode(mode) }
+          }
+        },
         onUseFree = openFreeKhata,
         onOpenAccount = viewModel::openAuthDialog,
         onAppearance = openAppearance,
@@ -747,7 +753,7 @@ fun FinanceApp(
         editingInvoice = uiState.editingInvoice,
         initialCustomer = uiState.customerForNewBill,
         currencySymbol = uiState.currencySymbol,
-        onOpenShopProfile = { viewModel.openShopProfileDialog() },
+        onUpdateShopProfile = if (uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired) viewModel::updateBusinessProfile else null,
         onSaveInvoice = { inv, items, syncStock, onSaved ->
           viewModel.createInvoice(inv, items, syncStock, onSaved)
         },
@@ -790,7 +796,7 @@ fun FinanceApp(
       )
     }
 
-    if (uiState.showCustomerDetailDialog && uiState.selectedCustomer != null) KhataTheme {
+    if (uiState.showCustomerDetailDialog && !uiState.showAddCustomerDialog && uiState.selectedCustomer != null) KhataTheme {
       CustomerDetailDialog(
         appLanguage = uiState.appLanguage,
         onReceiveCash = { amount, note, done -> viewModel.receiveCustomerCash(uiState.selectedCustomer!!, amount, note, done) },
