@@ -153,7 +153,7 @@ fun AddEditInventoryDialog(
     BusinessField(price, label("Selling price ($currencySymbol)", "فروخت قیمت ($currencySymbol)"), true) { price = it }
     if (onSaveFull != null) {
       Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(label("Show in On sale", "رعایتی اشیا میں دکھائیں"), Modifier.weight(1f))
+        Text(label("Mark this product as SALE", "رعایتی اشیا میں دکھائیں"), Modifier.weight(1f))
         Switch(isOnSale, {
           isOnSale = it
           change("isOnSale", it.toString())
