@@ -3,6 +3,8 @@ package com.example.ui.dialogs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -10,9 +12,17 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppLanguage
 
+data class WorkspaceRecordSummary(val inventory: Int, val invoices: Int, val ledgerEntries: Int, val transactions: Int) {
+  companion object {
+    fun from(state: com.example.ui.FinanceUiState) = WorkspaceRecordSummary(
+      state.inventoryItems.size, state.invoices.size, state.businessRecords.size, state.transactions.size
+    )
+  }
+}
+
 @Composable
 fun BackupDialog(language: AppLanguage, onExport: (android.net.Uri, String, (String) -> Unit) -> Unit,
-  onRestore: (android.net.Uri, String, (String) -> Unit) -> Unit, onDismiss: () -> Unit) {
+  onRestore: (android.net.Uri, String, (String) -> Unit) -> Unit, onDismiss: () -> Unit, workspace: WorkspaceRecordSummary? = null) {
   val urdu = language == AppLanguage.URDU
   fun text(en: String, ur: String) = if (urdu) ur else en
   var password by remember { mutableStateOf("") }
@@ -24,7 +34,12 @@ fun BackupDialog(language: AppLanguage, onExport: (android.net.Uri, String, (Str
   }
   val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
   AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, title = { Text(text("Backup & Data", "بیک اپ اور ڈیٹا")) }, text = {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      if (workspace != null) {
+        Text(text("Records in this installation", "اس تنصیب میں موجود ریکارڈ"), style = MaterialTheme.typography.titleMedium)
+        Text(text("Products ${workspace.inventory} · Invoices ${workspace.invoices} · Ledger entries ${workspace.ledgerEntries} · Transactions ${workspace.transactions}",
+          "مصنوعات ${workspace.inventory} · بل ${workspace.invoices} · کھاتہ اندراجات ${workspace.ledgerEntries} · لین دین ${workspace.transactions}"))
+      }
       Text(text("Save an encrypted backup of records, business settings and payment screenshots. Keep its password safely.", "ریکارڈ، کاروباری ترتیبات اور ادائیگی کی تصاویر کا پاسورڈ والا بیک اپ محفوظ کریں۔ پاسورڈ سنبھال کر رکھیں۔"))
       OutlinedTextField(password, { password = it }, label = { Text(text("Backup password • 8+ characters", "بیک اپ پاسورڈ • کم از کم ۸ حروف")) }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), enabled = !busy)
       Button(onClick = { export.launch("ArshadFinance-${System.currentTimeMillis()}.afbackup") }, enabled = !busy && password.length >= 8, modifier = Modifier.fillMaxWidth()) { Text(text("Save encrypted backup", "بیک اپ محفوظ کریں")) }

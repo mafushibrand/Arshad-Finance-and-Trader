@@ -116,7 +116,7 @@ class BusinessCore(private val db: FinanceDatabase) {
     require(type in listOf("CLIENT","VENDOR","SUPPLIER","DEALER","OTHER"))
     val dao=db.businessDao()
     val old=dao.allRecords().firstOrNull { it.kind=="ROZNAMCHA_PARTY" && it.title.equals(clean,true) }
-    val payload=JSONObject().put("type",type).put("phone",phone.trim()).put("address",address.trim())
+    val payload=JSONObject(old?.payload ?: "{}").put("type",type).put("phone",phone.trim()).put("address",address.trim())
     if(old!=null) {
       val updated=old.copy(title=clean,party=type,payload=payload.toString(),updatedAt=System.currentTimeMillis())
       dao.update(updated); return updated
@@ -153,10 +153,30 @@ class BusinessCore(private val db: FinanceDatabase) {
       createdBy = actor
     ))
   }
-  suspend fun upsertRoznamchaPartyMaster(name:String,type:String,phone:String,address:String,actor:String) = db.withTransaction {
+  suspend fun upsertRoznamchaPartyMaster(name: String, type: String, phone: String, address: String,
+    actor: String, profilePhotoUri: String? = null) = db.withTransaction {
     require(name.isNotBlank()) { "Enter party name / پارٹی کا نام درج کریں" }
-    saveRoznamchaParty(name,type,phone,address,actor) ?: error("Party name is required / پارٹی کا نام ضروری ہے")
+    val party = saveRoznamchaParty(name, type, phone, address, actor)
+      ?: error("Party name is required / پارٹی کا نام ضروری ہے")
+    if (profilePhotoUri != null) {
+      val payload = JSONObject(party.payload)
+      if (profilePhotoUri.isBlank()) payload.remove("profilePhotoUri") else payload.put("profilePhotoUri", profilePhotoUri)
+      val updated = party.copy(payload = payload.toString())
+      db.businessDao().update(updated)
+      updated
+    } else party
   }
+  suspend fun updateRoznamchaPromise(id: String, date: Long?, email: String) = db.withTransaction {
+    val dao = db.businessDao()
+    val party = dao.record(id) ?: error("Party no longer exists")
+    require(party.kind == "ROZNAMCHA_PARTY" && !party.archived)
+    require(email.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+      "Enter a valid email address / درست ای میل درج کریں"
+    }
+    val payload = JSONObject(PaymentPromise.write(party.payload, date)).put("email", email.trim())
+    dao.update(party.copy(payload = payload.toString(), updatedAt = System.currentTimeMillis()))
+  }
+
   suspend fun migrateLegacyRoznamchaParties(actor:String) = db.withTransaction {
     val dao=db.businessDao()
     val txs=db.financeDao().getAllTransactions().first().filter { it.category=="Roznamcha" && it.recipientInfo.isNotBlank() }
@@ -194,6 +214,32 @@ class BusinessCore(private val db: FinanceDatabase) {
     val record=BusinessRecord(kind="ROZNAMCHA_ARCHIVE",title=name.trim(),payload=JSONObject().put("mime",mime).put("path",path).put("size",size).put("documentDate",documentDate).toString(),createdAt=documentDate,updatedAt=System.currentTimeMillis(),createdBy=actor)
     db.businessDao().insert(record); record
   }
+  suspend fun saveLedgerArchive(kind: String, id: String?, name: String, mime: String, path: String,
+    size: Long, entries: List<ArchivedLedgerRow>, actor: String) = db.withTransaction {
+    require(kind in listOf(ArchivedLedger.KHATA, ArchivedLedger.PERSONAL, ArchivedLedger.ROZNAMCHA))
+    require(name.isNotBlank() && path.isNotBlank() && entries.size <= 2500)
+    val dao = db.businessDao()
+    val previous = id?.let { requireNotNull(dao.record(it)) { "Archived file no longer exists" } }
+    require(previous == null || previous.kind == kind && !previous.archived)
+    val metadata = if (previous == null) JSONObject() else JSONObject(previous.payload)
+    val payload = metadata.put("mime", mime).put("path", path).put("size", size)
+      .put("entries", ArchivedLedger.encode(entries)).toString()
+    if (previous == null) dao.insert(BusinessRecord(kind = kind, title = name, payload = payload, createdBy = actor))
+    else dao.update(previous.copy(payload = payload, updatedAt = System.currentTimeMillis()))
+  }
+
+  suspend fun changeArchivedLedgerEntry(kind: String, sourceId: String, index: Int,
+    expected: ArchivedLedgerRow, replacement: ArchivedLedgerRow?) = db.withTransaction {
+    val dao = db.businessDao()
+    val source = requireNotNull(dao.record(sourceId)) { "Archived file no longer exists" }
+    require(source.kind == kind && !source.archived)
+    val entries = ArchivedLedger.entries(source).toMutableList()
+    require(entries.getOrNull(index) == expected) { "This entry changed. Open the latest version and try again." }
+    if (replacement == null) entries.removeAt(index) else entries[index] = replacement
+    val payload = JSONObject(source.payload).put("entries", ArchivedLedger.encode(entries))
+    dao.update(source.copy(payload = payload.toString(), updatedAt = System.currentTimeMillis()))
+  }
+
   private suspend fun audit(action: String, id: String, actor: String) { db.businessDao().insert(BusinessRecord(kind="AUDIT",title=action,party=id,createdBy=actor,status="RECORDED")) }
   suspend fun complete(id: String, actor: String) = db.withTransaction {
     val record = db.businessDao().record(id) ?: error("Record no longer exists")

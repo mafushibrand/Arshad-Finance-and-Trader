@@ -32,6 +32,7 @@ import java.util.Date
 import java.util.Locale
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
   uiState: FinanceUiState,
@@ -41,7 +42,7 @@ fun StatsScreen(
   var advanced by rememberSaveable { mutableStateOf(false) }
   if (advanced) {
     BackHandler { advanced = false }
-    Column(modifier.fillMaxSize().background(Cream)) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
       TextButton(onClick = { advanced = false }, modifier = Modifier.padding(horizontal = 16.dp)) { Icon(Icons.Default.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text(uiState.word("Back to overview", "خلاصے پر واپس")) }
       LegacyStatsScreen(uiState = uiState, onTransactionClick = onTransactionClick, modifier = Modifier.weight(1f))
     }
@@ -52,26 +53,76 @@ fun StatsScreen(
   val periods = listOf(0, 7, 30, 90)
   val days = periods[periodIndex.coerceIn(periods.indices)]
   val periodLabels = listOf(uiState.word("All time", "شروع سے"), uiState.word("7 days", "۷ دن"), uiState.word("30 days", "۳۰ دن"), uiState.word("90 days", "۹۰ دن"))
-  val start = if (days == 0) 0L else System.currentTimeMillis() - days * 86400000L
-  val sales = uiState.invoices.filter { it.dateMillis >= start }
-  val transactions = uiState.transactions.filter { it.dateMillis >= start }
+  val now = remember { System.currentTimeMillis() }
+  var customStart by rememberSaveable { mutableStateOf<Long?>(null) }
+  var customEnd by rememberSaveable { mutableStateOf<Long?>(null) }
+  var dateDialog by remember { mutableStateOf(false) }
+  val custom = customStart?.let { first -> customEnd?.let { last -> ReportDateRangeSpec.calendarRange(first, last, java.util.TimeZone.getTimeZone("Asia/Karachi")) } }
+  val period = custom ?: ReportDateRangeSpec.cutoff(now, days)..now
+  val start = period.first
+  val sales = uiState.invoices.filter { it.dateMillis in period }
+  val transactions = remember(uiState.transactions, period) {
+    uiState.transactions.filter { it.dateMillis in period }.sortedByDescending { it.dateMillis }
+  }
+  val urdu = uiState.appLanguage == AppLanguage.URDU
+  val issuer = com.example.business.AppBrand.distinctIssuer(uiState.businessProfile.businessName)
+  val reportTitle = listOf(issuer, uiState.word("Business report", "کاروباری رپورٹ")).filter(String::isNotBlank).joinToString(" · ")
+  fun transactionType(tx: Transaction) = when (tx.type) {
+    TransactionType.INCOME -> uiState.word("Receipt", "وصولی")
+    TransactionType.EXPENSE -> uiState.word("Expense", "خرچ")
+    TransactionType.TRANSFER -> uiState.word("Transfer", "منتقلی")
+  }
+  if (dateDialog) {
+    val range = rememberDateRangePickerState(initialSelectedStartDateMillis = customStart, initialSelectedEndDateMillis = customEnd)
+    DatePickerDialog(onDismissRequest = { dateDialog = false }, confirmButton = {
+      TextButton(onClick = {
+        customStart = range.selectedStartDateMillis
+        customEnd = range.selectedEndDateMillis
+        dateDialog = false
+      }, enabled = range.selectedStartDateMillis != null && range.selectedEndDateMillis != null) {
+        Text(uiState.word("Apply", "لگائیں"))
+      }
+    }, dismissButton = {
+      TextButton(onClick = { dateDialog = false }) { Text(uiState.word("Cancel", "منسوخ")) }
+    }) { DateRangePicker(state = range, modifier = Modifier.heightIn(max = 500.dp)) }
+  }
   val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
   val expense = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
-  PremiumPage(uiState.word("Reports", "حساب اور رپورٹس"), uiState.word("Know how your business is doing", "اپنے کاروبار کا حساب دیکھیں"), Icons.Default.Insights, modifier) {
-    item { FilterRow(periodLabels, periodIndex) { periodIndex = it } }
+  PremiumPage(uiState.word("Reports", "حساب اور رپورٹس"), uiState.businessProfile.businessName, Icons.Default.Insights, modifier) {
     item {
-      val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+      FilterRow(periodLabels + uiState.word("Custom", "مخصوص"), if (custom == null) periodIndex else periodLabels.size) {
+        if (it == periodLabels.size) dateDialog = true else {
+          customStart = null
+          customEnd = null
+          periodIndex = it
+        }
+      }
+      if (custom != null) {
+        val from = com.example.business.LedgerPeriods.date(period.first, urdu = urdu)
+        val to = com.example.business.LedgerPeriods.date(period.last, urdu = urdu)
+        Text("$from – $to", style = MaterialTheme.typography.bodySmall)
+      }
+    }
+    item {
       val reportRows = buildList {
-        add(listOf("Type", "Date", "Reference / Description", "Amount", "Customer / Account", "Status"))
-        sales.forEach { invoice -> add(listOf("Sale", dateFormat.format(Date(invoice.dateMillis)), invoice.invoiceNumber, invoice.netTotal().toString(), invoice.customerName, invoice.paymentStatus)) }
-        transactions.forEach { tx -> add(listOf(tx.type.name, dateFormat.format(Date(tx.dateMillis)), tx.title, tx.amount.toString(), tx.accountName, tx.category)) }
+        add(listOf(uiState.word("Type", "قسم"), uiState.word("Date", "تاریخ"),
+          uiState.word("Reference / description", "حوالہ / تفصیل"), uiState.word("Amount", "رقم"),
+          uiState.word("Customer / account", "گاہک / اکاؤنٹ"), uiState.word("Status", "حالت")))
+        sales.forEach { invoice ->
+          add(listOf(uiState.word("Sale", "فروخت"), com.example.business.LedgerPeriods.date(invoice.dateMillis, "yyyy-MM-dd"),
+            invoice.invoiceNumber, invoice.netTotal().toString(), invoice.customerName, workflowStatus(uiState, invoice.paymentStatus)))
+        }
+        transactions.forEach { tx ->
+          add(listOf(transactionType(tx), com.example.business.LedgerPeriods.date(tx.dateMillis, "yyyy-MM-dd"),
+            tx.title, tx.amount.toString(), tx.accountName, tx.category))
+        }
       }
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { BusinessReportExport.exportPdf(context, "${uiState.businessProfile.businessName} Business Report", reportRows) }, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = { BusinessReportExport.exportPdf(context, reportTitle, reportRows) }, modifier = Modifier.weight(1f)) {
           Icon(Icons.Default.PictureAsPdf, null); Spacer(Modifier.width(6.dp)); Text(uiState.word("PDF report", "پی ڈی ایف رپورٹ"))
         }
-        OutlinedButton(onClick = { BusinessReportExport.exportCsv(context, "${uiState.businessProfile.businessName} Business Report", reportRows) }, modifier = Modifier.weight(1f)) {
-          Icon(Icons.Default.TableChart, null); Spacer(Modifier.width(6.dp)); Text(uiState.word("Excel / CSV", "ایکسل / سی ایس وی"))
+        OutlinedButton(onClick = { BusinessReportExport.exportXlsx(context, reportTitle, reportRows) }, modifier = Modifier.weight(1f)) {
+          Icon(Icons.Default.TableChart, null); Spacer(Modifier.width(6.dp)); Text(uiState.word("Excel (.xlsx)", "ایکسل (.xlsx)"))
         }
       }
       Text(uiState.word("Exports include the selected date range, sales, receipts and expenses.", "ایکسپورٹ میں منتخب مدت کی فروخت، وصولیاں اور اخراجات شامل ہیں۔"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -85,17 +136,16 @@ fun StatsScreen(
       Metric(uiState.word("Net cash flow", "کیش کا خالص بہاؤ"), uiState.money(income - expense), Peach, Modifier.weight(1f))
     } }
     item {
-      val now=System.currentTimeMillis()
-      val chartStart=if(days==0) minOf(sales.minOfOrNull { it.dateMillis } ?: (now-7L*86400000L),now-7L*86400000L) else maxOf(start,now-days.toLong()*86400000L)
-      val chartEnd=(now+1L).coerceAtLeast(chartStart+86400000L)
-      val bucketSpan=((chartEnd-chartStart)/7L).coerceAtLeast(86400000L)
+      val chartStart=if(custom != null) start else if(days==0) minOf(sales.minOfOrNull { it.dateMillis } ?: (now-7L*86400000L),now-7L*86400000L) else maxOf(start,now-days.toLong()*86400000L)
+      val chartEnd=(period.last+1L).coerceAtLeast(chartStart+1L)
+      val bucketSpan=((chartEnd-chartStart+6L)/7L).coerceAtLeast(1L)
       val chartBuckets=(0..6).map { index ->
         val from=chartStart+bucketSpan*index
         val until=if(index==6) chartEnd else minOf(chartEnd,from+bucketSpan)
         val value=sales.filter { it.dateMillis>=from && it.dateMillis<until }.sumOf { it.netTotal() }
-        SimpleDateFormat(if(days<=7) "EEE" else "dd MMM",Locale.ENGLISH).format(Date(from)) to value
+        com.example.business.LedgerPeriods.date(from, if (period.last - chartStart < 7L * ReportDateRangeSpec.DAY_MILLIS) "EEE" else "dd MMM", urdu) to value
       }
-      Surface(shape=RoundedCornerShape(22.dp),color=Color.White) {
+      Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(18.dp)) {
           Text(uiState.word("Sales trend • selected period","فروخت کا رجحان • منتخب مدت"),fontWeight=FontWeight.SemiBold)
           Spacer(Modifier.height(18.dp))
@@ -103,7 +153,7 @@ fun StatsScreen(
           Row(Modifier.fillMaxWidth().height(145.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Bottom) {
             chartBuckets.forEach { (label,value) ->
               Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Bottom) {
-                Box(Modifier.fillMaxWidth().height((104*value/max).toFloat().coerceAtLeast(3f).dp).background(if(value>0) Forest else Mint,RoundedCornerShape(6.dp)))
+                Box(Modifier.fillMaxWidth().height((104*value/max).toFloat().coerceAtLeast(3f).dp).background(if (value > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,RoundedCornerShape(6.dp)))
                 Spacer(Modifier.height(8.dp));Text(label,fontSize=9.sp,maxLines=1)
               }
             }
@@ -112,9 +162,28 @@ fun StatsScreen(
       }
     }
     item { ListTile(uiState.word("Outstanding khata", "کھاتے کی بقایا رقم"), uiState.word("Customer receivables", "گاہکوں سے وصول طلب"), Icons.Default.PeopleAlt, uiState.money(uiState.totalActiveUdhar), Peach) }
-    item { BusinessReportDetails(uiState) }
+    item { BusinessReportDetails(uiState, period) }
     item { Text(uiState.word("Recent transactions", "حالیہ لین دین"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)) }
-    items(transactions.take(30), key = { it.id }) { tx -> ListTile(tx.title, "${tx.category} • ${tx.accountName}", if (tx.type == TransactionType.EXPENSE) Icons.Default.NorthEast else Icons.Default.SouthWest, uiState.money(tx.amount), click = { onTransactionClick(tx) }) }
+    if (transactions.isEmpty()) item {
+      EmptyList(uiState.word("No transactions in this period", "اس مدت میں کوئی لین دین نہیں"),
+        uiState.word("Select a different date range to see other records.", "دوسرے ریکارڈ دیکھنے کے لیے تاریخ کی حد بدلیں۔"),
+        Icons.Default.ReceiptLong)
+    }
+    items(transactions.take(30), key = { it.id }) { tx ->
+      val amount = when (tx.type) {
+        TransactionType.INCOME -> com.example.business.LedgerPeriods.signed(kotlin.math.abs(tx.amount), uiState.currencySymbol)
+        TransactionType.EXPENSE -> com.example.business.LedgerPeriods.signed(-kotlin.math.abs(tx.amount), uiState.currencySymbol)
+        TransactionType.TRANSFER -> uiState.money(tx.amount)
+      }
+      val icon = when (tx.type) {
+        TransactionType.INCOME -> Icons.Default.SouthWest
+        TransactionType.EXPENSE -> Icons.Default.NorthEast
+        TransactionType.TRANSFER -> Icons.Default.SwapHoriz
+      }
+      val details = listOf(com.example.business.LedgerPeriods.date(tx.dateMillis, urdu = urdu), transactionType(tx), tx.accountName)
+        .filter(String::isNotBlank).joinToString(" • ")
+      ListTile(tx.title, details, icon, amount, click = { onTransactionClick(tx) })
+    }
     item { AdvancedButton(uiState) { advanced = true } }
   }
 }

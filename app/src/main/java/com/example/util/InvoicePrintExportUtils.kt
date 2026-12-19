@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.business.AppBrand
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -58,7 +59,7 @@ object InvoicePrintExportUtils {
       paint.color = Color.WHITE
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       paint.textSize = 22f
-      val shopTitle = "${businessProfile.logoEmoji} ${businessProfile.businessName}"
+      val shopTitle = "${businessProfile.logoEmoji} ${AppBrand.distinctIssuer(businessProfile.businessName)}".trim()
       canvas.drawText(shopTitle, 36f, 46f, paint)
 
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
@@ -110,15 +111,16 @@ object InvoicePrintExportUtils {
       // Invoice Date & Status Stamp
       paint.color = Color.rgb(100, 116, 139)
       canvas.drawText("DATE & TIME: $dateFormatted", 340f, 168f, paint)
-      canvas.drawText("PAYMENT METHOD: ${invoice.paymentMethod}", 340f, 186f, paint)
+      canvas.drawText("PAYMENT METHOD: ${invoice.paymentMethod.substringBefore(" [")}", 340f, 186f, paint)
 
-      val isPaid = invoice.remainingBalance <= 0.0
-      val statusBadgeColor = if (isPaid) Color.rgb(16, 185, 129) else Color.rgb(239, 68, 68)
-      val statusText = if (isPaid) "● PAID" else "● UDHAR / DUE: $currencySymbol ${"%,.0f".format(invoice.remainingBalance)}"
-      paint.color = statusBadgeColor
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-      paint.textSize = 11f
-      canvas.drawText(statusText, 340f, 206f, paint)
+      val urdu = com.example.data.local.BusinessPreferences(context).read("language", com.example.data.model.AppLanguage.URDU) == com.example.data.model.AppLanguage.URDU
+      ReceiptSeal.invoice(invoice).draw(canvas, 516f, 183f, 32f, invoice.businessName.ifBlank { businessProfile.businessName }, urdu)
+      if (invoice.remainingBalance > .000001) {
+        com.example.business.PaymentPromise.read(invoice.detailsJson)?.let { promised ->
+          paint.textSize = 10f
+          canvas.drawText(com.example.business.PaymentPromise.label(promised, urdu), 340f, 231f, paint)
+        }
+      }
 
       // 3. Items Table Header
       var currentY = 240f
@@ -222,28 +224,35 @@ object InvoicePrintExportUtils {
       val userNote = if (invoice.note.isNotBlank()) "• Note: ${invoice.note}" else "• شکریہ! آپ کے تعاون کا بہت شکریہ۔"
       canvas.drawText(userNote, 46f, currentY + 62f, paint)
 
-      // 6b. Payment Receiving Bank & Wallet Info Box
-      val paymentBoxY = currentY + 74f
-      paint.color = Color.rgb(240, 253, 244) // Mint/Green soft
-      canvas.drawRoundRect(36f, paymentBoxY, 559f, paymentBoxY + 46f, 8f, 8f, paint)
-      paint.color = Color.rgb(187, 247, 208)
-      paint.style = Paint.Style.STROKE
-      paint.strokeWidth = 1f
-      canvas.drawRoundRect(36f, paymentBoxY, 559f, paymentBoxY + 46f, 8f, 8f, paint)
-      paint.style = Paint.Style.FILL
-
-      paint.color = Color.rgb(22, 101, 52)
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-      paint.textSize = 10f
-      canvas.drawText("PAYMENT RECEIVING ACCOUNTS / ادائیگی بذریعہ آنلائن والٹ و بینک:", 46f, paymentBoxY + 16f, paint)
-
-      paint.color = Color.rgb(15, 23, 42)
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-      paint.textSize = 9.5f
-      val walletLine = "JazzCash: ${businessProfile.jazzCashNumber.ifBlank { "0302-7761415" }}  |  Easypaisa: ${businessProfile.easyPaisaNumber.ifBlank { "0345-9876543" }}  |  SadaPay: ${businessProfile.sadaPayNumber.ifBlank { "0302-7761415" }}"
-      canvas.drawText(walletLine, 46f, paymentBoxY + 30f, paint)
-      val bankLine = "${businessProfile.bankName.ifBlank { "Meezan Bank" }}: ${businessProfile.bankIban.ifBlank { "PK89 MEZN 0001 0203 0405 0607" }} (${businessProfile.bankAccountTitle.ifBlank { businessProfile.businessName }})"
-      canvas.drawText(bankLine, 46f, paymentBoxY + 42f, paint)
+      // 6b. Show only payment destinations actually configured by this business.
+      val receivingLines = listOf(
+        businessProfile.jazzCashNumber.takeIf { it.isNotBlank() }?.let { "JazzCash: $it" },
+        businessProfile.easyPaisaNumber.takeIf { it.isNotBlank() }?.let { "Easypaisa: $it" },
+        businessProfile.sadaPayNumber.takeIf { it.isNotBlank() }?.let { "SadaPay: $it" },
+        listOf(businessProfile.bankName, businessProfile.bankIban, businessProfile.bankAccountTitle)
+          .filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.joinToString(" | ")
+      ).filterNotNull()
+      if (receivingLines.isNotEmpty()) {
+        val paymentBoxY = currentY + 74f
+        val paymentBoxHeight = 24f + receivingLines.size * 13f
+        paint.color = Color.rgb(240, 253, 244)
+        canvas.drawRoundRect(36f, paymentBoxY, 559f, paymentBoxY + paymentBoxHeight, 8f, 8f, paint)
+        paint.color = Color.rgb(187, 247, 208)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1f
+        canvas.drawRoundRect(36f, paymentBoxY, 559f, paymentBoxY + paymentBoxHeight, 8f, 8f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(22, 101, 52)
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        paint.textSize = 10f
+        canvas.drawText("PAYMENT RECEIVING ACCOUNTS / ادائیگی کے ذرائع:", 46f, paymentBoxY + 15f, paint)
+        paint.color = Color.rgb(15, 23, 42)
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        paint.textSize = 9.5f
+        receivingLines.forEachIndexed { index, line ->
+          canvas.drawText(line.take(92), 46f, paymentBoxY + 29f + index * 13f, paint)
+        }
+      }
 
       // Signatures
       val signY = 740f
@@ -264,7 +273,7 @@ object InvoicePrintExportUtils {
       paint.color = Color.rgb(226, 232, 240)
       paint.textSize = 9f
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-      canvas.drawText("Smart Bill generated via Arshad Finance V2.6.0 | Developed by Muhammad Arshad, 0302-7761415", 55f, 828f, paint)
+      DocumentBranding.receiptFooter(canvas, 595f, 823f, 9f, ReceiptFooter.load(context), Color.WHITE)
 
       document.finishPage(page)
 
@@ -322,7 +331,7 @@ object InvoicePrintExportUtils {
     val dateFormatted = dateFormat.format(Date(invoice.dateMillis))
 
     val sb = StringBuilder()
-    sb.append("🧾 *${businessProfile.businessName}*\n")
+    AppBrand.distinctIssuer(businessProfile.businessName).takeIf(String::isNotBlank)?.let { sb.append("🧾 *$it*\n") }
     sb.append("📍 ${businessProfile.address}\n")
     sb.append("📞 ${businessProfile.phone}\n")
     sb.append("━━━━━━━━━━━━━━━━━━━━\n")
@@ -381,7 +390,6 @@ object InvoicePrintExportUtils {
 
     if (invoice.taxAmount > 0) {
       sb.append("🏛️ *FBR POS Tax:* $currencySymbol ${"%,.0f".format(invoice.taxAmount)}\n")
-      sb.append("🔢 *FBR Token:* FBR-PK-9821-4472-1092\n")
     }
 
     if (businessProfile.jazzCashNumber.isNotBlank()) {
@@ -393,7 +401,7 @@ object InvoicePrintExportUtils {
     sb.append("━━━━━━━━━━━━━━━━━━━━\n")
     sb.append("🙏 *شکریہ! آپ کے تعاون کا شکریہ۔*\n")
 
-    BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, sb.toString())
+    BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, "$sb\n\n${ReceiptFooter.load(context).text}")
   }
 
   /**
@@ -419,7 +427,7 @@ object InvoicePrintExportUtils {
 
     val sb = StringBuilder()
     sb.append("$stampBox\n")
-    sb.append("🏪 ${businessProfile.businessName}\n")
+    AppBrand.distinctIssuer(businessProfile.businessName).takeIf(String::isNotBlank)?.let { sb.append("🏪 $it\n") }
     sb.append("📄 Bill: ${invoice.invoiceNumber}\n")
     sb.append("💰 Total: $currencySymbol ${"%,.0f".format(invoice.netTotal())}\n")
     if (!isPaid) {
@@ -431,10 +439,10 @@ object InvoicePrintExportUtils {
     if (invoice.taxAmount > 0) {
       sb.append("🏛️ FBR Tax: $currencySymbol ${"%,.0f".format(invoice.taxAmount)}\n")
     }
-    sb.append("📞 Contact: ${businessProfile.phone.ifBlank { "0302-7761415" }}\n")
+    if (businessProfile.phone.isNotBlank()) sb.append("📞 Contact: ${businessProfile.phone}\n")
     sb.append("🙏 Shukriya!")
 
-    BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, sb.toString())
+    BusinessUtils.shareWhatsAppMessage(context, invoice.customerPhone, "$sb\n\n${ReceiptFooter.load(context).text}")
   }
 
   /**

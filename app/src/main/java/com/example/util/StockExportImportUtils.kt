@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.business.AppBrand
 import android.content.Context
 import android.provider.MediaStore
 import android.os.Environment
@@ -42,7 +43,7 @@ object StockXlsxFormat {
 
 object StockExportImportUtils {
 
-  private const val DEVELOPER_FOOTER = "Developed by Muhammad Arshad, 0302-7761415"
+  private const val DEVELOPER_FOOTER = AppBrand.footer
  
   private fun saveExportToDownloads(context: Context, source: File, mime: String): Uri? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
@@ -108,6 +109,7 @@ object StockExportImportUtils {
         // --- TOP HEADER (Shop Name, Date, Day, Year) ---
         paint.color = Color.rgb(10, 37, 64) // Navy Blue
         canvas.drawRect(0f, 0f, pageWidth.toFloat(), 115f, paint)
+        DocumentBranding.heading(canvas, pageWidth.toFloat(), 15f, 10f, Color.WHITE)
 
         // Shop Name
         paint.color = Color.WHITE
@@ -235,7 +237,7 @@ object StockExportImportUtils {
           curY += 26f
         }
 
-        // --- FOOTER (Developed by Muhammad Arshad, 0302-7761415) ---
+        // Footer
         val footerY = pageHeight - 45f
         paint.color = Color.rgb(10, 37, 64)
         paint.strokeWidth = 1.2f
@@ -251,7 +253,7 @@ object StockExportImportUtils {
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         paint.textSize = 8.5f
         paint.color = Color.rgb(100, 116, 139)
-        canvas.drawText("Page $pageNum of $totalPages  •  Arshad Finance & Stock Manager", 330f, footerY + 18f, paint)
+        canvas.drawText("Page $pageNum of $totalPages", 330f, footerY + 18f, paint)
 
         document.finishPage(page)
       }
@@ -407,7 +409,9 @@ object StockExportImportUtils {
       val sheet=buildString {
         append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"6\" topLeftCell=\"A7\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews><sheetData>")
         rows.forEachIndexed{r,row->append("<row r=\"${r+1}\">");row.forEachIndexed{c,v->append(cell(StockXlsxFormat.columnName(c)+(r+1),v.first,v.second))};append("</row>")}
-        append("</sheetData></worksheet>")
+        append("</sheetData><headerFooter><oddHeader>&amp;C").append(StockXlsxFormat.escapeXml(AppBrand.name))
+        append("</oddHeader><oddFooter>&amp;C").append(StockXlsxFormat.escapeXml(AppBrand.footer))
+        append("</oddFooter></headerFooter></worksheet>")
       }
       val fileName="Stock_List_${SimpleDateFormat("yyyyMMdd_HHmm",Locale.getDefault()).format(Date())}.xlsx"
       val file=File(context.cacheDir,fileName)
@@ -471,6 +475,7 @@ object StockExportImportUtils {
       // Top Header Banner
       paint.color = Color.rgb(10, 37, 64) // Deep Navy
       canvas.drawRect(0f, 0f, imgWidth.toFloat(), 180f, paint)
+      DocumentBranding.heading(canvas, imgWidth.toFloat(), 24f, 18f, Color.WHITE)
 
       // Shop Name
       paint.color = Color.WHITE
@@ -589,16 +594,18 @@ object StockExportImportUtils {
       paint.color = Color.rgb(10, 37, 64)
       canvas.drawRoundRect(RectF(50f, footerY, imgWidth - 50f, footerY + 80f), 16f, 16f, paint)
 
-      // Mandatory Developer Credit
-      paint.color = Color.WHITE
-      paint.textSize = 22f
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-      canvas.drawText(DEVELOPER_FOOTER, 75f, footerY + 46f, paint)
-
+      DocumentBranding.footer(canvas, imgWidth.toFloat(), footerY + 31f, 21f, Color.WHITE)
       paint.color = Color.rgb(203, 213, 225)
       paint.textSize = 15f
-      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-      canvas.drawText("Shop: ${businessProfile.businessName} • Phone: ${businessProfile.phone}", 620f, footerY + 46f, paint)
+      paint.typeface = Typeface.DEFAULT
+      val issuer = listOf(businessProfile.businessName, businessProfile.phone).filter(String::isNotBlank).joinToString(" • ")
+      if (issuer.isNotBlank()) {
+        val maxWidth = imgWidth - 160f
+        val issuerWidth = paint.measureText(issuer)
+        if (issuerWidth > maxWidth) paint.textSize *= maxWidth / issuerWidth
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(issuer, imgWidth / 2f, footerY + 58f, paint)
+      }
 
       // Save file
       val isPng = format == Bitmap.CompressFormat.PNG

@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
@@ -49,7 +50,7 @@ internal fun PremiumPage(title: String, subtitle: String, icon: ImageVector,
   modifier: Modifier = Modifier, action: String = "", onAction: () -> Unit = {},
   footer: @Composable () -> Unit = {}, body: LazyListScope.() -> Unit) {
   Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
       Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) { Icon(icon, null, Modifier.padding(12.dp).size(24.dp), tint = MaterialTheme.colorScheme.primary) }
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
@@ -58,8 +59,8 @@ internal fun PremiumPage(title: String, subtitle: String, icon: ImageVector,
       }
       if (action.isNotEmpty()) FilledTonalIconButton(onClick = onAction) { Icon(if (action.contains("export", true) || action.contains("download", true)) Icons.Default.FileDownload else Icons.Default.Add, action) }
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("premium-page-list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp), content = body)
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("premium-page-list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp), content = body)
     footer()
   }
 }
@@ -83,41 +84,51 @@ internal fun PremiumButton(text: String, click: () -> Unit, enabled: Boolean = t
 
 @Composable
 internal fun ListTile(title: String, subtitle: String, icon: ImageVector, trailing: String = "",
-  tint: Color = Color.Unspecified, click: () -> Unit = {}, leadingEmoji: String = "", imageUri: String = "",
+  tint: Color = Color.Unspecified, click: (() -> Unit)? = null, leadingEmoji: String = "", imageUri: String = "",
   controls: @Composable RowScope.() -> Unit = {}) {
-  Surface(onClick = click, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
-    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+  val shape = RoundedCornerShape(20.dp)
+  val border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+  val container = MaterialTheme.colorScheme.surface
+  val tile: @Composable () -> Unit = {
     Column(Modifier.padding(14.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = RoundedCornerShape(14.dp), color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primaryContainer else tint) {
           if (imageUri.isNotBlank()) {
-            AsyncImage(model=imageUri,contentDescription=title,contentScale=ContentScale.Crop,modifier=Modifier.size(48.dp))
+            com.example.ui.components.PartyPhoto(imageUri, title)
           } else if (leadingEmoji.isNotBlank()) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
               Text(leadingEmoji, fontSize = 25.sp)
             }
           } else {
-            Icon(icon, null, Modifier.padding(12.dp).size(24.dp), tint = Forest)
+            Icon(icon, null, Modifier.padding(12.dp).size(24.dp), tint = MaterialTheme.colorScheme.primary)
           }
         }
         Column(Modifier.weight(1f)) {
           Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
           if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (trailing.isNotEmpty()) Text(trailing, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        if (trailing.isNotEmpty()) Text(trailing, Modifier.widthIn(max = 140.dp), fontWeight = FontWeight.Bold,
+          style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+          textAlign = androidx.compose.ui.text.style.TextAlign.End)
       }
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = controls)
     }
   }
+  if (click == null) Surface(Modifier.fillMaxWidth(), shape, container, border = border, content = tile)
+  else Surface(click, Modifier.fillMaxWidth(), shape = shape, color = container, border = border, content = tile)
 }
 
 @Composable
 internal fun Metric(title: String, value: String, tint: Color = Color.Unspecified, modifier: Modifier = Modifier) {
-  Surface(modifier = modifier, shape = RoundedCornerShape(20.dp), color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primaryContainer else tint) {
-    Column(Modifier.padding(16.dp)) {
-      Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Spacer(Modifier.height(6.dp))
-      Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 2)
+  val colors = MaterialTheme.colorScheme
+  val dark = colors.surface.luminance() < .35f
+  val useTheme = tint == Color.Unspecified || dark
+  Surface(modifier = modifier, shape = RoundedCornerShape(20.dp),
+    color = if (useTheme) colors.primaryContainer else tint,
+    contentColor = if (useTheme) colors.onPrimaryContainer else colors.onSurface) {
+    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(title, style = MaterialTheme.typography.labelMedium)
+      Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
   }
 }
@@ -132,10 +143,12 @@ internal fun FilterRow(labels: List<String>, selected: Int, changed: (Int) -> Un
 @Composable
 internal fun EmptyList(title: String, hint: String, icon: ImageVector) {
   Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.padding(vertical = 36.dp, horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-      Icon(icon, null, Modifier.size(44.dp), tint = Forest); Spacer(Modifier.height(12.dp))
-      Text(title, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(6.dp))
-      Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.padding(vertical = 22.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Icon(icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+      Text(title, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+      Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
   }
 }
@@ -191,6 +204,7 @@ fun InventoryScreen(
   var sortMenuOpen by remember { mutableStateOf(false) }
   var insightsExpanded by rememberSaveable { mutableStateOf(false) }
   var showMovementProductPicker by remember { mutableStateOf(false) }
+  var movementProductSearch by rememberSaveable { mutableStateOf("") }
   val context = LocalContext.current
   val isUrdu = uiState.appLanguage == AppLanguage.URDU
   val products = uiState.inventoryItems.filter { !it.barcode.startsWith("SRV-") }
@@ -286,7 +300,7 @@ runCatching {
     BackHandler { advanced=false }
     val movements=uiState.stockMovements.sortedByDescending { it.createdAt }
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-      TextButton(onClick={advanced=false},modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp)){Icon(Icons.Default.ArrowBack,null);Spacer(Modifier.width(8.dp));Text(uiState.word("Back to stock overview","اسٹاک خلاصے پر واپس"))}
+      if (!showMovementProductPicker) TextButton(onClick={advanced=false;showMovementProductPicker=false},modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp)){Icon(Icons.Default.ArrowBack,null);Spacer(Modifier.width(8.dp));Text(uiState.word("Back to stock overview","اسٹاک خلاصے پر واپس"))}
       PremiumPage(uiState.word("Stock movement history","اسٹاک کی مکمل تاریخ"),uiState.word("Every recorded stock increase, sale, adjustment and removal","اسٹاک میں ہر اضافہ، فروخت، تبدیلی اور اخراج"),Icons.Default.Warehouse,Modifier.weight(1f),
         action=uiState.word("Add movement","اسٹاک موومنٹ شامل کریں"),onAction={showMovementProductPicker=true}) {
         item { OutlinedButton(onClick=onDownloadStockClick,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.FileDownload,null);Spacer(Modifier.width(7.dp));Text(uiState.word("Download stock list","اسٹاک لسٹ ڈاؤن لوڈ کریں"))} }
@@ -312,12 +326,40 @@ runCatching {
           }
         }
       }
-      if(showMovementProductPicker) AlertDialog(onDismissRequest={showMovementProductPicker=false},title={Text(uiState.word("Choose product for stock movement","اسٹاک موومنٹ کے لیے پروڈکٹ منتخب کریں"))},text={
-        Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-          if(products.isEmpty()) Text(uiState.word("Add a product first to record stock movement.","اسٹاک موومنٹ کے لیے پہلے پروڈکٹ شامل کریں۔"))
-          products.forEach { product -> TextButton(onClick={showMovementProductPicker=false;onQuickAdjustClick(product)},modifier=Modifier.fillMaxWidth()) { Text("${product.name} • ${product.currentStock} ${product.unit}") } }
+      if(showMovementProductPicker) {
+        BackHandler { showMovementProductPicker=false }
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+          Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick={showMovementProductPicker=false}) { Icon(Icons.Default.ArrowBack,contentDescription=uiState.word("Back","واپس")) }
+            Column(Modifier.weight(1f)) {
+              Text(uiState.word("Add stock movement","اسٹاک موومنٹ شامل کریں"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+              Text(uiState.word("Choose the product to adjust its stock","اسٹاک تبدیل کرنے کے لیے پروڈکٹ منتخب کریں"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
+          if(products.isEmpty()) {
+            EmptyList(uiState.word("No products available","کوئی پروڈکٹ موجود نہیں"),uiState.word("Add a product before recording a stock movement.","اسٹاک موومنٹ درج کرنے سے پہلے پروڈکٹ شامل کریں۔"),Icons.Default.Inventory2)
+          } else {
+            SearchBox(movementProductSearch,uiState.word("Search product or barcode","پروڈکٹ یا بارکوڈ تلاش کریں")) { movementProductSearch=it }
+            val movementProducts=products.filter { product -> val detail=runCatching { JSONObject(product.detailsJson) }.getOrDefault(JSONObject()); val localizedName=if(isUrdu) detail.optString("nameUrdu",detail.optString("urduName",product.name)) else detail.optString("nameEnglish",product.name); val localizedCategory=if(isUrdu) detail.optString("categoryUrdu",product.category) else detail.optString("categoryEnglish",product.category); movementProductSearch.isBlank() || localizedName.contains(movementProductSearch,true) || product.name.contains(movementProductSearch,true) || product.barcode.contains(movementProductSearch,true) || localizedCategory.contains(movementProductSearch,true) || product.category.contains(movementProductSearch,true) }
+            if(movementProducts.isEmpty()) {
+              EmptyList(uiState.word("No matching products","کوئی متعلقہ پروڈکٹ نہیں"),uiState.word("Try another product name, barcode or category.","دوسرا نام، بارکوڈ یا قسم تلاش کریں۔"),Icons.Default.Search)
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+              items(movementProducts,key={it.id}) { product ->
+                Card(modifier=Modifier.fillMaxWidth().clickable { showMovementProductPicker=false;onQuickAdjustClick(product) },shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
+                  Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primaryContainer) { Icon(Icons.Default.Inventory2,null,Modifier.padding(10.dp),tint=MaterialTheme.colorScheme.primary) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) { val detail=runCatching { JSONObject(product.detailsJson) }.getOrDefault(JSONObject()); val localizedName=if(isUrdu) detail.optString("nameUrdu",detail.optString("urduName",product.name)) else detail.optString("nameEnglish",product.name); val localizedCategory=if(isUrdu) detail.optString("categoryUrdu",product.category) else detail.optString("categoryEnglish",product.category); Text(localizedName.ifBlank { product.name },fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis);Text(localizedCategory.ifBlank { product.category }+" • "+product.barcode,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(horizontalAlignment=Alignment.End) { Text(String.format(Locale.US,"%.2f",product.currentStock),fontWeight=FontWeight.Bold);Text(product.unit,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.primary)
+                  }
+                }
+              }
+            }
+          }
         }
-      },confirmButton={TextButton(onClick={showMovementProductPicker=false}){Text(uiState.word("Close","بند کریں"))}},dismissButton={if(products.isEmpty())TextButton(onClick={showMovementProductPicker=false}){Text(uiState.word("Cancel","منسوخ"))}})
+      }
     }
     return
   }

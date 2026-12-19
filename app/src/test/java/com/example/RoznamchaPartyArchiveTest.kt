@@ -37,6 +37,19 @@ class RoznamchaPartyArchiveTest {
    assertEquals(1,db.businessDao().allRecords().count{it.kind=="ROZNAMCHA_PARTY"})
   } finally { db.close() }
  }
+ @Test fun partyPhotoSurvivesLaterAccountUpdates()=runBlocking {
+  val db = Room.inMemoryDatabaseBuilder(context, FinanceDatabase::class.java).addCallback(BusinessSchema.callback).build()
+  try {
+   val core = BusinessCore(db)
+   val saved = core.upsertRoznamchaPartyMaster("QA Client", "CLIENT", "03000000000", "", "owner", "file:///qa-photo.jpg")
+   assertEquals("file:///qa-photo.jpg", JSONObject(saved.payload).getString("profilePhotoUri"))
+   val edited = core.upsertRoznamchaPartyMaster("QA Client", "CLIENT", "03110000000", "", "owner")
+   assertEquals(saved.id, edited.id)
+   assertEquals("file:///qa-photo.jpg", JSONObject(edited.payload).getString("profilePhotoUri"))
+   val cleared = core.upsertRoznamchaPartyMaster("QA Client", "CLIENT", "03110000000", "", "owner", "")
+   assertFalse(JSONObject(cleared.payload).has("profilePhotoUri"))
+  } finally { db.close() }
+ }
  @Test fun archiveMetadataRetainsDocumentTypeAndOriginalDate()=runBlocking {
   val db=Room.inMemoryDatabaseBuilder(context,FinanceDatabase::class.java).addCallback(BusinessSchema.callback).build()
   try {

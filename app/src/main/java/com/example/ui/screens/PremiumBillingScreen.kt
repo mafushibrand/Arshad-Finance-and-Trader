@@ -48,7 +48,8 @@ fun BillingScreen(
   onDeleteInvoice: (Invoice) -> Unit,
   onOpenAddProduct: () -> Unit = {},
   onOpenAddSupplier: () -> Unit = onOpenAddCustomer,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  onOpenArchive: (() -> Unit)? = null
 ) {
   var advanced by rememberSaveable { mutableStateOf(false) }
   var rangeStartMillis by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -113,12 +114,19 @@ fun BillingScreen(
     .let { list -> when(filter) { 1 -> list.filter { it.currentBalance > .000001 }; 2 -> list.filter { it.currentBalance < -.000001 }; else -> list } }
     .sortedByDescending { kotlin.math.abs(it.currentBalance) }
   val bills = uiState.invoices.filter { inDateRange(it.dateMillis) && (search.isBlank() || it.customerName.contains(search, true) || it.invoiceNumber.contains(search, true)) && (filter != 4 || it.remainingBalance > 0.0) }
-  PremiumPage(uiState.word(if(partyFilter==1) "Khata & suppliers" else "Khata & customers",if(partyFilter==1) "کھاتہ اور سپلائرز" else "کھاتہ اور گاہک"),uiState.word(if(partyFilter==1) "Supplier balances. Better purchasing control." else "Clear balances. Better relationships.",if(partyFilter==1) "سپلائر بقایا، بہتر خریداری کنٹرول" else "صاف حساب، بہتر تعلقات"),Icons.Default.ReceiptLong,
+  PremiumPage(uiState.word(if(partyFilter==1) "Khata & suppliers" else "Khata & customers",if(partyFilter==1) "کھاتہ اور سپلائرز" else "کھاتہ اور گاہک"),uiState.word(if (partyFilter == 1) "Supplier balances and payments" else "Customer balances and receipts", if (partyFilter == 1) "سپلائر کے بقایا جات اور ادائیگیاں" else "گاہک کے بقایا جات اور رسیدیں"),Icons.Default.ReceiptLong,
     modifier,uiState.word(if(partyFilter==1) "Add supplier" else "Add customer",if(partyFilter==1) "نیا سپلائر" else "نیا گاہک"),if(partyFilter==1) onOpenAddSupplier else onOpenAddCustomer,
     footer = { Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       PremiumButton(uiState.word(if(partyFilter==1) "New supplier" else "New customer",if(partyFilter==1) "نیا سپلائر" else "نیا گاہک"),if(partyFilter==1) onOpenAddSupplier else onOpenAddCustomer,modifier=Modifier.weight(1f))
       PremiumButton(uiState.word("New bill", "نیا بل"), onOpenAddInvoice, modifier = Modifier.weight(1f))
     } }) {
+    if (onOpenArchive != null) item {
+      OutlinedButton(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.FolderOpen, null)
+        Spacer(Modifier.width(8.dp))
+        Text(uiState.word("Uploaded history", "اپ لوڈ شدہ ریکارڈ"))
+      }
+    }
     item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       Metric(uiState.word(if(partyFilter==1) "To pay" else "To collect",if(partyFilter==1) "ادا کرنا ہے" else "وصول طلب"),
         uiState.money(if(partyFilter==1) supplierPayable else receivableTotal),MaterialTheme.colorScheme.primaryContainer,Modifier.weight(1f))
@@ -192,7 +200,7 @@ fun BillingScreen(
       if (customers.isEmpty()) item { EmptyList(uiState.word("Your khata starts here", "آپ کا کھاتہ یہاں سے شروع ہوتا ہے"), uiState.word("Add a customer to track their balance.", "حساب رکھنے کے لیے نیا گاہک شامل کریں۔"), Icons.Default.PeopleAlt) }
       items(customers, key = { it.id }) { customer ->
         val balanceLabel=when { customer.currentBalance > .000001 -> uiState.word(if(isSupplier(customer)) "To pay" else "To collect",if(isSupplier(customer)) "ادا کرنا ہے" else "وصول طلب"); customer.currentBalance < -.000001 -> uiState.word("Advance","ایڈوانس"); else -> uiState.word("Clear","حساب صاف") }
-        ListTile(customer.name, customer.phone.ifBlank { customer.customerType } + " • " + balanceLabel, Icons.Default.Person, uiState.money(kotlin.math.abs(customer.currentBalance)), MaterialTheme.colorScheme.primaryContainer, { selectedCustomerId = if (selectedCustomerId == customer.id) 0L else customer.id }) {
+        ListTile(customer.name, customer.phone.ifBlank { customer.customerType } + " • " + balanceLabel, Icons.Default.Person, uiState.money(kotlin.math.abs(customer.currentBalance)), MaterialTheme.colorScheme.primaryContainer, { selectedCustomerId = if (selectedCustomerId == customer.id) 0L else customer.id }, imageUri = com.example.ui.components.partyPhotoUri(customer.detailsJson)) {
         TextButton(onClick = { onEditCustomer(customer) }) { Text(uiState.word("Edit", "ترمیم")) }
         TextButton(onClick = { onSelectCustomer(customer) }) { Text(uiState.word("Open ledger", "کھاتہ کھولیں")) }
       }

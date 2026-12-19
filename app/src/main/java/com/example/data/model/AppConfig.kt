@@ -29,7 +29,7 @@ enum class AppLanguage {
 
 data class UserAccount(
   val mobileNumber: String = "",
-  val shopName: String = "Arshad Finance & Traders",
+  val shopName: String = com.example.business.AppBrand.name,
   val ownerName: String = "",
   val email: String = "",
   val cityRegion: String = "",
@@ -37,7 +37,9 @@ data class UserAccount(
   val hasSelectedMode: Boolean = false,
   val registeredDateMillis: Long = System.currentTimeMillis(),
   val lastLoginRegion: String = "",
-  val lastLoginTimeMillis: Long = System.currentTimeMillis()
+  val lastLoginTimeMillis: Long = System.currentTimeMillis(),
+  val identityLocked: Boolean = false,
+  val cnicLastFour: String = ""
 )
 
 data class FbrTaxSummary(
@@ -69,7 +71,13 @@ data class SubscriptionState(
   val plan: String = "",
   val clockBlocked: Boolean = false,
   val merchantConfig: String = "",
-  val hasPaidBefore: Boolean = false
+  val merchantTitle: String = "",
+  val merchantContact: String = "",
+  val merchantJazzCash: String = "",
+  val merchantMeezanIban: String = "",
+  val hasPaidBefore: Boolean = false,
+  /** Owner-PIN protected developer entitlement; cleared whenever the app process starts. */
+  val developerAccess: Boolean = false
 ) {
   val remainingDays: Long
     get() = com.example.business.SubscriptionPolicy.remainingDays(this, System.currentTimeMillis())

@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.*
@@ -31,7 +32,8 @@ fun HeaderBar(
   modifier: Modifier = Modifier,
   businessName: String = "Arshad Finance",
   showSubscriptionAccess: Boolean = false,
-  businessLogoUri: String = ""
+  businessLogoUri: String = "",
+  onAppearance: (() -> Unit)? = null
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
@@ -52,6 +54,9 @@ fun HeaderBar(
             AppMode.SERVICE_BASED -> if (urdu) "سروسز • بلنگ اور کھاتہ" else "Services • Billing & khata"
             AppMode.PERSONAL_KHATA -> if (urdu) "ذاتی حساب • آمدنی اور خرچ" else "Personal • Income & expenses"
           }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (onAppearance != null) IconButton(onClick = onAppearance, modifier = Modifier.testTag("header_appearance")) {
+          Icon(Icons.Default.Palette, if (urdu) "زبان اور تھیم" else "Language and theme", tint = MaterialTheme.colorScheme.primary)
         }
         IconButton(onClick = onProfileClick, modifier = Modifier.testTag("profile_avatar_button")) {
           Icon(Icons.Default.AccountCircle, if (urdu) "پروفائل" else "Profile", tint = MaterialTheme.colorScheme.primary)

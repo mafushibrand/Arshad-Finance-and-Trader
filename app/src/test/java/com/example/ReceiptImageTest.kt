@@ -28,7 +28,7 @@ class ReceiptImageTest {
    Assert.assertTrue(long.height>short.height*2);short.recycle();long.recycle()
    val file=ThermalReceiptImage.file(ctx,bill(),profile,"Rs");Assert.assertTrue(file.path.startsWith(ctx.filesDir.path));Assert.assertFalse(file.name.contains("/001"))
    val decoded=BitmapFactory.decodeFile(file.path);Assert.assertNotNull(decoded);Assert.assertEquals(720,decoded.width);decoded.recycle()
-   val preview=File("build/design-previews/thermal-saved-image.png");preview.parentFile!!.mkdirs();file.copyTo(preview,overwrite=true)
+   val preview=File("build/reports/studio-qa/thermal-saved-image.png");preview.parentFile!!.mkdirs();file.copyTo(preview,overwrite=true)
  }
  @Test fun invoiceReceiptKeepsTheEarlierSimpleWhiteThermalStyle() {
    val profile=BusinessProfile(businessName="My shop",brandPrimaryColorHex=android.graphics.Color.RED.toLong(),brandAccentColorHex=android.graphics.Color.YELLOW.toLong())
@@ -50,4 +50,17 @@ class ReceiptImageTest {
    decoded.recycle()
  }
 
+ @Test fun promisedDateAndPaymentSealsFollowTheInvoice() {
+   val details = com.example.business.PaymentPromise.write("""{"source":"pos"}""", 1797465600000L)
+   val due = bill().copy(detailsJson = details, amountPaid = 0.0, paymentStatus = "UNPAID")
+   val paid = due.copy(amountPaid = due.grandTotal, remainingBalance = 0.0, paymentStatus = "PAID")
+   val profile = BusinessProfile(businessName = "My shop")
+   Assert.assertEquals(ReceiptSeal.CREDIT, ReceiptSeal.invoice(due))
+   Assert.assertEquals(ReceiptSeal.SPLIT, ReceiptSeal.invoice(paid.copy(paymentMethod = "Split")))
+   Assert.assertEquals(ReceiptSeal.PAID, ReceiptSeal.invoice(paid))
+   Assert.assertEquals(ReceiptSeal.PENDING, ReceiptSeal.invoice(paid.copy(paymentStatus = "PENDING_APPROVAL")))
+   Assert.assertTrue(ThermalReceiptImage.text(due, profile, "Rs", AppLanguage.ENGLISH).contains("17 Dec 2026"))
+   Assert.assertFalse(ThermalReceiptImage.text(paid, profile, "Rs", AppLanguage.ENGLISH).contains("Promised payment date"))
+   Assert.assertEquals("pos", org.json.JSONObject(details).getString("source"))
+ }
 }

@@ -1,8 +1,5 @@
 package com.example.ui.dialogs
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +25,6 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +63,15 @@ import com.example.ui.theme.IncomeGreen
 import com.example.ui.theme.OnIceBlueContainer
 import com.example.util.BusinessProfile
 import com.example.util.BusinessUtils
+import com.example.util.ReceiptDisplay
+import com.example.util.ThermalReceiptImage
+import com.example.util.FinanceTransactionReceipt
+import androidx.compose.runtime.rememberCoroutineScope
+import android.widget.Toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,15 +82,39 @@ fun TransactionDetailDialog(
   currencySymbol: String,
   businessProfile: BusinessProfile = BusinessProfile(),
   onDismiss: () -> Unit,
-  onDelete: () -> Unit
+  onDelete: () -> Unit,
+  urdu: Boolean = false
 ) {
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var sharing by remember(transaction) { mutableStateOf(false) }
+  fun prepareReceipt(languageIsUrdu: Boolean) {
+    if (sharing) return
+    sharing = true
+    scope.launch {
+      try {
+        val intent = withContext(Dispatchers.IO) {
+          FinanceTransactionReceipt.shareIntent(context, transaction, currencySymbol, businessProfile, languageIsUrdu)
+        }
+        ThermalReceiptImage.shareTransactionImage(context, intent)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        Toast.makeText(context, if (languageIsUrdu) "رسید کی تصویر تیار نہیں ہو سکی" else "Could not prepare the receipt image",
+          Toast.LENGTH_LONG).show()
+      } finally {
+        sharing = false
+      }
+    }
+  }
   val isIncome = transaction.type == TransactionType.INCOME
   val amountPrefix = if (isIncome) "+" else "-"
   val amountColor = if (isIncome) IncomeGreen else ExpenseRed
 
   val fullDateFormat = SimpleDateFormat("MMMM d, yyyy 'at' h:mm a", Locale.getDefault())
   val formattedDate = fullDateFormat.format(Date(transaction.dateMillis))
+  val paymentMethod = ReceiptDisplay.paymentMethod(transaction)
+  val customerReference = ReceiptDisplay.reference(transaction)
 
   var isFullScreenImageOpen by remember { mutableStateOf(false) }
   var showReminderOptions by remember { mutableStateOf(false) }
@@ -131,378 +161,231 @@ fun TransactionDetailDialog(
     }
   }
 
-  Dialog(onDismissRequest = onDismiss) {
-    Card(
-      modifier = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(28.dp))
-        .testTag("transaction_detail_dialog"),
-      colors = CardDefaults.cardColors(containerColor = Color.White),
-      elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-    ) {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(22.dp)
-          .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
+  FinanceFormDialog(
+    onDismiss = onDismiss,
+    tag = "transaction_detail_dialog",
+    header = {
+      // Title Bar
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
       ) {
-        // Title Bar
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text(
-            text = "Payment Slip / Receipt",
-            style = MaterialTheme.typography.titleMedium.copy(
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-          )
-          IconButton(onClick = onDismiss) {
-            Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Icon Badge
-        Box(
-          modifier = Modifier
-            .size(60.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = transaction.icon.ifBlank { if (isIncome) "💵" else "🛍️" },
-            fontSize = 30.sp
-          )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
         Text(
-          text = transaction.title,
-          style = MaterialTheme.typography.titleLarge.copy(
+          text = "Payment Slip / Receipt",
+          style = MaterialTheme.typography.titleMedium.copy(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
           )
         )
-
-        if (transaction.paymentMethod.isNotBlank()) {
-          Box(
-            modifier = Modifier
-              .padding(top = 4.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .background(IceBlueContainer)
-              .padding(horizontal = 12.dp, vertical = 4.dp)
-          ) {
-            Text(
-              text = transaction.paymentMethod,
-              style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                color = OnIceBlueContainer
-              )
-            )
-          }
+        IconButton(onClick = onDismiss) {
+          Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-          text = String.format(Locale.US, "%s%s%,.2f", amountPrefix, currencySymbol, transaction.amount),
-          style = MaterialTheme.typography.displaySmall.copy(
-            fontWeight = FontWeight.Bold,
-            color = amountColor,
-            fontSize = 30.sp
-          )
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        HorizontalDivider(color = Color(0xFFE2E2E6))
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        DetailRow(label = "Date & Time", value = formattedDate)
-        DetailRow(label = "Account", value = transaction.accountName)
-        if (transaction.paymentMethod.isNotBlank()) {
-          DetailRow(label = "Payment Source", value = transaction.paymentMethod)
-        }
-        if (transaction.recipientInfo.isNotBlank()) {
-          DetailRow(label = "Recipient / Payee", value = transaction.recipientInfo)
-        }
-        if (transaction.transactionRef.isNotBlank()) {
-          DetailRow(label = "Ref / Transaction ID", value = transaction.transactionRef)
-        }
-        DetailRow(label = "Category", value = transaction.category)
-        if (transaction.note.isNotBlank()) {
-          DetailRow(label = "Note", value = transaction.note)
-        }
-
-        // Receipt Screenshot Preview Card if attached
-        if (transaction.receiptImageUri.isNotBlank()) {
-          Spacer(modifier = Modifier.height(14.dp))
-          Text(
-            text = "Attached Screenshot / Proof",
-            style = MaterialTheme.typography.labelMedium.copy(
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier.align(Alignment.Start)
-          )
-          Spacer(modifier = Modifier.height(6.dp))
-
-          Card(
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(140.dp)
-              .clip(RoundedCornerShape(16.dp))
-              .border(1.dp, Color(0xFFE2E2E6), RoundedCornerShape(16.dp))
-              .clickable { isFullScreenImageOpen = true },
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F3F7))
-          ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-              AsyncImage(
-                model = transaction.receiptImageUri,
-                contentDescription = "Receipt Screenshot",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-              )
-              Box(
-                modifier = Modifier
-                  .align(Alignment.BottomEnd)
-                  .padding(8.dp)
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(Color.Black.copy(alpha = 0.65f))
-                  .padding(horizontal = 8.dp, vertical = 4.dp)
-              ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                  Icon(
-                    imageVector = Icons.Default.Fullscreen,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(14.dp)
-                  )
-                  Spacer(modifier = Modifier.width(4.dp))
-                  Text(
-                    text = "Tap to view",
-                    style = MaterialTheme.typography.labelSmall.copy(color = Color.White)
-                  )
-                }
-              }
-            }
-          }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // WhatsApp Reminder Section
-        Card(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(16.dp),
-          colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4)),
-          border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0))
-        ) {
-          Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "📲", fontSize = 18.sp)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                  text = "WhatsApp Khata Share",
-                  style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF166534)
-                  )
-                )
-              }
-              Text(
-                text = "1-Click",
-                style = MaterialTheme.typography.labelSmall.copy(
-                  fontWeight = FontWeight.Bold,
-                  color = Color(0xFF15803D)
-                )
-              )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-              Button(
-                onClick = {
-                  val msg = BusinessUtils.buildReminderMessage(
-                    customerName = transaction.recipientInfo.ifBlank { transaction.title },
-                    amount = transaction.amount,
-                    currency = currencySymbol,
-                    businessProfile = businessProfile,
-                    isUrdu = true
-                  )
-                  BusinessUtils.shareWhatsAppMessage(
-                    context = context,
-                    phoneNumber = transaction.recipientInfo,
-                    message = msg
-                  )
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
-                modifier = Modifier.weight(1f)
-              ) {
-                Text(text = "اردو میسج", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-              }
-
-              OutlinedButton(
-                onClick = {
-                  val msg = BusinessUtils.buildReminderMessage(
-                    customerName = transaction.recipientInfo.ifBlank { transaction.title },
-                    amount = transaction.amount,
-                    currency = currencySymbol,
-                    businessProfile = businessProfile,
-                    isUrdu = false
-                  )
-                  BusinessUtils.shareWhatsAppMessage(
-                    context = context,
-                    phoneNumber = transaction.recipientInfo,
-                    message = msg
-                  )
-                },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f)
-              ) {
-                Text(text = "English Notice", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-              }
-            }
-          }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // PDF Invoice & Standard Share
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-          Button(
-            onClick = {
-              BusinessUtils.generateAndShareReceiptPdf(
-                context = context,
-                transaction = transaction,
-                currencySymbol = currencySymbol,
-                businessProfile = businessProfile
-              )
-            },
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            modifier = Modifier
-              .weight(1f)
-              .testTag("generate_pdf_button")
-          ) {
-            Icon(
-              imageVector = Icons.Default.PictureAsPdf,
-              contentDescription = "PDF Receipt",
-              modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(text = "PDF Receipt", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-          }
-
-          OutlinedButton(
-            onClick = {
-              shareTransactionReceipt(context, transaction, currencySymbol)
-            },
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-              .weight(1f)
-              .testTag("share_receipt_button")
-          ) {
-            Icon(
-              imageVector = Icons.Default.Share,
-              contentDescription = "Share",
-              modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(text = "Share Slip", fontSize = 13.sp)
-          }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
+      }
+    },
+    footer = {
+      // PDF Invoice & Standard Share
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+      ) {
         Button(
-          onClick = onDelete,
-          colors = ButtonDefaults.buttonColors(containerColor = ExpenseRed.copy(alpha = 0.9f)),
+          onClick = {
+            BusinessUtils.generateAndShareReceiptPdf(
+              context = context,
+              transaction = transaction,
+              currencySymbol = currencySymbol,
+              businessProfile = businessProfile
+            )
+          },
           shape = RoundedCornerShape(16.dp),
+          contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
           modifier = Modifier
-            .fillMaxWidth()
-            .testTag("delete_transaction_button")
+            .weight(1f)
+            .testTag("generate_pdf_button")
         ) {
           Icon(
-            imageVector = Icons.Default.Delete,
-            contentDescription = "Delete",
+            imageVector = Icons.Default.PictureAsPdf,
+            contentDescription = "PDF Receipt",
             modifier = Modifier.size(18.dp)
           )
           Spacer(modifier = Modifier.width(6.dp))
-          Text(text = "Delete Transaction")
+          Text(text = "PDF Receipt", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+
+        OutlinedButton(
+          enabled = !sharing,
+          onClick = { prepareReceipt(urdu) },
+          shape = RoundedCornerShape(16.dp),
+          contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+          modifier = Modifier.weight(1f).testTag("share_receipt_button")
+        ) {
+          Icon(
+            imageVector = Icons.Default.Share,
+            contentDescription = "Share",
+            modifier = Modifier.size(18.dp)
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(text = if (sharing) "Preparing…" else if (urdu) "رسید شیئر کریں" else "Share Receipt", fontSize = 13.sp)
         }
       }
     }
-  }
-}
-
-private fun shareTransactionReceipt(context: Context, transaction: Transaction, currencySymbol: String) {
-  val isIncome = transaction.type == TransactionType.INCOME
-  val sign = if (isIncome) "+" else "-"
-  val dateFormat = SimpleDateFormat("MMM d, yyyy 'at' h:mm a", Locale.getDefault())
-  val dateStr = dateFormat.format(Date(transaction.dateMillis))
-
-  val slipText = buildString {
-    appendLine("🧾 *PAYMENT RECEIPT / SLIP*")
-    appendLine("━━━━━━━━━━━━━━━━━━━")
-    appendLine("📌 *Title:* ${transaction.title}")
-    appendLine("💰 *Amount:* $sign$currencySymbol${String.format(Locale.US, "%,.2f", transaction.amount)}")
-    appendLine("📅 *Date:* $dateStr")
-    if (transaction.paymentMethod.isNotBlank()) {
-      appendLine("💳 *Payment Method:* ${transaction.paymentMethod}")
-    }
-    if (transaction.recipientInfo.isNotBlank()) {
-      appendLine("👤 *Recipient/Payee:* ${transaction.recipientInfo}")
-    }
-    if (transaction.transactionRef.isNotBlank()) {
-      appendLine("🔢 *Ref / TRX ID:* ${transaction.transactionRef}")
-    }
-    appendLine("🏦 *Account:* ${transaction.accountName}")
-    if (transaction.note.isNotBlank()) {
-      appendLine("📝 *Note:* ${transaction.note}")
-    }
-    appendLine("━━━━━━━━━━━━━━━━━━━")
-    appendLine("Shared via Arshad Finance App")
-  }
-
-  val intent = Intent(Intent.ACTION_SEND).apply {
-    type = "text/plain"
-    putExtra(Intent.EXTRA_SUBJECT, "Payment Receipt: ${transaction.title}")
-    putExtra(Intent.EXTRA_TEXT, slipText)
-    if (transaction.receiptImageUri.isNotBlank()) {
-      try {
-        val imageUri = Uri.parse(transaction.receiptImageUri)
-        putExtra(Intent.EXTRA_STREAM, imageUri)
-        type = "image/*"
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-      } catch (_: Exception) {
-        // Fallback to text if URI parsing fails
+  ) {
+      if (businessProfile.businessName.isNotBlank()) {
+        Text(businessProfile.businessName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+          modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
       }
-    }
-  }
+      Text(transaction.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+      Spacer(modifier = Modifier.height(8.dp))
 
-  context.startActivity(Intent.createChooser(intent, "Share Payment Slip / Receipt"))
+      Text(
+        text = String.format(Locale.US, "%s%s%,.2f", amountPrefix, currencySymbol, transaction.amount),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        style = MaterialTheme.typography.displaySmall.copy(
+          fontWeight = FontWeight.Bold,
+          color = amountColor,
+          fontSize = 30.sp
+        )
+      )
+
+      Spacer(modifier = Modifier.height(16.dp))
+
+      HorizontalDivider(color = Color(0xFFE2E2E6))
+
+      Spacer(modifier = Modifier.height(14.dp))
+
+      DetailRow(label = "Date & Time", value = formattedDate)
+      DetailRow(label = "Account", value = transaction.accountName)
+      if (paymentMethod.isNotBlank()) DetailRow(label = "Payment method", value = paymentMethod)
+      if (transaction.recipientInfo.isNotBlank()) {
+        DetailRow(label = "Recipient / Payee", value = transaction.recipientInfo)
+      }
+      if (transaction.category.isNotBlank()) DetailRow(label = "Category", value = transaction.category)
+      if (customerReference.isNotBlank()) DetailRow(label = "Reference", value = customerReference)
+      if (transaction.note.isNotBlank()) {
+        DetailRow(label = "Note", value = transaction.note)
+      }
+
+      // Receipt Screenshot Preview Card if attached
+      if (transaction.receiptImageUri.isNotBlank()) {
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+          text = "Attached Screenshot / Proof",
+          style = MaterialTheme.typography.labelMedium.copy(
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+          ),
+          modifier = Modifier.align(Alignment.Start)
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Card(
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(140.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0xFFE2E2E6), RoundedCornerShape(16.dp))
+            .clickable { isFullScreenImageOpen = true },
+          colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F3F7))
+        ) {
+          Box(modifier = Modifier.fillMaxSize()) {
+            AsyncImage(
+              model = transaction.receiptImageUri,
+              contentDescription = "Receipt Screenshot",
+              contentScale = ContentScale.Fit,
+              modifier = Modifier.matchParentSize()
+            )
+            Box(
+              modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.Black.copy(alpha = 0.65f))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                  imageVector = Icons.Default.Fullscreen,
+                  contentDescription = null,
+                  tint = Color.White,
+                  modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                  text = "Tap to view",
+                  style = MaterialTheme.typography.labelSmall.copy(color = Color.White)
+                )
+              }
+            }
+          }
+        }
+      }
+
+      Spacer(modifier = Modifier.height(18.dp))
+
+      // Share the receipt in either language.
+      Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0))
+      ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(text = "📲", fontSize = 18.sp)
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = if (urdu) "واٹس ایپ پر رسید" else "Share receipt on WhatsApp",
+                style = MaterialTheme.typography.labelLarge.copy(
+                  fontWeight = FontWeight.Bold,
+                  color = Color(0xFF166534)
+                )
+              )
+            }
+          }
+
+          Spacer(modifier = Modifier.height(8.dp))
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            Button(
+              onClick = { prepareReceipt(true) },
+              enabled = !sharing,
+              shape = RoundedCornerShape(12.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
+              modifier = Modifier.weight(1f)
+            ) {
+              Text(text = "اردو رسید", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+
+            OutlinedButton(
+              onClick = { prepareReceipt(false) },
+              enabled = !sharing,
+              shape = RoundedCornerShape(12.dp),
+              modifier = Modifier.weight(1f)
+            ) {
+              Text(text = "English Receipt", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+          }
+        }
+      }
+
+      TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().testTag("delete_transaction_button")) {
+        Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.width(8.dp))
+        Text("Delete transaction", color = MaterialTheme.colorScheme.error)
+      }
+  }
 }
 
 @Composable
@@ -511,14 +394,17 @@ private fun DetailRow(label: String, value: String) {
     modifier = Modifier
       .fillMaxWidth()
       .padding(vertical = 5.dp),
-    horizontalArrangement = Arrangement.SpaceBetween
+    horizontalArrangement = Arrangement.spacedBy(12.dp)
   ) {
     Text(
+      modifier = Modifier.weight(.9f),
       text = label,
       style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
     )
     Text(
       text = value,
+      modifier = Modifier.weight(1.35f),
+      textAlign = androidx.compose.ui.text.style.TextAlign.End,
       style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
     )
   }

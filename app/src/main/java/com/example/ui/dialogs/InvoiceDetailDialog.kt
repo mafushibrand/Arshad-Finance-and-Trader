@@ -1,5 +1,6 @@
 package com.example.ui.dialogs
 
+import com.example.business.AppBrand
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -138,29 +139,22 @@ fun InvoiceDetailDialog(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Box(
-              modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+              modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
               contentAlignment = Alignment.Center
             ) {
               Text(businessProfile.logoEmoji.ifBlank { "🧾" }, fontSize = 22.sp)
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-              Text(
-                text = businessProfile.businessName,
-                style = MaterialTheme.typography.titleMedium.copy(
-                  fontWeight = FontWeight.Bold,
-                  color = DeepNavyText
-                )
-              )
-              Text(
-                text = "${businessProfile.shopType} • Ph: ${businessProfile.phone}",
-                style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-              )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+              val issuer = AppBrand.distinctIssuer(businessProfile.businessName)
+              Text(issuer.ifBlank { if (com.example.data.local.BusinessPreferences(context).read("language", com.example.data.model.AppLanguage.URDU) == com.example.data.model.AppLanguage.URDU) "بل کی تفصیل" else "Invoice details" }, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold, color = DeepNavyText)
+              val contact = listOf(businessProfile.shopType, businessProfile.phone)
+                .filter(String::isNotBlank).joinToString(" • ")
+              if (contact.isNotBlank()) Text(contact, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
           IconButton(onClick = onDismiss) {
@@ -327,36 +321,50 @@ fun InvoiceDetailDialog(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 4b. Shop Payment Accounts Information
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = Color(0xFFF0FDF4),
-          border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0)),
-          modifier = Modifier.fillMaxWidth()
-        ) {
-          Column(modifier = Modifier.padding(10.dp)) {
-            Text(
-              text = "Shop Payment Receiving Accounts (ادائیگی کے ذرائع):",
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Bold,
-              color = Color(0xFF166534)
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-              Text("📱 JazzCash: ${businessProfile.jazzCashNumber.ifBlank { "0302-7761415" }}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
-              Text("🟢 Easypaisa: ${businessProfile.easyPaisaNumber.ifBlank { "0345-9876543" }}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+        // Show only payment destinations configured by the business.
+        // Never substitute demo numbers or bank details into a real customer bill.
+        val hasReceivingAccounts = businessProfile.jazzCashNumber.isNotBlank() ||
+          businessProfile.easyPaisaNumber.isNotBlank() ||
+          businessProfile.sadaPayNumber.isNotBlank() ||
+          businessProfile.bankName.isNotBlank() || businessProfile.bankIban.isNotBlank()
+        if (hasReceivingAccounts) {
+          Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFF0FDF4),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0)),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text(
+                text = "Shop Payment Receiving Accounts (ادائیگی کے ذرائع):",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF166534)
+              )
+              if (businessProfile.jazzCashNumber.isNotBlank()) {
+                Text("📱 JazzCash: ${businessProfile.jazzCashNumber}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+              }
+              if (businessProfile.easyPaisaNumber.isNotBlank()) {
+                Text("🟢 Easypaisa: ${businessProfile.easyPaisaNumber}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+              }
+              if (businessProfile.sadaPayNumber.isNotBlank()) {
+                Text("💳 SadaPay: ${businessProfile.sadaPayNumber}", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+              }
+              if (businessProfile.bankName.isNotBlank() || businessProfile.bankIban.isNotBlank()) {
+                Text(
+                  "🏦 " + listOf(businessProfile.bankName, businessProfile.bankIban).filter { it.isNotBlank() }.joinToString(": "),
+                  fontSize = 10.sp,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+              }
             }
-            Text(
-              "🏦 ${businessProfile.bankName.ifBlank { "Meezan Bank" }}: ${businessProfile.bankIban.ifBlank { "PK89 MEZN 0001 0203 0405 0607" }}",
-              fontSize = 10.sp,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(top = 2.dp)
-            )
           }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        Text(com.example.util.ReceiptFooter.load(context).text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { saveBillImage.launch("Bill_${invoice.id}.png") }, modifier = Modifier.fillMaxWidth().testTag("save_bill_image")) {
           Text("Save bill image / بل کی تصویر محفوظ کریں")
         }

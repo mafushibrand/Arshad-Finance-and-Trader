@@ -1,5 +1,18 @@
 package com.example.ui.screens
 
+import com.example.business.LedgerPeriods
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.ui.components.PartyPhoto
+import com.example.ui.components.copyPartyPhoto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.example.ui.components.LedgerPeriodActions
+import com.example.ui.components.LedgerStatementLine
+import com.example.ui.components.ledgerAmountColor
+import com.example.business.PaymentPromise
+import com.example.ui.components.PaymentPromiseField
+import com.example.ui.components.PaymentReminderActions
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,17 +43,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
-import android.content.Intent
-import android.net.Uri
-import android.provider.OpenableColumns
-import android.provider.DocumentsContract
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
-import java.io.File
-import java.io.FileInputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +91,27 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
   var partyTypeInput by remember { mutableStateOf("CLIENT") }
   var partyPhoneInput by remember { mutableStateOf("") }
   var partyAddressInput by remember { mutableStateOf("") }
+  var partyPhotoInput by rememberSaveable { mutableStateOf("") }
+  var partyPhotoError by remember { mutableStateOf(false) }
+  var loadingPartyPhoto by remember { mutableStateOf(false) }
+  val photoContext = LocalContext.current
+  val photoScope = rememberCoroutineScope()
+  val partyPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    if (uri != null) photoScope.launch {
+      loadingPartyPhoto = true
+      partyPhotoError = false
+      try {
+        partyPhotoInput = withContext(Dispatchers.IO) { copyPartyPhoto(photoContext, uri) }
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        partyPhotoError = true
+      } finally {
+        loadingPartyPhoto = false
+      }
+    }
+  }
+
   val actor=state.userRole.name.lowercase()
   val writable=state.userRole==UserRole.OWNER
   var legacyPartyMigrationStarted by remember { mutableStateOf(false) }
@@ -98,44 +121,9 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       viewModel.businessAction({ migrateLegacyRoznamchaParties(actor) }) { error -> if(error!=null) message=error }
     }
   }
-  var archiveMessage by remember { mutableStateOf("") }
-  var pendingArchiveId by remember { mutableStateOf("") }
-  var pendingArchiveZip by remember { mutableStateOf("") }
-  val archiveDownload=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { target ->
-    if(target!=null) runCatching {
-      val record=state.businessRecords.firstOrNull { it.id==pendingArchiveId } ?: error("Archive record not found")
-      val path=JSONObject(record.payload).optString("path")
-      receiptContext.contentResolver.openOutputStream(target)?.use { out -> FileInputStream(File(path)).use { it.copyTo(out) } } ?: error("Cannot write destination")
-    }.onSuccess { archiveMessage=text("File downloaded successfully","فائل ڈاؤن لوڈ ہو گئی") }.onFailure { archiveMessage=it.message ?: "Download failed" }
-    pendingArchiveId=""
-  }
-  val archiveZipDownload=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { target ->
-    if(target!=null) runCatching { receiptContext.contentResolver.openOutputStream(target)?.use { out -> FileInputStream(File(pendingArchiveZip)).use { it.copyTo(out) } } ?: error("Cannot write destination") }
-      .onSuccess { archiveMessage=text("Archive ZIP downloaded","آرکائیو ZIP ڈاؤن لوڈ ہو گئی") }.onFailure { archiveMessage=it.message ?: "ZIP export failed" }
-    pendingArchiveZip=""
-  }
-  val archivePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-    var imported=0
-    uris.forEach { uri -> runCatching {
-      val mime=receiptContext.contentResolver.getType(uri) ?: "application/octet-stream"
-      require(mime=="application/pdf" || mime.startsWith("image/")) { "Only image and PDF documents are supported" }
-      var name="document-${UUID.randomUUID()}"
-      var modified=System.currentTimeMillis()
-      receiptContext.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED),null,null,null)?.use { c ->
-        if(c.moveToFirst()) {
-          val ni=c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if(ni>=0) name=c.getString(ni) ?: name
-          val mi=c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED); if(mi>=0 && !c.isNull(mi)) modified=c.getLong(mi)*1000L
-        }
-      }
-      val folder=File(receiptContext.filesDir,"roznamcha-archive").apply { mkdirs() }
-      val ext=name.substringAfterLast('.',if(mime=="application/pdf")"pdf" else "img").take(12)
-      val dest=File(folder,"${UUID.randomUUID()}.$ext")
-      receiptContext.contentResolver.openInputStream(uri).use { input -> requireNotNull(input){"Cannot read selected file"}.use { source -> dest.outputStream().use { source.copyTo(it) } } }
-      viewModel.businessAction({ addRoznamchaArchive(name,mime,dest.absolutePath,dest.length(),modified,actor) }) { error ->
-        if(error==null) { imported++; archiveMessage=text("Imported $imported document(s)","دستاویزات درآمد ہوئیں: $imported") } else { dest.delete(); archiveMessage=error }
-      }
-    }.onFailure { archiveMessage=it.message ?: "Import failed" } }
-    if(uris.isEmpty()) archiveMessage=text("No files selected","کوئی فائل منتخب نہیں ہوئی")
+  if (startSection == "ROZNAMCHA" && roznamchaSubTab == "RECORDS") {
+    LedgerArchiveScreen(state, viewModel, ArchivedLedger.ROZNAMCHA) { roznamchaSubTab = "PARTIES" }
+    return
   }
   fun result(error: String?) { message=error ?: text("Saved successfully","محفوظ ہو گیا"); if(error==null) {form=false;selected=null} }
   if(section=="STAFF") { StaffBookScreen(state,viewModel){section="JOB"}; return }
@@ -145,27 +133,37 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
     footer={
       if(startSection=="ROZNAMCHA" && selectedRoznamchaParty.isNotBlank()) {
         Button(onClick={selectedRoznamchaParty="";query=""},modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp).heightIn(min=52.dp)) { Icon(Icons.Default.ArrowBack,null); Spacer(Modifier.width(8.dp)); Text(text("Back to Roznamcha","روزنامچہ پر واپس جائیں")) }
-      } else if(startSection=="ROZNAMCHA" && section=="ROZNAMCHA" && writable) {
+      } else if(startSection=="ROZNAMCHA" && section=="ROZNAMCHA" && roznamchaSubTab=="PARTIES" && writable) {
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
           OutlinedButton(onClick={showPartyManager=true;partyManagerQuery=""},modifier=Modifier.weight(1f).heightIn(min=52.dp)) { Icon(Icons.Default.PersonAdd,null); Spacer(Modifier.width(6.dp)); Text(text("Add Party","پارٹی شامل کریں")) }
           Button(onClick={form=true},modifier=Modifier.weight(1f).heightIn(min=52.dp)) { Icon(Icons.Default.Add,null); Spacer(Modifier.width(6.dp)); Text(text("Add Entry","نیا اندراج")) }
         }
-      } else if(writable && section !in listOf("MOVEMENTS","AUDIT","UNITS","DEMO")) PremiumButton(if(section=="PRODUCTION") text("Record production","پیداوار درج کریں") else text("Add ${sections[section]}","نیا ریکارڈ شامل کریں"),{form=true})
+      } else if(writable && section !in listOf("ROZNAMCHA","MOVEMENTS","AUDIT","UNITS","DEMO")) PremiumButton(if(section=="PRODUCTION") text("Record production","پیداوار درج کریں") else text("Add ${sections[section]}","نیا ریکارڈ شامل کریں"),{form=true})
     }) {
     if(startSection=="ROZNAMCHA" && selectedRoznamchaParty.isNotBlank()) {
       val ledgerAll=state.transactions.filter { it.category=="Roznamcha" }.sortedBy { it.dateMillis }
       val master=state.businessRecords.firstOrNull { it.kind=="ROZNAMCHA_PARTY" && it.title.equals(selectedRoznamchaParty,true) }
       val masterData=runCatching { JSONObject(master?.payload ?: "{}") }.getOrDefault(JSONObject())
-      val history=ledgerAll.filter { (it.recipientInfo.equals(selectedRoznamchaParty,true) || (master!=null && it.paymentMethod=="ROZNAMCHA_PARTY:${master.id}")) && inDateRange(it.dateMillis) }
+      val partyHistory = ledgerAll.filter {
+        if (master != null && it.paymentMethod.startsWith("ROZNAMCHA_PARTY:")) {
+          it.paymentMethod == "ROZNAMCHA_PARTY:${master.id}"
+        } else it.recipientInfo.equals(selectedRoznamchaParty, true)
+      }
+      val history = partyHistory.filter { inDateRange(it.dateMillis) }
       val received=history.filter { it.type==TransactionType.INCOME }.sumOf { it.amount }
       val paid=history.filter { it.type==TransactionType.EXPENSE }.sumOf { it.amount }
       val isClient=masterData.optString("type").equals("CLIENT",true)
       val due=if(isClient) paid-received else received-paid
+      val currentNet = partyHistory.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
+      val currentDue = if (isClient) -currentNet else currentNet
+      val promise = PaymentPromise.read(master?.payload ?: "{}")
       val dateFormat=SimpleDateFormat("dd MMM yyyy",Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }
       val timeFormat=SimpleDateFormat("hh:mm a",Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }
       item {
         Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primary)) {
           Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            PartyPhoto(masterData.optString("profilePhotoUri"), text("Party photo", "پارٹی کی تصویر"), 68.dp,
+              text("Close", "بند کریں"), text("Photo unavailable", "تصویر دستیاب نہیں"))
             Text(selectedRoznamchaParty,color=MaterialTheme.colorScheme.onPrimary,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(listOf(masterData.optString("type"),masterData.optString("phone"),masterData.optString("address")).filter { it.isNotBlank() }.joinToString("  •  "),color=MaterialTheme.colorScheme.onPrimary.copy(alpha=.82f),style=MaterialTheme.typography.bodySmall)
             Text("${history.size} ${text("transactions","لین دین")}",color=MaterialTheme.colorScheme.onPrimary.copy(alpha=.82f),style=MaterialTheme.typography.labelMedium)
@@ -174,8 +172,8 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       }
       item {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-          Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(horizontal=9.dp,vertical=10.dp)) { Text(text("Cash In","وصولی"),color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium); Text(state.money(received),color=MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
-          Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) { Column(Modifier.padding(12.dp)) { Text(text("Cash Out","ادائیگی"),color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium); Text(state.money(paid),color=MaterialTheme.colorScheme.onSecondaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+          Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(horizontal=9.dp,vertical=10.dp)) { Text(text("Cash In","وصولی"),color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium); Text(LedgerPeriods.signed(received, state.currencySymbol),color=MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+          Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) { Column(Modifier.padding(12.dp)) { Text(text("Cash Out","ادائیگی"),color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium); Text(LedgerPeriods.signed(-paid, state.currencySymbol),color=MaterialTheme.colorScheme.onSecondaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
           Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=if(due>0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(12.dp)) { Text(if(due>0) text("Pending","بقایا") else text("Clear","صاف"),color=if(due>0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium); Text(state.money(kotlin.math.abs(due)),color=if(due>0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
         }
       }
@@ -188,33 +186,58 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       }
       item {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-          if(due>0 && masterData.optString("phone").isNotBlank()) Button(onClick={
-            ThermalReceiptImage.sharePaymentReminder(receiptContext,state.businessProfile,selectedRoznamchaParty,kotlin.math.abs(due),state.currencySymbol,state.appLanguage==com.example.data.model.AppLanguage.URDU,false)
-          },modifier=Modifier.weight(1f)) { Icon(Icons.Default.NotificationsActive,null); Spacer(Modifier.width(5.dp)); Text(text("Reminder","یاد دہانی")) }
           OutlinedButton(onClick={
             val statement=buildString { appendLine(state.businessProfile.businessName);appendLine(text("PARTY LEDGER STATEMENT","پارٹی کھاتہ اسٹیٹمنٹ"));appendLine(text("Party: ","پارٹی: ")+selectedRoznamchaParty);appendLine(text("Phone: ","فون: ")+masterData.optString("phone"));appendLine(text("Cash In: ","نقد وصولی: ")+state.money(received));appendLine(text("Cash Out: ","نقد ادائیگی: ")+state.money(paid));appendLine(text("Pending: ","بقایا: ")+state.money(kotlin.math.abs(due)));history.forEach { tx -> appendLine(dateFormat.format(Date(tx.dateMillis))+" "+timeFormat.format(Date(tx.dateMillis))+" • "+(if(tx.type==TransactionType.INCOME) text("Cash In","وصولی") else text("Cash Out","ادائیگی"))+" • "+state.money(tx.amount)+if(tx.note.isBlank()) "" else " • "+tx.note) }; }
             ThermalReceiptImage.shareKhataStatement(receiptContext,text("Party Ledger Statement","پارٹی کھاتہ اسٹیٹمنٹ"),statement,state.businessProfile)
           },modifier=Modifier.weight(1f)) { Icon(Icons.Default.ReceiptLong,null); Spacer(Modifier.width(5.dp)); Text(text("Share Statement","اسٹیٹمنٹ شیئر")) }
         }
       }
+      item {
+        if (master != null && writable) {
+          var email by remember(master.id, master.payload) { mutableStateOf(masterData.optString("email")) }
+          if (currentDue > .000001) {
+            PaymentPromiseField(promise, urdu) { chosen ->
+              viewModel.businessAction({ updateRoznamchaPromise(master.id, chosen, email) }) { result(it) }
+            }
+            OutlinedTextField(email, { email = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+              label = { Text(text("Reminder email", "یاد دہانی کی ای میل")) })
+            if (email.trim() != masterData.optString("email")) TextButton(onClick = {
+              viewModel.businessAction({ updateRoznamchaPromise(master.id, promise, email) }) { result(it) }
+            }) { Text(text("Save email", "ای میل محفوظ کریں")) }
+          }
+        }
+        PaymentReminderActions(selectedRoznamchaParty, currentDue, state.currencySymbol, state.businessProfile,
+          urdu, promise, masterData.optString("email"), masterData.optString("phone"), supplier = !isClient)
+      }
+      item {
+        LedgerPeriodActions(selectedRoznamchaParty, history.map {
+          LedgerStatementLine(it.dateMillis, it.note.ifBlank { it.title },
+            if (it.type == TransactionType.INCOME) it.amount else -it.amount)
+        }, state.businessProfile, state.currencySymbol, urdu)
+      }
       if(history.isEmpty()) item { EmptyList(text("No transactions yet","ابھی کوئی لین دین نہیں"),text("Entries for this party will appear here.","اس پارٹی کے اندراجات یہاں نظر آئیں گے۔"),Icons.Default.ReceiptLong) }
       items(history.sortedByDescending { it.dateMillis },key={"ledger-${it.id}"}) { tx ->
         val incoming=tx.type==TransactionType.INCOME
         val stamp=SimpleDateFormat("dd MMM yyyy • hh:mm a",Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(tx.dateMillis))
+        fun shareReceipt(pdf: Boolean) {
+                val receiptRef="RZ-"+SimpleDateFormat("yyMMdd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(tx.dateMillis))+"-"+tx.id.toString().padStart(4,'0')
+                ThermalReceiptImage.shareSingleTransactionReceipt(context=receiptContext,title=text("Roznamcha Receipt","روزنامچہ رسید"),businessName=state.businessProfile.businessName,receiptRef=receiptRef,partyLabel=text("Party","پارٹی"),partyName=selectedRoznamchaParty,transactionLabel=text("Entry","اندراج"),transactionValue=if(incoming) text("Cash received","نقد وصولی") else text("Cash paid","نقد ادائیگی"),amountLabel=text("Amount","رقم"),amount=LedgerPeriods.signed(if (incoming) tx.amount else -tx.amount, state.currencySymbol),dateLabel=text("Date & time","تاریخ اور وقت"),date=stamp,accountLabel=text("Account","اکاؤنٹ"),account=tx.accountName,detailsLabel=text("Description","تفصیل"),details=listOfNotNull(tx.note.takeIf(String::isNotBlank),
+                  promise?.takeIf { currentDue > .000001 && (if (isClient) !incoming else incoming) }?.let { PaymentPromise.label(it, urdu) }).joinToString("\n"),
+                  stamp=if ((if (isClient) !incoming else incoming) && currentDue > .000001) "DUE" else "PAID",profile=state.businessProfile,pdf=pdf)
+        }
         Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
           Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
               Column(Modifier.weight(1f)) { Text(if(incoming) text("CASH IN • RECEIVED","نقد وصولی") else text("CASH OUT • PAID","نقد ادائیگی"),fontWeight=FontWeight.Bold,color=if(incoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary);Text(stamp,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-              Text((if(incoming) "+ " else "− ")+state.money(tx.amount),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=if(incoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
+              Text(LedgerPeriods.signed(if (incoming) tx.amount else -tx.amount, state.currencySymbol),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ledgerAmountColor(if (incoming) tx.amount else -tx.amount))
             }
             Text(text("Account: ","اکاؤنٹ: ")+tx.accountName,style=MaterialTheme.typography.bodySmall)
             if(tx.note.isNotBlank()) Text(tx.note,style=MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
               TextButton(onClick={editingRoznamcha=tx}) { Icon(Icons.Default.Edit,null);Text(text("Edit","ترمیم")) }
-              TextButton(onClick={
-                val receiptRef="RZ-"+SimpleDateFormat("yyMMdd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(tx.dateMillis))+"-"+tx.id.toString().padStart(4,'0')
-                ThermalReceiptImage.shareSingleTransactionReceipt(context=receiptContext,title=text("Roznamcha Receipt","روزنامچہ رسید"),businessName=state.businessProfile.businessName,receiptRef=receiptRef,partyLabel=text("Party","پارٹی"),partyName=selectedRoznamchaParty,transactionLabel=text("Entry","اندراج"),transactionValue=if(incoming) text("Cash received","نقد وصولی") else text("Cash paid","نقد ادائیگی"),amountLabel=text("Amount","رقم"),amount=state.money(tx.amount),dateLabel=text("Date & time","تاریخ اور وقت"),date=stamp,accountLabel=text("Account","اکاؤنٹ"),account=tx.accountName,detailsLabel=text("Description","تفصیل"),details=tx.note,stamp=if(incoming) "RECEIVED" else "PAID",profile=state.businessProfile)
-              }) { Icon(Icons.Default.Share,null);Text(text("Receipt","رسید")) }
+              IconButton(onClick={ shareReceipt(true) }) { Icon(Icons.Default.PictureAsPdf,text("Share PDF receipt","پی ڈی ایف رسید شیئر کریں")) }
+              IconButton(onClick={ shareReceipt(false) }) { Icon(Icons.Default.Share,text("Share receipt image","رسید کی تصویر شیئر کریں")) }
               IconButton(onClick={deletingRoznamcha=tx}) { Icon(Icons.Default.Delete,text("Delete","حذف"),tint=MaterialTheme.colorScheme.error) }
             }
           }
@@ -236,65 +259,11 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
       }
     }
     if(startSection!="ROZNAMCHA") item { Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) { sections.forEach { (key,label) -> FilterChip(section==key,{section=key;query=""},label={Text(label)}) } } }
-    if(startSection!="ROZNAMCHA" || section=="ROZNAMCHA") item { SearchBox(query,if(section=="ROZNAMCHA" && roznamchaSubTab=="RECORDS") text("Search uploaded records","اپ لوڈ شدہ ریکارڈ تلاش کریں") else if(section=="ROZNAMCHA") text("Search party name or details","پارٹی کا نام یا تفصیل تلاش کریں") else text("Search records","ریکارڈ تلاش کریں")){query=it} }
+    if(startSection!="ROZNAMCHA" || section=="ROZNAMCHA") item { SearchBox(query,if(section=="ROZNAMCHA") text("Search party name or details","پارٹی کا نام یا تفصیل تلاش کریں") else text("Search records","ریکارڈ تلاش کریں")){query=it} }
     if(message.isNotBlank()) item { Text(message,color=MaterialTheme.colorScheme.primary) }
     if(!writable) item { Text(text("Owner access is required to change business records.","کاروباری ریکارڈ تبدیل کرنے کے لیے مالک کی رسائی ضروری ہے۔")) }
     when(section) {
       "ROZNAMCHA" -> {
-        if(roznamchaSubTab=="RECORDS") {
-
-        val archives=state.businessRecords.filter { it.kind=="ROZNAMCHA_ARCHIVE" && !it.archived }.sortedByDescending { it.createdAt }
-        val visibleArchives=archives.filter { query.isBlank() || it.title.contains(query,true) || runCatching { JSONObject(it.payload).optString("mime").contains(query,true) }.getOrDefault(false) }
-        item {
-          Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(text("Upload & Download Records","ریکارڈ اپ لوڈ اور ڈاؤن لوڈ"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-            Text(text("All uploaded JPG, PNG, other images and PDF files stay listed here. Open, search, download individual files or export everything as ZIP.","تمام اپ لوڈ شدہ JPG، PNG، دوسری تصاویر اور PDF فائلیں یہاں محفوظ اور فہرست میں رہیں گی۔ فائل کھولیں، تلاش کریں، الگ ڈاؤن لوڈ کریں یا تمام ریکارڈ ZIP میں حاصل کریں۔"),style=MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-              Button(onClick={archivePicker.launch(arrayOf("image/*","application/pdf"))}) { Icon(Icons.Default.UploadFile,null);Text(text("Upload records","ریکارڈ اپ لوڈ کریں")) }
-              OutlinedButton(onClick={
-                runCatching {
-                  val folder=File(receiptContext.cacheDir,"roznamcha-export").apply { mkdirs() }
-                  val zip=File(folder,"ArshadFinance-Roznamcha-${System.currentTimeMillis()}.zip")
-                  ZipOutputStream(zip.outputStream().buffered()).use { zos ->
-                    visibleArchives.forEach { record ->
-                      val d=JSONObject(record.payload);val f=File(d.optString("path"));if(f.isFile) {
-                        zos.putNextEntry(ZipEntry(record.id+"_"+record.title.replace(Regex("[^A-Za-z0-9._-]"),"_")))
-                        f.inputStream().buffered().use { it.copyTo(zos) };zos.closeEntry()
-                      }
-                    }
-                    zos.putNextEntry(ZipEntry("README.txt"));zos.write(("Arshad Finance Roznamcha archive export\nBusiness: "+state.businessProfile.businessName+"\nDeveloped by Muhammad Arshad 03027761415\n").toByteArray());zos.closeEntry()
-                  }
-                  pendingArchiveZip=zip.absolutePath;archiveZipDownload.launch("ArshadFinance-Roznamcha-Archive.zip")
-                }.onFailure { archiveMessage=it.message ?: "Archive export failed" }
-              },enabled=visibleArchives.isNotEmpty()) { Icon(Icons.Default.Download,null);Text(text("Download all ZIP","تمام ZIP ڈاؤن لوڈ")) }
-            }
-            Text("${visibleArchives.size} ${text("saved files","محفوظ فائلیں")}",style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight.SemiBold)
-            if(archiveMessage.isNotBlank()) Text(archiveMessage,color=MaterialTheme.colorScheme.primary)
-          }
-        }
-        if(visibleArchives.isEmpty()) item { EmptyList(text("No uploaded records yet","ابھی کوئی ریکارڈ اپ لوڈ نہیں ہوا"),text("Upload images or PDFs and they will appear in this list.","تصاویر یا PDF اپ لوڈ کریں، وہ اسی فہرست میں نظر آئیں گی۔"),Icons.Default.FolderOpen) }
-        items(visibleArchives,key={"archive-${it.id}"}) { record ->
-          val d=JSONObject(record.payload)
-          Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-              Column(Modifier.weight(1f)) {
-                Text(record.title,fontWeight=FontWeight.SemiBold,maxLines=2)
-                Text(d.optString("mime")+" • "+android.text.format.Formatter.formatShortFileSize(receiptContext,d.optLong("size"))+" • "+SimpleDateFormat("dd MMM yyyy • hh:mm a",Locale("en","PK")).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date(record.createdAt)),style=MaterialTheme.typography.bodySmall)
-              }
-              Row {
-                IconButton(onClick={runCatching {
-                  val path=d.optString("path");require(File(path).isFile){"Saved file is missing"}
-                  val uri=FileProvider.getUriForFile(receiptContext,receiptContext.packageName+".fileprovider",File(path))
-                  val view=Intent(Intent.ACTION_VIEW).setDataAndType(uri,d.optString("mime","application/octet-stream")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                  receiptContext.startActivity(Intent.createChooser(view,text("Open record","ریکارڈ کھولیں")))
-                }.onFailure { archiveMessage=it.message ?: "Cannot open file" } }) { Icon(Icons.Default.Visibility,text("Open","کھولیں")) }
-                IconButton(onClick={pendingArchiveId=record.id;archiveDownload.launch(record.title)}) { Icon(Icons.Default.Download,text("Download","ڈاؤن لوڈ")) }
-              }
-            }
-          }
-        }
-
-        } else {
         val all = state.transactions.filter { it.category == "Roznamcha" && inDateRange(it.dateMillis) }.sortedByDescending { it.dateMillis }
         val today = SimpleDateFormat("yyyyMMdd",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
         val month = SimpleDateFormat("yyyyMM",Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
@@ -324,11 +293,15 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
               if(rangeStartMillis!=null || rangeEndMillis!=null) IconButton(onClick={rangeStartMillis=null;rangeEndMillis=null}){Icon(Icons.Default.Close,text("Clear date filter","تاریخ فلٹر صاف کریں"))}
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-              Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(horizontal=9.dp,vertical=10.dp)) { Text(text("Cash In","وصولی"),color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(state.money(cashIn),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
-              Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) { Column(Modifier.padding(13.dp)) { Text(text("Cash Out","ادائیگی"),color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(state.money(cashOut),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+              Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) { Column(Modifier.padding(horizontal=9.dp,vertical=10.dp)) { Text(text("Cash In","وصولی"),color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(LedgerPeriods.signed(cashIn, state.currencySymbol),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+              Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) { Column(Modifier.padding(13.dp)) { Text(text("Cash Out","ادائیگی"),color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(LedgerPeriods.signed(-cashOut, state.currencySymbol),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSecondaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
               val pendingTotal=partyMasters.sumOf { master -> val history=all.filter { it.paymentMethod=="ROZNAMCHA_PARTY:${master.id}" || (it.paymentMethod.isBlank() && it.recipientInfo.equals(master.title,true)) };val d=runCatching{JSONObject(master.payload)}.getOrDefault(JSONObject());val inc=history.filter{it.type==TransactionType.INCOME}.sumOf{it.amount};val out=history.filter{it.type==TransactionType.EXPENSE}.sumOf{it.amount};maxOf(0.0,if(d.optString("type").equals("CLIENT",true)) out-inc else inc-out) }
               Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.tertiaryContainer)) { Column(Modifier.padding(13.dp)) { Text(text("Pending","بقایا"),color=MaterialTheme.colorScheme.onTertiaryContainer,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false);Text(state.money(pendingTotal),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onTertiaryContainer,style=MaterialTheme.typography.titleSmall,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
             }
+            LedgerPeriodActions(text("Roznamcha", "روزنامچہ"), all.map {
+              LedgerStatementLine(it.dateMillis, listOf(it.recipientInfo, it.note.ifBlank { it.title }).filter(String::isNotBlank).joinToString(" · "),
+                if (it.type == TransactionType.INCOME) it.amount else -it.amount)
+            }, state.businessProfile, state.currencySymbol, urdu)
             Text(text("Party accounts","پارٹیوں کے کھاتے"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
           }
         }
@@ -346,13 +319,12 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
             val due=if(d.optString("type").uppercase(Locale.ROOT)=="CLIENT") cashOutParty-cashInParty else cashInParty-cashOutParty
             Card(onClick={selectedRoznamchaParty=master.title;query=""},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
               Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Surface(shape=androidx.compose.foundation.shape.CircleShape,color=MaterialTheme.colorScheme.secondaryContainer,modifier=Modifier.size(44.dp)) { Box(contentAlignment=androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Person,null,tint=MaterialTheme.colorScheme.onSecondaryContainer) } }
+                PartyPhoto(d.optString("profilePhotoUri"), text("Party photo", "پارٹی کی تصویر"), 48.dp)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text(master.title,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text(listOf(d.optString("type"),d.optString("phone")).filter { it.isNotBlank() }.joinToString(" • "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text("${history.size} ${text("transactions","لین دین")}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                 Column(horizontalAlignment=androidx.compose.ui.Alignment.End) { Text(if(due>0) text("Pending","بقایا") else text("Balance","بیلنس"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(state.money(kotlin.math.abs(due)),fontWeight=FontWeight.Bold,color=if(due>0) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.primary);Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant) }
               }
             }
           }
-        }
         }
       }
       "MOVEMENTS" -> {
@@ -402,16 +374,18 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
   if(showPartyManager) AlertDialog(onDismissRequest={showPartyManager=false},title={Text(text("Party Master","پارٹیوں کی فہرست"))},text={
     Column(Modifier.fillMaxWidth().heightIn(max=480.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
       SearchBox(partyManagerQuery,text("Search party name, type or phone","نام، قسم یا فون تلاش کریں")){partyManagerQuery=it}
-      Button(onClick={editingParty=null;partyNameInput="";partyTypeInput="CLIENT";partyPhoneInput="";partyAddressInput="";showPartyAdd=true},modifier=Modifier.fillMaxWidth()) { Icon(Icons.Default.PersonAdd,null);Text(text("Add party","پارٹی شامل کریں")) }
+      Button(onClick={editingParty=null;partyNameInput="";partyTypeInput="CLIENT";partyPhoneInput="";partyAddressInput="";partyPhotoInput="";partyPhotoError=false;showPartyAdd=true},modifier=Modifier.fillMaxWidth()) { Icon(Icons.Default.PersonAdd,null);Text(text("Add party","پارٹی شامل کریں")) }
       val masters=state.businessRecords.filter { it.kind=="ROZNAMCHA_PARTY" && !it.archived }.filter { r -> val d=runCatching{JSONObject(r.payload)}.getOrDefault(JSONObject());partyManagerQuery.isBlank() || r.title.contains(partyManagerQuery,true) || r.party.contains(partyManagerQuery,true) || d.optString("phone").contains(partyManagerQuery,true) }.sortedBy { it.title.lowercase(Locale.ROOT) }
       Text("${masters.size} "+text("parties","پارٹیاں"),style=MaterialTheme.typography.labelMedium)
       LazyColumn(Modifier.fillMaxWidth().heightIn(max=360.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         items(masters,key={it.id}) { r ->
           val d=runCatching{JSONObject(r.payload)}.getOrDefault(JSONObject())
           Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            PartyPhoto(d.optString("profilePhotoUri"), text("Party photo", "پارٹی کی تصویر"), 42.dp)
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) { Text(r.title,fontWeight=FontWeight.SemiBold);Text(listOf(r.party,d.optString("phone"),d.optString("address")).filter{it.isNotBlank()}.joinToString(" • "),style=MaterialTheme.typography.bodySmall) }
             IconButton(onClick={selectedRoznamchaParty=r.title;showPartyManager=false;query=""}) { Icon(Icons.Default.History,text("Open ledger","کھاتہ کھولیں")) }
-            IconButton(onClick={editingParty=r;partyNameInput=r.title;partyTypeInput=r.party.ifBlank{"CLIENT"};partyPhoneInput=d.optString("phone");partyAddressInput=d.optString("address");showPartyAdd=true}) { Icon(Icons.Default.Edit,text("Edit party","پارٹی تبدیل کریں")) }
+            IconButton(onClick={editingParty=r;partyNameInput=r.title;partyTypeInput=r.party.ifBlank{"CLIENT"};partyPhoneInput=d.optString("phone");partyAddressInput=d.optString("address");partyPhotoInput=d.optString("profilePhotoUri");partyPhotoError=false;showPartyAdd=true}) { Icon(Icons.Default.Edit,text("Edit party","پارٹی تبدیل کریں")) }
           } }
         }
       }
@@ -419,14 +393,26 @@ fun BusinessOperationsScreen(state: FinanceUiState, viewModel: FinanceViewModel,
     }
   },confirmButton={TextButton(onClick={showPartyManager=false}){Text(text("Close","بند کریں"))}})
   if(showPartyAdd) AlertDialog(onDismissRequest={showPartyAdd=false},title={Text(if(editingParty==null)text("Add party","پارٹی شامل کریں") else text("Edit party details","پارٹی کی تفصیل تبدیل کریں"))},text={
-    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PartyPhoto(partyPhotoInput, text("Party photo", "پارٹی کی تصویر"), 60.dp,
+          text("Close", "بند کریں"), text("Photo unavailable", "تصویر دستیاب نہیں"))
+        OutlinedButton(onClick = { partyPhotoPicker.launch("image/*") }, enabled = !loadingPartyPhoto) {
+          Text(if (loadingPartyPhoto) text("Preparing photo…", "تصویر تیار ہو رہی ہے…") else text("Choose photo", "تصویر منتخب کریں"))
+        }
+      }
+      if (partyPhotoError) Text(text("Choose a photo under 20 MB.", "۲۰ ایم بی سے چھوٹی تصویر منتخب کریں۔"),
+        color = MaterialTheme.colorScheme.error)
+      if (partyPhotoInput.isNotBlank()) TextButton(onClick = { partyPhotoInput = "" }) {
+        Text(text("Remove photo", "تصویر ہٹائیں"))
+      }
       OutlinedTextField(partyNameInput,{partyNameInput=it},modifier=Modifier.fillMaxWidth(),singleLine=true,enabled=editingParty==null,label={Text(text("Party name","پارٹی کا نام"))})
-      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("CLIENT" to text("Client","کلائنٹ"),"VENDOR" to text("Vendor","وینڈر"),"SUPPLIER" to text("Supplier","سپلائر"),"DEALER" to text("Dealer","ڈیلر"),"OTHER" to text("Other","دیگر")).forEach { (key,label) -> FilterChip(partyTypeInput==key,{partyTypeInput=key},label={Text(label)}) } }
+      Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("CLIENT" to text("Client","کلائنٹ"),"VENDOR" to text("Vendor","وینڈر"),"SUPPLIER" to text("Supplier","سپلائر"),"DEALER" to text("Dealer","ڈیلر"),"OTHER" to text("Other","دیگر")).forEach { (key,label) -> FilterChip(partyTypeInput==key,{partyTypeInput=key},label={Text(label)}) } }
       OutlinedTextField(partyPhoneInput,{partyPhoneInput=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(text("Phone","فون"))})
       OutlinedTextField(partyAddressInput,{partyAddressInput=it},modifier=Modifier.fillMaxWidth(),label={Text(text("Address / details","پتہ / تفصیل"))})
     }
-  },confirmButton={TextButton(onClick={
-    viewModel.businessAction({upsertRoznamchaPartyMaster(partyNameInput,partyTypeInput,partyPhoneInput,partyAddressInput,actor)}) { error ->
+  },confirmButton={TextButton(enabled = !loadingPartyPhoto && partyNameInput.isNotBlank(), onClick={
+    viewModel.businessAction({upsertRoznamchaPartyMaster(partyNameInput,partyTypeInput,partyPhoneInput,partyAddressInput,actor,partyPhotoInput)}) { error ->
       if(error==null){showPartyAdd=false;showPartyManager=true;message=text("Party saved","پارٹی محفوظ ہو گئی")} else message=error
     }
   }){Text(text("Save","محفوظ کریں"))}},dismissButton={TextButton(onClick={showPartyAdd=false}){Text(text("Cancel","منسوخ"))}})

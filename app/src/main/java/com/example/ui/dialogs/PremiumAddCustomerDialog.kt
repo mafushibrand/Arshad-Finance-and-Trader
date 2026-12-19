@@ -40,17 +40,17 @@ fun AddCustomerDialog(
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   fun label(en: String, ur: String) = if (urdu) ur else en
-  var advanced by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf("") }
   val isEditingCustomer = (editingCustomer?.id ?: 0L) > 0L
-  if (advanced || (isBasicTierRestricted && !isEditingCustomer && totalExistingCustomersCount >= 5)) {
+  if (isBasicTierRestricted && !isEditingCustomer && totalExistingCustomersCount >= 5) {
     LegacyAddCustomerDialog(editingCustomer, totalExistingCustomersCount, isBasicTierRestricted, onSaveCustomer, onDismiss); return
   }
   var name by remember { mutableStateOf(editingCustomer?.name ?: "") }
   var phone by remember { mutableStateOf(editingCustomer?.phone ?: "") }
   var address by remember { mutableStateOf(editingCustomer?.address ?: "") }
   var type by remember { mutableStateOf(editingCustomer?.customerType ?: "Regular") }
-  val metadata=remember {org.json.JSONObject(editingCustomer?.detailsJson ?: "{}")}
+  val metadata = remember { runCatching { org.json.JSONObject(editingCustomer?.detailsJson ?: "{}") }.getOrDefault(org.json.JSONObject()) }
+  var email by remember { mutableStateOf(metadata.optString("email")) }
   var partyRole by remember { mutableStateOf(metadata.optString("partyRole","CUSTOMER").ifBlank { "CUSTOMER" }) }
   var opening by remember {mutableStateOf(metadata.optDouble("openingBalance",0.0).toString())}
   var credit by remember {mutableStateOf(metadata.optDouble("creditLimit",0.0).toString())}
@@ -61,29 +61,38 @@ fun AddCustomerDialog(
   val context = LocalContext.current
   val translationScope = rememberCoroutineScope()
   var translating by remember { mutableStateOf(false) }
+  var loadingPhoto by remember { mutableStateOf(false) }
   var profilePhotoUri by remember { mutableStateOf(metadata.optString("profilePhotoUri", "")) }
-  val originalPhotoUri=remember { metadata.optString("profilePhotoUri", "") }
-  fun removeOldPhoto(uri:String){runCatching{val u=Uri.parse(uri);if(u.scheme=="file"){val f=File(u.path ?: return);val folder=File(context.filesDir,"customer-photos").canonicalFile;if(f.canonicalFile.parentFile==folder)f.delete()}}}
   fun saveCustomerPhoto(bitmap:Bitmap):String {
     val folder=File(context.filesDir,"customer-photos").apply{mkdirs()}
     val file=File(folder,"${UUID.randomUUID()}.jpg")
     file.outputStream().use { out->check(bitmap.compress(Bitmap.CompressFormat.JPEG,92,out)) }
     return Uri.fromFile(file).toString()
   }
-  fun copyCustomerPhoto(uri:Uri):String {
-    val folder=File(context.filesDir,"customer-photos").apply{mkdirs()}
-    val file=File(folder,"${UUID.randomUUID()}.jpg")
-    context.contentResolver.openInputStream(uri).use { input->requireNotNull(input){"Could not read customer photo"}.use { source->file.outputStream().use{source.copyTo(it)} } }
-    return Uri.fromFile(file).toString()
-  }
   val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-    if (uri != null) runCatching { copyCustomerPhoto(uri) }.onSuccess { profilePhotoUri=it }.onFailure { error=it.localizedMessage ?: label("Could not save photo","تصویر محفوظ نہیں ہوئی") }
+    if (uri != null) translationScope.launch {
+      loadingPhoto = true
+      try {
+        profilePhotoUri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+          com.example.ui.components.copyPartyPhoto(context, uri)
+        }
+        error = ""
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        error = label("Choose a photo under 20 MB.", "۲۰ ایم بی سے چھوٹی تصویر منتخب کریں۔")
+      } finally {
+        loadingPhoto = false
+      }
+    }
   }
   val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
     if(bitmap!=null) runCatching { saveCustomerPhoto(bitmap) }.onSuccess { profilePhotoUri=it }.onFailure { error=it.localizedMessage ?: label("Camera photo could not be saved","کیمرے کی تصویر محفوظ نہیں ہوئی") }
   }
   BusinessForm(if (!isEditingCustomer) label(if(partyRole=="SUPPLIER") "Add Supplier" else "Add Customer",if(partyRole=="SUPPLIER") "نیا سپلائر شامل کریں" else "نیا گاہک شامل کریں") else label("Edit Account", "کھاتے کی ترمیم"), label(if(partyRole=="SUPPLIER") "Save Supplier" else "Save Customer",if(partyRole=="SUPPLIER") "سپلائر محفوظ کریں" else "گاہک محفوظ کریں"), onDismiss, {
-    if (name.isBlank()) error = label("Enter the customer name.", "گاہک کا نام درج کریں۔")
+    if (loadingPhoto) error = label("Wait for the photo to finish loading.", "تصویر تیار ہونے کا انتظار کریں۔")
+    else if (name.isBlank()) error = label("Enter the customer name.", "گاہک کا نام درج کریں۔")
+    else if (email.isNotBlank() && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) error = label("Enter a valid email address.", "درست ای میل درج کریں۔")
     else if(opening.toDoubleOrNull()?.isFinite()!=true || credit.toDoubleOrNull()?.let {it.isFinite()&&it>=0}!=true) error=label("Enter valid opening balance and credit limit.","ابتدائی بقایا اور ادھار کی حد درست درج کریں۔")
     else if(!translating) {
       translating=true
@@ -94,23 +103,36 @@ fun AddCustomerDialog(
           val savedDescription=UrduAutoTranslator.translateOrOriginal(description,urdu) { error=it }
           val savedNote=UrduAutoTranslator.translateOrOriginal(note,urdu) { error=it }
           val savedType=UrduAutoTranslator.translateOrOriginal(type,urdu) { error=it }
-          metadata.put("partyRole",partyRole).put("openingBalance",opening.toDouble()).put("creditLimit",credit.toDouble()).put("cnic",cnic.trim()).put("ntn",ntn.trim()).put("profilePhotoUri",profilePhotoUri).put("description",savedDescription)
+          metadata.put("partyRole",partyRole).put("openingBalance",opening.toDouble()).put("creditLimit",credit.toDouble()).put("cnic",cnic.trim()).put("ntn",ntn.trim()).put("profilePhotoUri",profilePhotoUri).put("description",savedDescription).put("email",email.trim())
           onSaveCustomer((editingCustomer ?: Customer(name=savedName.trim())).copy(name=savedName.trim(),phone=phone.trim(),address=savedAddress.trim(),customerType=savedType.trim(),note=savedNote.trim(),detailsJson=metadata.toString()))
-          if(originalPhotoUri.isNotBlank() && originalPhotoUri!=profilePhotoUri)removeOldPhoto(originalPhotoUri)
           onDismiss()
         } catch(failure:Exception) { error=failure.message ?: label("Translation failed","ترجمہ ناکام ہو گیا") }
         finally { translating=false }
       }
     }
   }) {
-    Text(label(if(partyRole=="SUPPLIER") "A complete account for every supplier" else "A clear khata for every customer",if(partyRole=="SUPPLIER") "ہر سپلائر کے لیے مکمل کھاتہ" else "ہر گاہک کے لیے صاف کھاتہ"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    if(translating) LinearProgressIndicator(Modifier.fillMaxWidth())
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-      if (profilePhotoUri.isNotBlank()) AsyncImage(model=profilePhotoUri, contentDescription=label("Customer photo", "گاہک کی تصویر"), contentScale=ContentScale.Crop, modifier=Modifier.size(72.dp))
-      Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick={photoPicker.launch("image/*")}) { Text(label("Upload / change photo", "تصویر اپ لوڈ / تبدیل کریں")) }
-        OutlinedButton(onClick={cameraPicker.launch(null)}) { Text(label("Take photo with camera", "موبائل کیمرے سے تصویر لیں")) }
-        if (profilePhotoUri.isNotBlank()) TextButton(onClick={profilePhotoUri=""}) { Text(label("Delete photo", "تصویر حذف کریں"),color=MaterialTheme.colorScheme.error) }
+    if (translating || loadingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
+    OutlinedCard(Modifier.fillMaxWidth(),
+      colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+      Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        com.example.ui.components.PartyPhoto(profilePhotoUri, label("Account photo", "کھاتے کی تصویر"), 76.dp,
+          label("Close", "بند کریں"), label("Photo unavailable", "تصویر دستیاب نہیں"))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(label("Account photo", "کھاتے کی تصویر"), style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold)
+          FilledTonalButton(onClick = { photoPicker.launch("image/*") }, enabled = !loadingPhoto && !translating,
+            modifier = Modifier.fillMaxWidth()) {
+            Text(if (profilePhotoUri.isBlank()) label("Choose photo", "تصویر منتخب کریں")
+              else label("Change photo", "تصویر تبدیل کریں"))
+          }
+          TextButton(onClick = { cameraPicker.launch(null) }, enabled = !loadingPhoto && !translating) {
+            Text(label("Use camera", "کیمرہ استعمال کریں"))
+          }
+          if (profilePhotoUri.isNotBlank()) TextButton(onClick = { profilePhotoUri = "" }, enabled = !loadingPhoto && !translating) {
+            Text(label("Remove photo", "تصویر ہٹائیں"), color = MaterialTheme.colorScheme.error)
+          }
+        }
       }
     }
     Text(label("Account type","کھاتے کی قسم"),style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold)
@@ -123,12 +145,12 @@ fun AddCustomerDialog(
     BusinessField(address, label("Address", "پتہ")) { address = it }
     BusinessField(description,label("Customer description","گاہک کی تفصیل")){description=it}
     BusinessField(type, label("Customer type", "گاہک کی قسم")) { type = it }
+    BusinessField(email, label("Email (optional)", "ای میل (اختیاری)")) { email = it }
     BusinessField(opening,label(if(partyRole=="SUPPLIER") "Opening payable (+ you owe supplier)" else "Opening balance (+ customer owes you)",if(partyRole=="SUPPLIER") "ابتدائی واجب الادا (+ آپ نے سپلائر کو دینا ہے)" else "ابتدائی بقایا (+ گاہک آپ کو ادا کرے گا)")) {opening=it}
     BusinessField(credit,label("Credit limit (0 = unlimited)","ادھار کی حد (0 = کوئی حد نہیں)")) {credit=it}
     BusinessField(cnic,label("CNIC (optional)","شناختی کارڈ (اختیاری)")) {cnic=it}
     BusinessField(ntn,label("NTN (optional)","این ٹی این (اختیاری)")) {ntn=it}
     BusinessField(note, label("Notes", "نوٹ")) { note = it }
     if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-    TextButton(onClick = { advanced = true }) { Text(label("More customer tools", "گاہک کے مزید ٹولز")) }
   }
 }

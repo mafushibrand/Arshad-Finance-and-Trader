@@ -1,44 +1,128 @@
 package com.example.ui.components
-import androidx.compose.foundation.ExperimentalFoundationApi
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.model.AppMode
 import kotlinx.coroutines.delay
-@OptIn(ExperimentalFoundationApi::class)
-@Composable fun HomePromoBannerSlider(appMode:AppMode,isUrdu:Boolean,onPosClick:()->Unit,onProductsClick:()->Unit,onServicesClick:()->Unit,onKhataClick:()->Unit,bannerImageUri:String=""){
- val c=LocalContext.current;val enabled=HomeExperiencePrefs.enabled(c,HomeExperiencePrefs.SLIDER_ENABLED,true);val xs=remember(appMode){HomeExperiencePrefs.slides(c,appMode==AppMode.PERSONAL_KHATA)}.filter{it.enabled};if(!enabled||xs.isEmpty())return
- val pager=rememberPagerState(pageCount={xs.size});LaunchedEffect(pager,xs.size){while(true){delay(5000);pager.animateScrollToPage((pager.currentPage+1)%xs.size)}}
- fun click(a:String):()->Unit=when(a){"POS"->onPosClick;"SERVICES"->onServicesClick;"KHATA"->onKhataClick;else->onProductsClick}
- Column(Modifier.fillMaxWidth().testTag("home_promo_banner_slider"),verticalArrangement=Arrangement.spacedBy(8.dp)){
- HorizontalPager(state=pager,modifier=Modifier.fillMaxWidth().height(190.dp),pageSpacing=10.dp){i->val x=xs[i];val img=x.imageUri.ifBlank{if(x.id=="sale")"" else bannerImageUri}
- Card(onClick=click(x.action),modifier=Modifier.fillMaxSize().testTag("home_promo_banner_$i"),shape=RoundedCornerShape(25.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primary),elevation=CardDefaults.cardElevation(5.dp)){
- Box(Modifier.fillMaxSize()){
- if(img.isNotBlank())AsyncImage(img,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)else AsyncImage(when(i%3){0->com.example.R.drawable.af_demo_grocery;1->com.example.R.drawable.af_demo_fashion;else->com.example.R.drawable.af_demo_electronics},null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
- val hasText=listOf(x.titleEn,x.titleUr,x.subtitleEn,x.subtitleUr,x.buttonEn,x.buttonUr).any{it.isNotBlank()};if(hasText)Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xD9002016),Color(0xA6002418),Color(0x12002418)))))
- if(x.isSale)Surface(Modifier.align(Alignment.TopEnd).padding(14.dp),shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary){Text(if(isUrdu)"سیل" else "SALE",Modifier.padding(horizontal=13.dp,vertical=6.dp),color=Color.White,fontWeight=FontWeight.ExtraBold)}
- if(hasText)Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.78f).padding(20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
- val title=if(isUrdu)x.titleUr.ifBlank{x.titleEn}else x.titleEn.ifBlank{x.titleUr};if(title.isNotBlank())Text(title,color=MaterialTheme.colorScheme.primaryContainer,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,maxLines=2)
- val sub=if(isUrdu)x.subtitleUr.ifBlank{x.subtitleEn}else x.subtitleEn.ifBlank{x.subtitleUr};if(sub.isNotBlank())Text(sub,color=Color.White,style=MaterialTheme.typography.bodyMedium,maxLines=2)
- val btn=if(isUrdu)x.buttonUr.ifBlank{x.buttonEn}else x.buttonEn.ifBlank{x.buttonUr};if(btn.isNotBlank())Surface(shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primaryContainer){Text(btn,Modifier.padding(horizontal=16.dp,vertical=9.dp),color=MaterialTheme.colorScheme.onPrimaryContainer,fontWeight=FontWeight.Bold)}
- }
- }}
- }
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){repeat(xs.size){i->val active=pager.currentPage==i;Box(Modifier.padding(horizontal=3.dp).size(if(active)22.dp else 7.dp,7.dp).clip(CircleShape).background(if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant).testTag("home_promo_dot_$i"))}}
- }
+
+internal val homeBannerContentScale = ContentScale.Fit
+
+@Composable
+fun HomePromoBannerSlider(
+  appMode: AppMode,
+  isUrdu: Boolean,
+  onPosClick: () -> Unit,
+  onProductsClick: () -> Unit,
+  onServicesClick: () -> Unit,
+  onKhataClick: () -> Unit,
+  bannerImageUri: String = ""
+) {
+  val context = LocalContext.current
+  val enabled = HomeExperiencePrefs.enabled(context, HomeExperiencePrefs.SLIDER_ENABLED, true)
+  val slides = remember(appMode) {
+    HomeExperiencePrefs.slides(context, appMode == AppMode.PERSONAL_KHATA).filter { it.enabled }
+  }
+  if (!enabled || slides.isEmpty()) return
+
+  val pager = rememberPagerState(pageCount = { slides.size })
+  var paused by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(pager.settledPage, slides.size, paused) {
+    while (!paused && slides.size > 1) {
+      delay(5000)
+      if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.settledPage + 1) % slides.size)
+    }
+  }
+  BoxWithConstraints(Modifier.fillMaxWidth().testTag("home_promo_banner_slider")) {
+    val imageHeight = (maxWidth * .57f).coerceIn(166.dp, 300.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth(), pageSpacing = 10.dp) { index ->
+        val slide = slides[index]
+        val image = slide.imageUri.ifBlank { if (slide.id == "sale") "" else bannerImageUri }
+        val title = if (isUrdu) slide.titleUr.ifBlank { slide.titleEn } else slide.titleEn.ifBlank { slide.titleUr }
+        val subtitle = if (isUrdu) slide.subtitleUr.ifBlank { slide.subtitleEn } else slide.subtitleEn.ifBlank { slide.subtitleUr }
+        val action = if (isUrdu) slide.buttonUr.ifBlank { slide.buttonEn } else slide.buttonEn.ifBlank { slide.buttonUr }
+        val hasText = title.isNotBlank() || subtitle.isNotBlank() || action.isNotBlank()
+        val onClick = when (slide.action) {
+          "POS" -> onPosClick
+          "SERVICES" -> onServicesClick
+          "KHATA" -> onKhataClick
+          else -> onProductsClick
+        }
+        val demo = when (index % 3) {
+          0 -> R.drawable.af_demo_grocery
+          1 -> R.drawable.af_demo_fashion
+          else -> R.drawable.af_demo_electronics
+        }
+        Card(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("home_promo_banner_$index"),
+          shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+          Box(Modifier.fillMaxWidth().height(imageHeight)) {
+            AsyncImage(model = if (image.isNotBlank()) image else demo,
+              contentDescription = title.ifBlank { if (isUrdu) "تشہیری تصویر" else "Promotional image" },
+              modifier = Modifier.fillMaxSize().testTag("home_promo_artwork"),
+              contentScale = homeBannerContentScale)
+            if (hasText) {
+              Box(Modifier.matchParentSize().background(
+                Brush.horizontalGradient(
+                  colors = if (isUrdu) listOf(Color.Transparent, Color(0xC9002016)) else listOf(Color(0xC9002016), Color.Transparent)
+                )
+              ))
+              Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.76f).padding(16.dp)
+                .testTag("home_promo_text_overlay"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (title.isNotBlank()) Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge,
+                  fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                if (subtitle.isNotBlank()) Text(subtitle, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                if (action.isNotBlank()) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                  Text(action, Modifier.padding(horizontal = 14.dp, vertical = 7.dp), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+              }
+            }
+            if (slide.isSale) Surface(Modifier.align(Alignment.TopEnd).padding(10.dp), shape = CircleShape,
+              color = MaterialTheme.colorScheme.primary) {
+              Text(if (isUrdu) "سیل" else "SALE", Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
+            }
+          }
+
+        }
+      }
+      if (slides.size > 1) Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          repeat(slides.size) { index ->
+            val active = pager.currentPage == index
+            Box(Modifier.padding(horizontal = 3.dp).size(if (active) 22.dp else 7.dp, 7.dp).clip(CircleShape)
+              .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+              .testTag("home_promo_dot_$index"))
+          }
+        }
+        IconButton(onClick = { paused = !paused }, modifier = Modifier.align(Alignment.CenterEnd)) {
+          Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+            if (paused) (if (isUrdu) "سلائیڈز چلائیں" else "Play slides")
+            else (if (isUrdu) "سلائیڈز روکیں" else "Pause slides"))
+        }
+      }
+    }
+  }
 }

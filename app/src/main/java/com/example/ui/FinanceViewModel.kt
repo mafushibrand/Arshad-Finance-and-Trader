@@ -5,6 +5,10 @@ import androidx.room.withTransaction
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.business.DeveloperSession
+import com.example.business.OwnerPinAttemptPolicy
+import com.example.business.OwnerPinAttemptState
+import com.example.business.SubscriptionPolicy
 import com.example.data.local.FinanceDatabase
 import com.example.data.model.Account
 import com.example.data.model.AppLanguage
@@ -58,7 +62,8 @@ enum class FinanceTab {
   THEME,
   TRANSLATOR,
   DOCUMENT_STUDIO,
-  BUSINESS_CARD_STUDIO;
+  BUSINESS_CARD_STUDIO,
+  DEVELOPER_CONSOLE;
 
   companion object {
     val BILLING = LEDGERS
@@ -339,6 +344,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
   // App Config, Roles & Subscription StateFlows
   private var ownerVerified=false
+  @Volatile private var developerSession: DeveloperSession? = null
+  private var developerExpiryJob: kotlinx.coroutines.Job? = null
   private val _ownerAuthRequired=MutableStateFlow(true)
   private val _userRole = MutableStateFlow(UserRole.OWNER)
   private val _employeePermissions = MutableStateFlow(preferences.read("permissions", EmployeePermissions()))
@@ -379,7 +386,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     persist("permissions", _employeePermissions)
     persist("mode", _appMode)
     persist("language", _appLanguage)
-    persist("subscription", _subscriptionState)
+    viewModelScope.launch(Dispatchers.IO) {
+      _subscriptionState.collect { preferences.write("subscription", it.copy(developerAccess = false)) }
+    }
     viewModelScope.launch { while (true) { refreshSubscription(); kotlinx.coroutines.delay(60_000L) } }
     persist("user", _userAccount)
     persist("bio", _shopBioData)
@@ -724,6 +733,35 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   fun businessAction(action: suspend com.example.business.BusinessCore.() -> Unit, done: (String?) -> Unit) {
     viewModelScope.launch { try { requireBusinessAccess(); require(ownerVerified && _userRole.value == UserRole.OWNER) { "Owner access required / مالک کی رسائی ضروری ہے" }; businessCore.action(); done(null) } catch(error: Exception) { if(error is kotlinx.coroutines.CancellationException) throw error; done(error.message ?: "Unable to save") } }
   }
+  fun saveLedgerArchive(kind: String, id: String?, name: String, mime: String, path: String,
+    size: Long, entries: List<com.example.business.ArchivedLedgerRow>, done: (String?) -> Unit) =
+    ledgerArchiveAction(kind, { saveLedgerArchive(kind, id, name, mime, path, size, entries,
+      if (kind == com.example.business.ArchivedLedger.PERSONAL) "personal" else _userRole.value.name.lowercase()) }, done)
+
+  fun changeArchivedLedgerEntry(kind: String, sourceId: String, index: Int,
+    expected: com.example.business.ArchivedLedgerRow, replacement: com.example.business.ArchivedLedgerRow?, done: (String?) -> Unit) =
+    ledgerArchiveAction(kind, { changeArchivedLedgerEntry(kind, sourceId, index, expected, replacement) }, done)
+
+  private fun ledgerArchiveAction(kind: String, action: suspend com.example.business.BusinessCore.() -> Unit,
+    done: (String?) -> Unit) {
+    if (kind != com.example.business.ArchivedLedger.PERSONAL) {
+      businessAction(action, done)
+      return
+    }
+    viewModelScope.launch {
+      try {
+        val state = uiState.value
+        require(state.userAccount.isLoggedIn && state.userAccount.hasSelectedMode &&
+          (state.appMode == AppMode.PERSONAL_KHATA || !state.subscriptionState.hasBusinessAccess))
+        businessCore.action()
+        done(null)
+      } catch (error: Exception) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        done(error.message ?: "Unable to save the archive")
+      }
+    }
+  }
+
   fun seedTemplateDemo(templateId: String, done: (String?) -> Unit) {
     if(!ownerVerified || _userRole.value!=UserRole.OWNER) {done("Owner access required / مالک کی رسائی ضروری ہے");return}
     if(!businessAllowed()) {done("Business access required / کاروباری رسائی ضروری ہے");return}
@@ -935,6 +973,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun selectTab(tab: FinanceTab) {
+    if(tab==FinanceTab.DEVELOPER_CONSOLE) { _selectedTab.value=tab; return }
     if(tab==FinanceTab.ROZNAMCHA) operationsArea.value="hub"
     if (tab in listOf(FinanceTab.HOME_SLIDERS, FinanceTab.THEME, FinanceTab.TRANSLATOR)) { _selectedTab.value = tab; return }
     if(_appMode.value==AppMode.PERSONAL_KHATA || !_subscriptionState.value.hasBusinessAccess) {
@@ -1037,22 +1076,53 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun loginUser(mobile: String, shopName: String, ownerName: String = "", region: String = "") {
-    _userAccount.value = _userAccount.value.copy(
-      mobileNumber = mobile,
-      shopName = shopName.ifBlank { "Arshad Finance & Traders" },
-      ownerName = ownerName.ifBlank { _userAccount.value.ownerName },
-      cityRegion = region.ifBlank { _userAccount.value.cityRegion },
+    val current = _userAccount.value
+    val next = current.copy(
+      mobileNumber = if (current.identityLocked) current.mobileNumber else mobile,
+      shopName = shopName.ifBlank { current.shopName },
+      ownerName = if (current.identityLocked) current.ownerName else ownerName.ifBlank { current.ownerName },
+      cityRegion = region.ifBlank { current.cityRegion },
       lastLoginRegion = region.trim(),
       isLoggedIn = true,
       hasSelectedMode = false,
       lastLoginTimeMillis = System.currentTimeMillis()
     )
+    _userAccount.value = next
     _businessProfile.value = _businessProfile.value.copy(
-      businessName = shopName.ifBlank { "Arshad Finance & Traders" },
-      ownerName = ownerName.ifBlank { _businessProfile.value.ownerName },
-      phone = mobile
+      businessName = next.shopName, ownerName = next.ownerName.ifBlank { _businessProfile.value.ownerName },
+      phone = next.mobileNumber
     )
     // Local profile access must never load demo data or modify business records.
+  }
+
+  fun resumeLocalWorkspace() {
+    val account = _userAccount.value
+    if (!account.identityLocked && account.mobileNumber.isBlank() && account.email.isBlank()) return
+    _userAccount.value = account.copy(isLoggedIn = true, lastLoginTimeMillis = System.currentTimeMillis())
+  }
+
+  fun saveClientProfile(input: com.example.business.ClientProfileInput, openWorkspace: Boolean): Boolean {
+    if (_userRole.value == UserRole.EMPLOYEE) return false
+    val previous = _userAccount.value
+    val next = com.example.business.ClientProfilePolicy.update(previous, input) ?: return false
+    val updated = if (openWorkspace) next.copy(isLoggedIn = true, hasSelectedMode = false) else next
+    preferences.write("user", updated)
+    _userAccount.value = updated
+    if (openWorkspace && !previous.isLoggedIn) {
+      _businessProfile.value = _businessProfile.value.copy(
+        businessName = updated.shopName, ownerName = updated.ownerName, phone = updated.mobileNumber
+      )
+    } else if (ownerVerified) {
+      _businessProfile.value = _businessProfile.value.copy(businessName = updated.shopName)
+    }
+    return true
+  }
+
+  fun applyWorkspaceCategory(category: MultiIndustryCatalog.IndustryInfo) {
+    _businessProfile.value = _businessProfile.value.copy(
+      shopType = if (_appLanguage.value == AppLanguage.URDU) category.urduName else category.name,
+      logoEmoji = category.emoji
+    )
   }
 
   fun confirmAppMode(mode: AppMode) {
@@ -1064,6 +1134,66 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     )
   }
 
+  fun continueWithFreeKhata() {
+    _userAccount.value = _userAccount.value.copy(isLoggedIn = true)
+    confirmAppMode(AppMode.PERSONAL_KHATA)
+  }
+
+  fun hasVerifiedDeveloperSession(): Boolean =
+    developerSession?.isActive(android.os.SystemClock.elapsedRealtime()) == true
+
+  internal suspend fun signInDeveloper(activityContext: android.content.Context) {
+    startDeveloperSession(com.example.business.DeveloperEmailAuth.verify(activityContext))
+  }
+
+  internal fun isLocalDeveloperInstallation(): Boolean =
+    com.example.business.OwnerInstallationAccess.isLocalTestInstallation(_subscriptionState.value.deviceId)
+
+  internal fun signInLocalDeveloper(pin: String): Boolean {
+    if (!isLocalDeveloperInstallation() || !pin.matches(Regex("[0-9]{5}"))) return false
+    if (!checkOwnerPin(pin, existingOnly = true)) return false
+    startDeveloperSession(sessionMillis = null)
+    return true
+  }
+
+  private fun startDeveloperSession(sessionMillis: Long?) {
+    clearDeveloperSession()
+    developerSession = DeveloperSession(sessionMillis?.let { android.os.SystemClock.elapsedRealtime() + it })
+    ownerVerified = true
+    _userRole.value = UserRole.OWNER
+    _ownerAuthRequired.value = false
+    _subscriptionState.value = _subscriptionState.value.copy(developerAccess = true)
+    if (_appMode.value == AppMode.PERSONAL_KHATA) _appMode.value = AppMode.BUSINESS_RETAIL
+    _userAccount.value = _userAccount.value.copy(isLoggedIn = true, hasSelectedMode = true)
+    closeTrialLockDialog()
+    closeUpgradeDialog()
+    closeRoleLoginDialog()
+    _selectedTab.value = FinanceTab.HOME
+    if (sessionMillis != null) developerExpiryJob = viewModelScope.launch {
+      kotlinx.coroutines.delay(sessionMillis)
+      refreshSubscription()
+    }
+  }
+
+  fun openVerifiedDeveloperWorkspace() {
+    refreshSubscription()
+    if (!_subscriptionState.value.developerAccess || !ownerVerified) return
+    if (_appMode.value == AppMode.PERSONAL_KHATA) _appMode.value = AppMode.BUSINESS_RETAIL
+    _selectedTab.value = FinanceTab.HOME
+  }
+
+  private fun clearDeveloperSession() {
+    developerSession = null
+    developerExpiryJob?.cancel()
+    developerExpiryJob = null
+  }
+
+  fun endDeveloperSession() {
+    clearDeveloperSession()
+    refreshSubscription()
+    _selectedTab.value = FinanceTab.HOME
+  }
+
   fun openModeSelection() {
     _userAccount.value = _userAccount.value.copy(
       hasSelectedMode = false
@@ -1071,32 +1201,45 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun logoutUser() {
+    clearDeveloperSession()
     ownerVerified=false;_ownerAuthRequired.value=true
+    _subscriptionState.value=com.example.business.SubscriptionPolicy.clearDeveloperAccess(_subscriptionState.value)
+    preferences.write("subscription",_subscriptionState.value)
     _userAccount.value = _userAccount.value.copy(
-      isLoggedIn = false,
-      hasSelectedMode = false
+      isLoggedIn = false
     )
   }
 
   fun ownerPinConfigured():Boolean = getApplication<Application>().getSharedPreferences("owner_security",android.content.Context.MODE_PRIVATE).contains("pinHash")
-  fun validateOwnerPin(pin:String):Boolean {
+  fun validateOwnerPin(pin: String): Boolean = checkOwnerPin(pin, existingOnly = false)
+
+  private fun checkOwnerPin(pin: String, existingOnly: Boolean): Boolean {
     if(!pin.matches(Regex("[0-9]{4,8}"))) return false
     val p=getApplication<Application>().getSharedPreferences("owner_security",android.content.Context.MODE_PRIVATE)
     val now=System.currentTimeMillis()
-    if(now<p.getLong("blockedUntil",0L))return false
+    val attemptState=OwnerPinAttemptState(p.getInt("failed",0),p.getLong("blockedUntil",0L))
+    if(OwnerPinAttemptPolicy.isLocked(attemptState,now)) return false
     val fresh=!p.contains("pinHash")
+    if (fresh && existingOnly) return false
     val salt=if(fresh) ByteArray(16).also {java.security.SecureRandom().nextBytes(it)} else android.util.Base64.decode(p.getString("pinSalt", ""),android.util.Base64.DEFAULT)
     val spec=javax.crypto.spec.PBEKeySpec(pin.toCharArray(),salt,120000,256)
     val digest=try {javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded}finally{spec.clearPassword()}
     val valid=fresh || java.security.MessageDigest.isEqual(digest,android.util.Base64.decode(p.getString("pinHash",""),android.util.Base64.DEFAULT))
-    if(valid){val e=p.edit().putInt("failed",0).putLong("blockedUntil",0);if(fresh)e.putString("pinHash",android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP)).putString("pinSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));check(e.commit());ownerVerified=true;_ownerAuthRequired.value=false;return true}
-    val failures=p.getInt("failed",0)+1;p.edit().putInt("failed",failures).putLong("blockedUntil",if(failures>=5)now+60_000L else 0).commit();return false
+    val attempt=OwnerPinAttemptPolicy.record(attemptState,valid,now)
+    if(valid){val e=p.edit().putInt("failed",attempt.state.failedAttempts).putLong("blockedUntil",attempt.state.blockedUntilMillis);if(fresh)e.putString("pinHash",android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP)).putString("pinSalt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));check(e.commit());ownerVerified=true;_userRole.value=UserRole.OWNER;_ownerAuthRequired.value=false;return true}
+    check(p.edit().putInt("failed",attempt.state.failedAttempts).putLong("blockedUntil",attempt.state.blockedUntilMillis).commit())
+    return false
   }
   fun setUserRole(role: UserRole) {
     if(role==UserRole.OWNER && !ownerVerified) return
     if(role==UserRole.EMPLOYEE && !ownerPinConfigured()) return
     _userRole.value = role
-    if(role==UserRole.EMPLOYEE) ownerVerified=false
+    if(role==UserRole.EMPLOYEE) {
+      clearDeveloperSession()
+      ownerVerified=false
+      _subscriptionState.value=_subscriptionState.value.copy(developerAccess=false)
+      preferences.write("subscription",_subscriptionState.value)
+    }
     _ownerAuthRequired.value=false
   }
 
@@ -1129,19 +1272,29 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val legacy=saved.activationCode.isNotBlank() && !saved.activationCode.startsWith("AF1.")
     val start=a.getLong("trialStarted",if(legacy) saved.installDateMillis else saved.trialStartedMillis)
     val high=maxOf(a.getLong("lastSeen",0),saved.lastSeenMillis)
-    val state=com.example.business.SubscriptionPolicy.refresh(saved.copy(deviceId=id,trialStartedMillis=start,lastSeenMillis=high,isSimulatedLocked=false),System.currentTimeMillis())
+    val state=com.example.business.SubscriptionPolicy.refresh(saved.copy(deviceId=id,trialStartedMillis=start,lastSeenMillis=high,isSimulatedLocked=false,developerAccess=false),System.currentTimeMillis())
     check(a.edit().putString("deviceId",id).putLong("trialStarted",start).putLong("lastSeen",state.lastSeenMillis).commit())
     return state
   }
   fun refreshSubscription() {
-    val s=com.example.business.SubscriptionPolicy.refresh(_subscriptionState.value,System.currentTimeMillis())
+    val now = System.currentTimeMillis()
+    val previous = _subscriptionState.value
+    val access = previous.developerAccess && ownerVerified && _userRole.value == UserRole.OWNER && hasVerifiedDeveloperSession()
+    if (previous.developerAccess && !access) {
+      clearDeveloperSession()
+      if (_userRole.value == UserRole.OWNER) {
+        ownerVerified = false
+        _ownerAuthRequired.value = true
+      }
+    }
+    val s = SubscriptionPolicy.refresh(previous.copy(developerAccess = access), now)
     _subscriptionState.value=s
     getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("lastSeen",s.lastSeenMillis).commit()
-    if(!s.hasBusinessAccess) _selectedTab.value=FinanceTab.HOME
+    if(!s.hasBusinessAccess && _selectedTab.value!=FinanceTab.DEVELOPER_CONSOLE) _selectedTab.value=FinanceTab.HOME
   }
   private fun startBusinessTrial() {
-    if(_subscriptionState.value.trialStartedMillis==0L) {
-      val now=System.currentTimeMillis()
+    val now = System.currentTimeMillis()
+    if (SubscriptionPolicy.canStartTrial(_subscriptionState.value, now)) {
       _subscriptionState.value=_subscriptionState.value.copy(trialStartedMillis=now,lastSeenMillis=now)
       getApplication<Application>().getSharedPreferences("entitlement_anchor",android.content.Context.MODE_PRIVATE).edit().putLong("trialStarted",now).putLong("lastSeen",now).commit()
     }
@@ -1256,7 +1409,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
   fun closeAddCustomerDialog() {
     _showAddCustomerDialog.value = false
-    _selectedCustomer.value = null
+    if (!_showCustomerDetailDialog.value) _selectedCustomer.value = null
   }
 
   fun openCustomerDetailDialog(customer: Customer) {
@@ -1307,7 +1460,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
   fun saveCustomer(customer: Customer) {
     if(!businessAllowed()) return
     viewModelScope.launch(Dispatchers.IO) {
-      try { repository.saveCustomerAtomically(customer);closeAddCustomerDialog() }
+      try {
+        val saved = repository.saveCustomerAtomically(customer)
+        withContext(Dispatchers.Main) {
+          if (_showCustomerDetailDialog.value && _selectedCustomer.value?.id == saved.id) _selectedCustomer.value = saved
+          closeAddCustomerDialog()
+        }
+      }
       catch(error:Exception){showOperationError(error)}
     }
   }
@@ -1881,8 +2040,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
       _currencySymbol.value = "Rs"
       _businessProfile.value = BusinessProfile(
         businessName = "Arshad Traders & Khata",
-        ownerName = "Muhammad Arshad",
-        phone = "+92 300 1234567",
+        ownerName = "Demo store owner",
+        phone = "",
         address = "",
         tagline = "Wholesale & Retail Commercial Accounts",
         ntnNumber = ""

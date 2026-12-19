@@ -38,6 +38,7 @@ import com.example.ui.dialogs.AddEditInvoiceDialog
 import com.example.ui.dialogs.AddEditRecurringDialog
 import com.example.ui.dialogs.AddTransactionDialog
 import com.example.ui.dialogs.AuthDialog
+import com.example.ui.dialogs.hasLocalIdentity
 import com.example.ui.dialogs.CustomerDetailDialog
 import com.example.ui.dialogs.EmployeePermissionsDialog
 import com.example.ui.dialogs.FbrTaxReportDialog
@@ -95,20 +96,176 @@ fun FinanceApp(
   onThemeSelected:(String)->Unit={},
   modifier: Modifier = Modifier
 ) {
-  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val storedState by viewModel.uiState.collectAsStateWithLifecycle()
+  val uiState = remember(storedState) {
+    storedState.copy(
+      businessProfile = storedState.businessProfile.copy(
+        businessName = com.example.business.AppBrand.workspaceName(storedState.businessProfile.businessName)),
+      userAccount = storedState.userAccount.copy(
+        shopName = com.example.business.AppBrand.workspaceName(storedState.userAccount.shopName))
+    )
+  }
   var selectedCashAccount by remember { mutableStateOf("") }
   var backupDialog by remember { mutableStateOf(false) }
   var businessBuilder by remember { mutableStateOf(false) }
   var featuresOnly by remember { mutableStateOf(false) }
+  var businessArchive by remember { mutableStateOf(false) }
+  var personalArchive by remember { mutableStateOf(false) }
   val layoutDir = if (uiState.appLanguage == AppLanguage.URDU) LayoutDirection.Rtl else LayoutDirection.Ltr
   androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { viewModel.refreshSubscription(); onPauseOrDispose { } }
+  var businessSetup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  val closePlans: () -> Unit = { viewModel.closeTrialLockDialog(); viewModel.closeUpgradeDialog() }
+  var showFeatureTour by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  var showDeveloperSignIn by remember { mutableStateOf(false) }
+  var showClientProfile by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  var showFeatureAds by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  val openDeveloperSignIn: () -> Unit = { closePlans(); showDeveloperSignIn = true }
+  val openBackup: () -> Unit = { backupDialog = true }
+  val openClientProfile: () -> Unit = { if (uiState.userAccount.isLoggedIn) showClientProfile = true }
+  var showAppearance by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  val openAppearance: () -> Unit = { showAppearance = true }
+  val localDeveloper = viewModel.isLocalDeveloperInstallation()
+  val developerVerified = uiState.subscriptionState.developerAccess && viewModel.hasVerifiedDeveloperSession() &&
+    uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired
+  val canEditFeatureAds = developerVerified
+  val openTour: () -> Unit = { showFeatureTour = true }
+  val openFreeKhata: () -> Unit = {
+    showFeatureTour = false
+    closePlans()
+    if (!uiState.userAccount.isLoggedIn && uiState.userAccount.hasLocalIdentity()) viewModel.openAuthDialog()
+    else viewModel.continueWithFreeKhata()
+  }
+  val developerConsole = uiState.selectedTab == FinanceTab.DEVELOPER_CONSOLE
+  CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
+    if (showAppearance) androidx.compose.ui.window.Dialog(
+      onDismissRequest = { showAppearance = false },
+      properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+      androidx.compose.material3.Surface(Modifier.fillMaxSize().statusBarsPadding()) {
+        com.example.ui.screens.ThemeSettingsScreen(uiState, selectedTheme, onThemeSelected,
+          onBack = { showAppearance = false }, onLanguage = viewModel::toggleLanguage)
+      }
+    }
+    if (uiState.showAuthDialog) AuthDialog(
+      currentAccount = uiState.userAccount, appLanguage = uiState.appLanguage,
+      onDismiss = viewModel::closeAuthDialog,
+      onContinue = {
+        val account = uiState.userAccount
+        if (!account.isLoggedIn) viewModel.resumeLocalWorkspace()
+        viewModel.closeAuthDialog()
+      },
+      onSignUp = { viewModel.closeAuthDialog(); businessSetup = true },
+      onProfile = { viewModel.closeAuthDialog(); openClientProfile() },
+      onSignOut = { viewModel.closeAuthDialog(); viewModel.logoutUser() }
+    )
+    if (backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
+      viewModel::exportBusinessBackup, viewModel::restoreBusinessBackup, { backupDialog = false },
+      workspace = com.example.ui.dialogs.WorkspaceRecordSummary.from(uiState))
+    if (showDeveloperSignIn && localDeveloper) {
+      com.example.ui.screens.LocalDeveloperPinScreen(
+        urdu = uiState.appLanguage == AppLanguage.URDU,
+        pinConfigured = viewModel.ownerPinConfigured(),
+        onClose = { showDeveloperSignIn = false },
+        onSignIn = { pin ->
+          viewModel.signInLocalDeveloper(pin).also { accepted ->
+            if (accepted) {
+              showDeveloperSignIn = false
+              showFeatureTour = false
+            }
+          }
+        }
+      )
+    } else if (showDeveloperSignIn) {
+      com.example.ui.screens.DeveloperEmailSignIn(
+        urdu = uiState.appLanguage == AppLanguage.URDU,
+        onClose = { showDeveloperSignIn = false },
+        onVerifiedSignIn = { context ->
+          viewModel.signInDeveloper(context)
+          showDeveloperSignIn = false
+          showFeatureTour = false
+        }
+      )
+    } else if (showClientProfile) {
+      androidx.activity.compose.BackHandler { showClientProfile = false }
+      androidx.compose.material3.Surface(Modifier.fillMaxSize().statusBarsPadding()) {
+        com.example.ui.screens.ClientProfileForm(uiState.userAccount, uiState.appLanguage == AppLanguage.URDU,
+          onSave = { viewModel.saveClientProfile(it, openWorkspace = false).also { saved -> if (saved) showClientProfile = false } },
+          onCancel = { showClientProfile = false }, onAppearance = openAppearance)
+      }
+    } else if (showFeatureAds && canEditFeatureAds) {
+      androidx.activity.compose.BackHandler { showFeatureAds = false }
+      androidx.compose.material3.Surface(Modifier.fillMaxSize().statusBarsPadding()) {
+        androidx.compose.foundation.layout.Column {
+          androidx.compose.material3.TextButton(onClick = { showFeatureAds = false }) {
+            Text(if (uiState.appLanguage == AppLanguage.URDU) "واپس" else "Back")
+          }
+          com.example.ui.screens.HomeSliderManagerScreen(uiState, tour = true)
+        }
+      }
+    } else if (showFeatureTour) {
+      com.example.ui.components.CustomerFeatureTour(
+        uiState.appLanguage == AppLanguage.URDU,
+        onClose = { showFeatureTour = false },
+        onFree = openFreeKhata,
+        onBusiness = {
+          showFeatureTour = false
+          businessSetup = true
+          if (developerConsole) viewModel.selectTab(FinanceTab.HOME)
+          if (uiState.userAccount.isLoggedIn) viewModel.openModeSelection()
+        },
+        onLanguage = viewModel::toggleLanguage,
+        onAppearance = openAppearance,
+        onPlans = {
+          showFeatureTour = false
+          if (developerConsole) viewModel.selectTab(FinanceTab.HOME)
+          viewModel.openTrialLockDialog()
+        }
+      )
+    } else if (developerConsole) {
+      com.example.ui.screens.VerifiedDeveloperTools(
+        urdu = uiState.appLanguage == AppLanguage.URDU,
+        unlocked = developerVerified,
+        localDeveloper = localDeveloper,
+        onBack = { viewModel.selectTab(FinanceTab.HOME) },
+        onVerify = openDeveloperSignIn,
+        onBusiness = viewModel::openVerifiedDeveloperWorkspace,
+        onEditAds = { showFeatureAds = true },
+        onRecovery = openBackup,
+        onEndSession = viewModel::endDeveloperSession
+      )
+    } else if (uiState.showTrialLockDialog || uiState.showUpgradeDialog) {
+      com.example.ui.dialogs.SubscriptionDialog(
+        uiState.subscriptionState, uiState.appLanguage, closePlans, viewModel::importEntitlement,
+        onUsePersonal = openFreeKhata,
+        onStartBusiness = {
+          closePlans()
+          when {
+            !uiState.userAccount.isLoggedIn && uiState.userAccount.hasLocalIdentity() -> viewModel.openAuthDialog()
+            !uiState.userAccount.isLoggedIn -> businessSetup = true
+            !uiState.userAccount.hasSelectedMode -> businessSetup = true
+            uiState.appMode == com.example.data.model.AppMode.PERSONAL_KHATA -> {
+              businessSetup = true
+              viewModel.openModeSelection()
+            }
+            else -> viewModel.setAppMode(uiState.appMode)
+          }
+        }
+      )
+    }
+  }
+  if (developerConsole || showFeatureTour || showClientProfile || showDeveloperSignIn || showFeatureAds && canEditFeatureAds) return
+
   if(uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode &&
-    (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess)) {
+    (uiState.appMode==com.example.data.model.AppMode.PERSONAL_KHATA || !uiState.subscriptionState.hasBusinessAccess) && uiState.selectedTab != FinanceTab.DEVELOPER_CONSOLE) {
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
       if(uiState.selectedTab==FinanceTab.THEME) {
         com.example.ui.screens.ThemeSettingsScreen(uiState,selectedTheme,onThemeSelected) { viewModel.selectTab(FinanceTab.HOME) }
       } else if(uiState.selectedTab==FinanceTab.TRANSLATOR) {
         com.example.ui.screens.TranslationCenterScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) }
+      } else if (personalArchive) {
+        com.example.ui.screens.LedgerArchiveScreen(uiState, viewModel, com.example.business.ArchivedLedger.PERSONAL) {
+          personalArchive = false
+        }
       } else com.example.ui.screens.PersonalKhataScreen(uiState,
         {viewModel.openTrialLockDialog()}, {viewModel.toggleLanguage()}, {backupDialog=true},
         {name,phone,photo,description,done->viewModel.personalContact(name,phone,photo,description,done)},
@@ -116,14 +273,10 @@ fun FinanceApp(
         {viewModel.selectTab(FinanceTab.THEME)},
         {id,name,phone,photo,description,done->viewModel.personalUpdateContact(id,name,phone,photo,description,done)},
         {id,done->viewModel.personalDeleteContact(id,done)},
-        {viewModel.selectTab(FinanceTab.TRANSLATOR)})
-      if(uiState.showTrialLockDialog) com.example.ui.dialogs.SubscriptionDialog(uiState.subscriptionState,uiState.appLanguage,
-        {viewModel.closeTrialLockDialog()}, {uri,done->viewModel.importEntitlement(uri,done)},
-        {viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA);viewModel.closeTrialLockDialog()},
-        {viewModel.setAppMode(com.example.data.model.AppMode.BUSINESS_RETAIL);viewModel.closeTrialLockDialog()})
-      if(backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
-        {uri,password,done->viewModel.exportBusinessBackup(uri,password,done)},
-        {uri,password,done->viewModel.restoreBusinessBackup(uri,password,done)}, {backupDialog=false})
+        {viewModel.selectTab(FinanceTab.TRANSLATOR)},
+        {viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE)}, onOpenArchive = { personalArchive = true },
+        onFeatureTour = openTour, onOpenDeveloperSignIn = openDeveloperSignIn,
+        onClientProfile = viewModel::openAuthDialog, onAppearance = openAppearance)
     }
     return
   }
@@ -135,26 +288,52 @@ fun FinanceApp(
         appLanguage = uiState.appLanguage,
         onToggleLanguage = { viewModel.toggleLanguage() },
         onLoginSuccess = { mobile, shopName, ownerName, city ->
+          businessSetup = true
           viewModel.loginUser(mobile, shopName, ownerName, city)
-        }
+        },
+        launchBusinessSetup = businessSetup,
+        onCancelBusinessSetup = { businessSetup = false },
+        onSaveClientProfile = { viewModel.saveClientProfile(it, openWorkspace = true).also { saved -> if (saved) businessSetup = true } },
+        onVerifiedSignIn = viewModel::resumeLocalWorkspace,
+        onCreateWorkspace = { input, mode, category ->
+          viewModel.saveClientProfile(input, openWorkspace = true).also { saved ->
+            if (saved) {
+              businessSetup = false
+              category?.let(viewModel::applyWorkspaceCategory)
+              viewModel.confirmAppMode(mode)
+            }
+          }
+        },
+        onUseFree = openFreeKhata,
+        onOpenAccount = viewModel::openAuthDialog,
+        onAppearance = openAppearance,
+        onOpenDeveloperSignIn = openDeveloperSignIn,
+        onOpenPlans = viewModel::openTrialLockDialog,
+        onDeveloperSignIn = { viewModel.selectTab(FinanceTab.DEVELOPER_CONSOLE) }
       )
     } else if (!uiState.userAccount.hasSelectedMode) {
       ModeSelectionScreen(
-        currentMode = uiState.appMode,
+        currentMode = if (businessSetup && uiState.appMode == com.example.data.model.AppMode.PERSONAL_KHATA)
+          com.example.data.model.AppMode.BUSINESS_RETAIL else uiState.appMode,
         appLanguage = uiState.appLanguage,
         onModeSelected = { mode ->
+          businessSetup = false
           viewModel.confirmAppMode(mode)
         },
         subscriptionState = uiState.subscriptionState,
-        onOpenPlans = { viewModel.openTrialLockDialog() }
+        onOpenPlans = { viewModel.openTrialLockDialog() },
+        onCategorySelected = viewModel::applyWorkspaceCategory,
+        onAppearance = openAppearance
       )
     } else {
+      val studioOpen = uiState.selectedTab == FinanceTab.DOCUMENT_STUDIO ||
+        uiState.selectedTab == FinanceTab.BUSINESS_CARD_STUDIO
       Scaffold(
         modifier = modifier
           .fillMaxSize()
           .background(MaterialTheme.colorScheme.background),
         topBar = {
-          HeaderBar(
+          if (!studioOpen) HeaderBar(
             onProfileClick = { viewModel.openProfileDialog() },
             userRole = uiState.userRole,
             appLanguage = uiState.appLanguage,
@@ -164,19 +343,24 @@ fun FinanceApp(
             onToggleLanguage = { viewModel.toggleLanguage() },
             onTrialAlertClick = { viewModel.openTrialLockDialog() },
             onAuthClick = { viewModel.openAuthDialog() },
-            businessName = uiState.businessProfile.businessName,
+            onAppearance = openAppearance,
+            businessName = uiState.businessProfile.businessName.takeUnless {
+              com.example.business.AppBrand.workspaceName(it) == com.example.business.AppBrand.name
+            } ?: if (uiState.appLanguage == AppLanguage.URDU) "کاروباری مرکز" else "Business workspace",
             showSubscriptionAccess = false,
             businessLogoUri = uiState.businessProfile.logoImageUri
           )
         },
       bottomBar = {
-        BottomNavBar(
+        if (!studioOpen) BottomNavBar(
           selectedTab = uiState.selectedTab,
           onTabSelected = { tab -> viewModel.selectTab(tab) },
           cartItemCount = uiState.cartItems.values.sum().toInt(),
           appMode = uiState.appMode,
           appLanguage = uiState.appLanguage,
-          features = uiState.features
+          features = uiState.features,
+          onFeatureTour = openTour,
+          onEditFeatureAds = if (canEditFeatureAds) ({ showFeatureAds = true }) else null
         )
       },
       containerColor = MaterialTheme.colorScheme.background
@@ -215,7 +399,11 @@ fun FinanceApp(
           }
 
         FinanceTab.LEDGERS -> KhataTheme {
-          BillingScreen(
+          if (businessArchive) {
+            com.example.ui.screens.LedgerArchiveScreen(uiState, viewModel, com.example.business.ArchivedLedger.KHATA) {
+              businessArchive = false
+            }
+          } else BillingScreen(
             uiState = uiState,
             onOpenAddInvoice = { viewModel.openAddInvoiceDialog() },
             onOpenEditInvoice = { inv -> viewModel.openEditInvoiceDialog(inv) },
@@ -228,7 +416,8 @@ fun FinanceApp(
             onOpenShopProfile = { viewModel.openShopProfileDialog() },
             onOpenIndustryCatalog = { viewModel.openIndustryCatalogDialog() },
             onDeleteInvoice = { inv -> viewModel.deleteInvoice(inv) },
-            onOpenAddProduct = { viewModel.openAddInventoryDialog() }
+            onOpenAddProduct = { viewModel.openAddInventoryDialog() },
+            onOpenArchive = { businessArchive = true }
           )
         }
 
@@ -257,7 +446,8 @@ fun FinanceApp(
             onClearCart = { viewModel.clearCart() },
             onHoldCart={name,done->viewModel.holdCart(name,done)},onResumeCart={id,done->viewModel.resumeCart(id,done)},
             onOpenStock={viewModel.selectTab(FinanceTab.STOCK)},onOpenReports={viewModel.selectTab(FinanceTab.REPORTS)},
-            onOpenAccounts={viewModel.selectTab(FinanceTab.ACCOUNTS)},onOpenSettings={viewModel.selectTab(FinanceTab.SETTINGS)}
+            onOpenAccounts={viewModel.selectTab(FinanceTab.ACCOUNTS)},onOpenSettings={viewModel.selectTab(FinanceTab.SETTINGS)},
+            onOpenStudio={viewModel.selectTab(FinanceTab.DOCUMENT_STUDIO)}
           )
         }
 
@@ -320,8 +510,9 @@ fun FinanceApp(
         }
 
         FinanceTab.HOME_SLIDERS -> { com.example.ui.screens.HomeSliderManagerScreen(uiState) }
-        FinanceTab.DOCUMENT_STUDIO -> { com.example.ui.screens.BusinessDocumentStudioScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
-        FinanceTab.BUSINESS_CARD_STUDIO -> { com.example.ui.screens.BusinessCardMakerScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
+        FinanceTab.DOCUMENT_STUDIO -> { com.example.ui.screens.BusinessDocumentStudioScreen(uiState, onToggleLanguage = viewModel::toggleLanguage, onAppearance = openAppearance) { viewModel.selectTab(FinanceTab.HOME) } }
+        FinanceTab.BUSINESS_CARD_STUDIO -> { com.example.ui.screens.BusinessCardMakerScreen(uiState, onAppearance = openAppearance) { viewModel.selectTab(FinanceTab.HOME) } }
+        FinanceTab.DEVELOPER_CONSOLE -> Unit
         FinanceTab.THEME -> { com.example.ui.screens.ThemeSettingsScreen(uiState,selectedTheme,onThemeSelected) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.TRANSLATOR -> { com.example.ui.screens.TranslationCenterScreen(uiState) { viewModel.selectTab(FinanceTab.HOME) } }
         FinanceTab.SETTINGS -> {
@@ -329,6 +520,7 @@ fun FinanceApp(
             uiState = uiState,
             onOpenShopProfile = { viewModel.openShopProfileDialog() },
             onOpenShopAccounts = { viewModel.openShopAccountsDialog() },
+            onOpenAccounts = { viewModel.selectTab(FinanceTab.ACCOUNTS) },
             onAddAccountClick = { viewModel.openAddAccountDialog() },
             onOpenIndustryCatalog = { viewModel.openIndustryCatalogDialog() },
             onLoadDemoData = { viewModel.loadPakistaniBusinessDemo() },
@@ -343,6 +535,8 @@ fun FinanceApp(
             onExportStock = { viewModel.openStockExportDialog() },
             onImportStock = { viewModel.openStockImportDialog() },
             onOpenAuthDialog = { viewModel.openAuthDialog() },
+            onOpenClientProfile = openClientProfile,
+            onAppearance = openAppearance,
             onToggleFbrTaxMode = { viewModel.toggleFbrTaxMode() },
             onOpenFbrTaxReport = { viewModel.openFbrTaxReportDialog() },
             onOpenModeSelection = { viewModel.openModeSelection() },
@@ -356,9 +550,6 @@ fun FinanceApp(
       }
     }
 
-    if (backupDialog) com.example.ui.dialogs.BackupDialog(uiState.appLanguage,
-      { uri, password, done -> viewModel.exportBusinessBackup(uri, password, done) },
-      { uri, password, done -> viewModel.restoreBusinessBackup(uri, password, done) }, { backupDialog = false })
     if (businessBuilder) com.example.ui.dialogs.BusinessBuilderDialog(uiState, featuresOnly,
       { profile, features, currency ->
         viewModel.updateBusinessSetup(profile, features, currency)
@@ -513,6 +704,7 @@ fun FinanceApp(
         transaction = tx,
         currencySymbol = uiState.currencySymbol,
         businessProfile = uiState.businessProfile,
+        urdu = uiState.appLanguage == com.example.data.model.AppLanguage.URDU,
         onDismiss = { viewModel.selectTransaction(null) },
         onDelete = { viewModel.deleteTransaction(tx) }
       )
@@ -521,6 +713,7 @@ fun FinanceApp(
     if (uiState.showProfileDialog) {
       ProfileDialog(
         currentCurrency = uiState.currencySymbol,
+        appLanguage = uiState.appLanguage,
         businessProfile = uiState.businessProfile,
         accounts = uiState.accounts,
         transactions = uiState.transactions,
@@ -564,7 +757,7 @@ fun FinanceApp(
         editingInvoice = uiState.editingInvoice,
         initialCustomer = uiState.customerForNewBill,
         currencySymbol = uiState.currencySymbol,
-        onOpenShopProfile = { viewModel.openShopProfileDialog() },
+        onUpdateShopProfile = if (uiState.userRole == com.example.data.model.UserRole.OWNER && !uiState.ownerAuthRequired) viewModel::updateBusinessProfile else null,
         onSaveInvoice = { inv, items, syncStock, onSaved ->
           viewModel.createInvoice(inv, items, syncStock, onSaved)
         },
@@ -607,7 +800,7 @@ fun FinanceApp(
       )
     }
 
-    if (uiState.showCustomerDetailDialog && uiState.selectedCustomer != null) KhataTheme {
+    if (uiState.showCustomerDetailDialog && !uiState.showAddCustomerDialog && uiState.selectedCustomer != null) KhataTheme {
       CustomerDetailDialog(
         appLanguage = uiState.appLanguage,
         onReceiveCash = { amount, note, done -> viewModel.receiveCustomerCash(uiState.selectedCustomer!!, amount, note, done) },
@@ -642,15 +835,9 @@ fun FinanceApp(
       ShopAccountsDialog(
         currentProfile = uiState.businessProfile,
         onSave = { updated -> viewModel.updateBusinessProfile(updated) },
-        onDismiss = { viewModel.closeShopAccountsDialog() }
+        onDismiss = { viewModel.closeShopAccountsDialog() },
+        urdu = uiState.appLanguage == AppLanguage.URDU
       )
-    }
-
-    if (uiState.showTrialLockDialog || uiState.showUpgradeDialog) {
-      com.example.ui.dialogs.SubscriptionDialog(uiState.subscriptionState,uiState.appLanguage,
-        {viewModel.closeTrialLockDialog();viewModel.closeUpgradeDialog()}, {uri,done->viewModel.importEntitlement(uri,done)},
-        {viewModel.setAppMode(com.example.data.model.AppMode.PERSONAL_KHATA);viewModel.closeTrialLockDialog();viewModel.closeUpgradeDialog()},
-        {viewModel.setAppMode(com.example.data.model.AppMode.BUSINESS_RETAIL);viewModel.closeTrialLockDialog()})
     }
 
     if (uiState.showRoleLoginDialog || (uiState.userAccount.isLoggedIn && uiState.userAccount.hasSelectedMode && uiState.ownerAuthRequired)) {
@@ -667,6 +854,7 @@ fun FinanceApp(
     if (uiState.showEmployeePermissionsDialog) {
       EmployeePermissionsDialog(
         currentPermissions = uiState.employeePermissions,
+        appLanguage = uiState.appLanguage,
         onSavePermissions = { perms -> viewModel.updateEmployeePermissions(perms) },
         onDismiss = { viewModel.closeEmployeePermissionsDialog() }
       )
@@ -679,15 +867,6 @@ fun FinanceApp(
         onApprove = { invoice -> viewModel.approveScreenshotInvoice(invoice) },
         onReject = { invoice -> viewModel.rejectScreenshotInvoice(invoice) },
         onDismiss = { viewModel.closePendingScreenshotDialog() }
-      )
-    }
-
-    if (uiState.showAuthDialog) {
-      AuthDialog(
-        currentAccount = uiState.userAccount,
-        appLanguage = uiState.appLanguage,
-        onDismiss = { viewModel.closeAuthDialog() },
-        onLoginSuccess = { mob, shop, reg -> viewModel.loginUser(mob, shop, reg) }
       )
     }
 

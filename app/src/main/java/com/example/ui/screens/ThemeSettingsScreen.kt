@@ -21,12 +21,17 @@ import com.example.ui.FinanceUiState
 import com.example.ui.theme.AppThemePalettes
 
 @Composable
-fun ThemeSettingsScreen(state:FinanceUiState,selectedTheme:String,onSelectTheme:(String)->Unit,onBack:()->Unit={}) {
+fun ThemeSettingsScreen(state:FinanceUiState,selectedTheme:String,onSelectTheme:(String)->Unit,onLanguage:(()->Unit)?=null,onBack:()->Unit={}) {
   var customHex by remember { mutableStateOf("086B4D") }
   var customError by remember { mutableStateOf("") }
   val urdu=state.appLanguage==com.example.data.model.AppLanguage.URDU
   fun label(en:String,ur:String)=if(urdu) ur else en
   PremiumPage(label("App theme & colors","ایپ تھیم اور رنگ"),label("One consistent look across your business","آپ کی پوری ایپ کے لیے ایک جیسا خوبصورت انداز"),Icons.Default.Palette) {
+    if (onLanguage != null) item {
+      OutlinedButton(onClick = onLanguage, modifier = Modifier.fillMaxWidth().testTag("appearance_language")) {
+        Text(label("Switch to Urdu", "انگریزی منتخب کریں"))
+      }
+    }
     item { TextButton(onClick=onBack){Text(label("Back","واپس"))} }
     item {
       Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(22.dp)) {
@@ -45,7 +50,8 @@ fun ThemeSettingsScreen(state:FinanceUiState,selectedTheme:String,onSelectTheme:
           }
           Column(Modifier.weight(1f)) {
             Text(if(urdu)palette.nameUr else palette.nameEn,fontWeight=FontWeight.SemiBold)
-            Text(palette.nameEn,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if (urdu && palette.nameUr != palette.nameEn) Text(palette.nameEn, style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
           if(active) Icon(Icons.Default.Check,contentDescription=label("Selected","منتخب"),tint=MaterialTheme.colorScheme.primary)
         }

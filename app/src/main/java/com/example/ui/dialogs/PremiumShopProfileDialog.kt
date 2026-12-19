@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
@@ -28,13 +30,12 @@ import com.example.util.BusinessProfile
 @Composable
 fun ShopProfileDialog(currentProfile: BusinessProfile,onSaveProfile: (BusinessProfile) -> Unit,onDismiss: () -> Unit,appLanguage: AppLanguage=AppLanguage.ENGLISH) {
   val urdu=appLanguage==AppLanguage.URDU;fun t(en:String,ur:String)=if(urdu)ur else en
-  var profile by remember {mutableStateOf(currentProfile)};var error by remember {mutableStateOf("")};var advanced by remember {mutableStateOf(false)}
+  var profile by remember {mutableStateOf(currentProfile)};var error by remember {mutableStateOf("")}
   val context=LocalContext.current
   var pendingBrandImage by remember { mutableStateOf("logo") }
   val brandImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if(uri!=null){runCatching{context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)};profile=if(pendingBrandImage=="logo")profile.copy(logoImageUri=uri.toString()) else profile.copy(bannerImageUri=uri.toString())}
   }
-  if(advanced){LegacyShopProfileDialog(profile,onSaveProfile,onDismiss);return}
   BusinessForm(t("Business profile","کاروبار کی تفصیل"),t("Save profile","تفصیل محفوظ کریں"),onDismiss,{
     if(profile.businessName.isBlank()||profile.invoicePrefix.isBlank()||!profile.fbrTaxRatePercent.isFinite()||profile.fbrTaxRatePercent<0)error=t("Enter a business name, invoice prefix and valid tax rate","کاروبار کا نام، بل حوالہ اور درست ٹیکس شرح درج کریں")
     else {onSaveProfile(profile);onDismiss()}
@@ -46,17 +47,22 @@ fun ShopProfileDialog(currentProfile: BusinessProfile,onSaveProfile: (BusinessPr
     BusinessField(profile.shopType,t("Business type","کاروبار کی قسم")){profile=profile.copy(shopType=it)}
     BusinessField(profile.tagline,t("Tagline","کاروباری تعارف")){profile=profile.copy(tagline=it)}
     BusinessField(profile.logoEmoji,t("Logo icon","لوگو آئیکن")){profile=profile.copy(logoEmoji=it)}
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      listOf("🏪", "🛒", "👗", "💅", "💊", "📱", "🔧").forEach { icon ->
+        FilterChip(profile.logoEmoji == icon, { profile = profile.copy(logoEmoji = icon) }, label = { Text(icon) })
+      }
+    }
     Text(t("Visual branding","برانڈنگ اور تصاویر"),style=MaterialTheme.typography.titleLarge)
     val palette=listOf(0xFF0B6B57L,0xFF2458A6L,0xFF222B3AL,0xFFB64D86L,0xFFC64A55L)
     Text(t("Brand colours","برانڈ کے رنگ"),style=MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){palette.forEach{hex->Surface(shape=CircleShape,color=Color(hex.toInt()),modifier=Modifier.size(32.dp).clip(CircleShape).clickable{profile=profile.copy(brandPrimaryColorHex=hex)}){if(profile.brandPrimaryColorHex==hex)androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(),contentAlignment=androidx.compose.ui.Alignment.Center){Text("✓",color=Color.White)}}}}
     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){palette.forEach{hex->Surface(shape=CircleShape,color=Color(hex.toInt()),modifier=Modifier.size(25.dp).clip(CircleShape).clickable{profile=profile.copy(brandAccentColorHex=hex)}){if(profile.brandAccentColorHex==hex)androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(),contentAlignment=androidx.compose.ui.Alignment.Center){Text("✓",color=Color.White)}}}}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
       if(profile.logoImageUri.isNotBlank()) AsyncImage(model=profile.logoImageUri,contentDescription=t("Business logo","کاروبار کا لوگو"),contentScale=ContentScale.Crop,modifier=Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)))
       OutlinedButton(onClick={pendingBrandImage="logo";brandImagePicker.launch(arrayOf("image/*"))}){Text(t("Upload / change logo","لوگو اپ لوڈ / تبدیل کریں"))}
       if(profile.logoImageUri.isNotBlank()) TextButton(onClick={profile=profile.copy(logoImageUri="")}){Text(t("Remove","ہٹائیں"))}
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
       if(profile.bannerImageUri.isNotBlank()) AsyncImage(model=profile.bannerImageUri,contentDescription=t("Business banner","کاروباری بینر"),contentScale=ContentScale.Crop,modifier=Modifier.size(width=112.dp,height=58.dp).clip(RoundedCornerShape(12.dp)))
       OutlinedButton(onClick={pendingBrandImage="banner";brandImagePicker.launch(arrayOf("image/*"))}){Text(t("Upload / change banner","بینر اپ لوڈ / تبدیل کریں"))}
       if(profile.bannerImageUri.isNotBlank()) TextButton(onClick={profile=profile.copy(bannerImageUri="")}){Text(t("Remove","ہٹائیں"))}
@@ -89,6 +95,5 @@ fun ShopProfileDialog(currentProfile: BusinessProfile,onSaveProfile: (BusinessPr
     BusinessField(profile.fbrTaxRatePercent.toString(),t("Configured tax rate %","آپ کی مقرر کردہ ٹیکس شرح %"),true){profile=profile.copy(fbrTaxRatePercent=it.toDoubleOrNull() ?: Double.NaN)}
     Text(t("Set the rate applicable to your business. This app does not determine your legal tax obligations.","اپنے کاروبار کے مطابق شرح مقرر کریں۔ ایپ قانونی ٹیکس ذمہ داری مقرر نہیں کرتی۔"),style=MaterialTheme.typography.bodySmall)
     if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-    TextButton(onClick={advanced=true}){Text(t("Existing profile tools","موجودہ تفصیلی ٹولز"))}
   }
 }

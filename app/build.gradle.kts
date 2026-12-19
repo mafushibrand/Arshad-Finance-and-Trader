@@ -9,6 +9,11 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val ownerAuthUrl = providers.gradleProperty("ownerAuthUrl").orElse("").get()
+require(ownerAuthUrl.isEmpty() || Regex("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?").matches(ownerAuthUrl)) {
+  "ownerAuthUrl must be the HTTPS origin of the owner verification service"
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -17,9 +22,10 @@ android {
     applicationId = "com.aistudio.arshadfinance.v2stock.standalone5"
     minSdk = 24
     targetSdk = 34
-    manifestPlaceholders["appLabel"] = "Arshad Finance"
+    manifestPlaceholders["appLabel"] = "Arshad Finance and Digital Business Solution"
     versionCode = 120
     versionName = "4.9.61"
+    buildConfigField("String", "OWNER_AUTH_URL", "\"${ownerAuthUrl.trimEnd('/')}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -42,18 +48,8 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("debug")
     }
     debug {
-      signingConfig = signingConfigs.getByName("debug")
-    }
-    create("preview") {
-      initWith(getByName("debug"))
-      applicationIdSuffix = ".design02"
-      versionNameSuffix = "-testing"
-      resValue("string", "testing_app_name", "Arshad Business")
-      manifestPlaceholders["appLabel"] = "@string/testing_app_name"
-      matchingFallbacks += listOf("debug")
       signingConfig = signingConfigs.getByName("debug")
     }
   }
@@ -86,6 +82,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+    implementation("com.google.mlkit:text-recognition:16.0.1")
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
@@ -116,12 +113,10 @@ dependencies {
   // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)
 
-  // Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
-  // Sign-In via Credential Manager:
-  // implementation(libs.firebase.auth)
-  // implementation(libs.androidx.credentials)
-  // implementation(libs.androidx.credentials.play.services)
-  // implementation(libs.googleid)
+  // Developer Google sign-in uses Credential Manager and the owner verification service.
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
@@ -153,4 +148,7 @@ dependencies {
 }
 
 // Forward recording to the test worker, so screenshots are real artifacts.
-tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach { systemProperty("roborazzi.test.record", "true") }
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+  systemProperty("roborazzi.test.record", "true")
+  systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+}

@@ -1,7 +1,12 @@
 package com.example.ui.screens
 
+import com.example.business.BusinessLibrary
+import com.example.business.LedgerPeriods
+import com.example.ui.components.LedgerPeriodActions
+import com.example.ui.components.LedgerStatementLine
 import com.example.business.isServiceItem
 import com.example.business.saleUnit
+import com.example.ui.components.studioTypesLabel
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -50,19 +55,20 @@ fun PosCounterScreen(
   onOpenStock: () -> Unit = {},
   onOpenReports: () -> Unit = {},
   onOpenAccounts: () -> Unit = {},
-  onOpenSettings: () -> Unit = {}
+  onOpenSettings: () -> Unit = {},
+  onOpenStudio: (() -> Unit)? = null
 ) {
   var advanced by rememberSaveable { mutableStateOf(false) }
   var showClassic by rememberSaveable { mutableStateOf(false) }
   if (advanced) {
     BackHandler { if(showClassic) showClassic=false else advanced = false }
     if(showClassic) {
-      Column(modifier.fillMaxSize().background(Cream)) {
-        TextButton(onClick = { showClassic=false }, modifier = Modifier.padding(horizontal = 16.dp)) { Icon(Icons.Default.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text(uiState.word("Back to modern POS tools", "جدید پی او ایس ٹولز پر واپس")) }
+      Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        TextButton(onClick = { showClassic=false }, modifier = Modifier.padding(horizontal = 16.dp)) { Icon(Icons.Default.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text(uiState.word("Back to POS workspace", "پی او ایس ورک اسپیس پر واپس")) }
         LegacyPosCounterScreen(uiState = uiState, onCompleteSale = onCompleteSale, onAddNewProduct = onAddNewProduct, onAddToCart = onAddToCart, onUpdateCartQty = onUpdateCartQty, onClearCart = onClearCart, modifier = Modifier.weight(1f))
       }
     } else {
-      PosToolsDashboard(uiState, onBack={advanced=false}, onAddProduct=onAddNewProduct, onClassic={showClassic=true}, onOpenStock=onOpenStock, onOpenReports=onOpenReports, onOpenAccounts=onOpenAccounts, onOpenSettings=onOpenSettings, onResumeCart=onResumeCart)
+      PosToolsDashboard(uiState, onBack={advanced=false}, onAddProduct=onAddNewProduct, onClassic={showClassic=true}, onOpenStock=onOpenStock, onOpenReports=onOpenReports, onOpenAccounts=onOpenAccounts, onOpenSettings=onOpenSettings, onResumeCart=onResumeCart, onOpenStudio=onOpenStudio)
     }
     return
   }
@@ -73,19 +79,29 @@ fun PosCounterScreen(
   var holdDialog by remember {mutableStateOf(false)}
   var checkout by remember { mutableStateOf(false) }
   var saving by remember { mutableStateOf(false) }
+  var checkoutFailed by remember { mutableStateOf(false) }
   var saved by remember { mutableStateOf<Invoice?>(null) }
   var tab by rememberSaveable { mutableIntStateOf(0) }
-  val catalog = uiState.posCatalogItems.filter {
-    (search.isBlank() || it.name.contains(search, true) || it.barcode.contains(search, true) ||
-      it.category.contains(search, true) || org.json.JSONObject(it.detailsJson).optString("urduName").contains(search, true)) &&
-      (tab != 1 || uiState.cartItems.containsKey(it.id))
+  val urdu = uiState.appLanguage == AppLanguage.URDU
+  val catalog = remember(uiState.posCatalogItems, uiState.cartItems, search, tab) {
+    val query = search.trim()
+    uiState.posCatalogItems.filter { item ->
+      val matchesSearch = query.isEmpty() || item.name.contains(query, true) ||
+        item.barcode.contains(query, true) || item.category.contains(query, true) ||
+        posProductName(item, true).contains(query, true) || posProductName(item, false).contains(query, true)
+      matchesSearch && (tab != 1 || item.id in uiState.cartItems)
+    }
   }
+  val hasCart = uiState.cartItemCount > 0
+  val noMatch = search.isNotBlank()
   PremiumPage(uiState.word("New Sale", "نئی فروخت"), uiState.word("Add items, review and complete your bill", "سامان شامل کریں اور بل مکمل کریں"), Icons.Default.PointOfSale,
     modifier, uiState.word("Add product", "نیا سامان"), onAddNewProduct,
-    footer = { Surface(color = Color.White, shadowElevation = 8.dp) { Column(Modifier.padding(16.dp)) {
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(uiState.word("Total amount", "کل رقم"), fontWeight = FontWeight.SemiBold); Text(uiState.money(uiState.cartSubtotal), fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Forest) }
+    footer = { Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp, shadowElevation = 3.dp) { Column(Modifier.padding(16.dp)) {
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(uiState.word("Total amount", "کل رقم"), fontWeight = FontWeight.SemiBold); Text(uiState.money(uiState.cartSubtotal), fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary) }
+      if (checkoutFailed) Text(uiState.word("The sale could not be saved. Your bill is still open.", "فروخت محفوظ نہیں ہو سکی۔ آپ کا بل ابھی موجود ہے۔"),
+        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
       Spacer(Modifier.height(10.dp))
-      Button(onClick = { checkout = true }, enabled = uiState.cartItemCount > 0 && !saving, modifier = Modifier.fillMaxWidth().height(54.dp).testTag("pos_checkout_button"), shape = RoundedCornerShape(18.dp)) {
+      Button(onClick = { checkoutFailed = false; checkout = true }, enabled = uiState.cartItemCount > 0 && !saving, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("pos_checkout_button"), shape = RoundedCornerShape(18.dp)) {
         Icon(Icons.Default.CheckCircleOutline, null); Spacer(Modifier.width(10.dp)); Text(if (saving) uiState.word("Saving…", "محفوظ ہو رہا ہے…") else uiState.word("Complete Sale • ${uiState.cartItemCount} items", "فروخت مکمل کریں • ${uiState.cartItemCount} اشیاء"))
       }
     } } }) {
@@ -94,11 +110,22 @@ fun PosCounterScreen(
     if(draftMessage.isNotBlank()) item {Text(draftMessage)}
     if(onResumeCart!=null) items(uiState.businessRecords.filter {it.kind=="POS_DRAFT"&&it.status=="OPEN"},key={it.id}) {draft-> ListTile(draft.title,uiState.word("Held bill • resume at current prices", "محفوظ بل • موجودہ قیمت پر کھولیں"),Icons.Default.PauseCircle,click={onResumeCart(draft.id){draftMessage=it ?: uiState.word("Bill resumed", "بل کھول دیا گیا")}}) }
     item { FilterRow(listOf(uiState.word("Products", "سامان"), uiState.word("Your bill", "آپ کا بل")), tab) { tab = it } }
-    if (catalog.isEmpty()) item { EmptyList(uiState.word("No items yet", "ابھی کوئی سامان نہیں"), uiState.word("Add products or add services from your catalog.", "سامان شامل کریں یا کیٹلاگ سے سروس شامل کریں۔"), Icons.Default.ShoppingBasket) }
+    if (catalog.isEmpty()) item {
+      val title = when {
+        noMatch -> uiState.word("No matching items", "کوئی متعلقہ سامان نہیں ملا")
+        tab == 1 -> uiState.word("Your bill is empty", "آپ کا بل خالی ہے")
+        else -> uiState.word("No items yet", "ابھی کوئی سامان نہیں")
+      }
+      val hint = when {
+        noMatch -> uiState.word("Try a different product name or barcode.", "کوئی اور نام یا بارکوڈ تلاش کریں۔")
+        tab == 1 -> uiState.word("Choose products to add them to this bill.", "بل میں شامل کرنے کے لیے سامان منتخب کریں۔")
+        else -> uiState.word("Add products or services from your catalog.", "کیٹلاگ سے سامان یا سروس شامل کریں۔")
+      }
+      EmptyList(title, hint, Icons.Default.ShoppingBasket)
+    }
     items(catalog, key = { it.id }) { product ->
       val qty = uiState.cartItems[product.id] ?: 0.0
-      val urduName = org.json.JSONObject(product.detailsJson).optString("urduName", product.name).ifBlank { product.name }
-      ListTile(uiState.word(product.name, urduName), if (product.isServiceItem()) uiState.word("Service", "سروس") else "${product.currentStock} ${product.unit} • ${product.category}", Icons.Default.ShoppingBasket, uiState.money(product.salePrice), click = { if (product.currentStock > 0 || product.isServiceItem()) onAddToCart(product, 1.0) }) {
+      ListTile(posProductName(product, urdu), if (product.isServiceItem()) uiState.word("Service", "سروس") else "${product.currentStock} ${product.unit} • ${product.category}", Icons.Default.ShoppingBasket, uiState.money(product.salePrice), click = { if (product.currentStock > 0 || product.isServiceItem()) onAddToCart(product, 1.0) }) {
         if (qty > 0) {
           IconButton(onClick = { onUpdateCartQty(product.id, qty - 1.0) }) { Icon(Icons.Default.RemoveCircleOutline, uiState.word("Reduce quantity", "مقدار کم کریں")) }
           TextButton(onClick={editingQty=product.id to qty.toString()}) { Text("$qty ${product.saleUnit()}", fontWeight = FontWeight.Bold) }
@@ -107,14 +134,25 @@ fun PosCounterScreen(
         } else TextButton(onClick = { onAddToCart(product, 1.0) }, enabled = product.currentStock > 0 || product.isServiceItem()) { Icon(Icons.Default.Add, null); Text(uiState.word("Add", "شامل کریں")) }
       }
     }
-    if (uiState.cartItemCount > 0) item { TextButton(onClick = onClearCart, modifier = Modifier.fillMaxWidth()) { Text(uiState.word("Clear bill", "بل خالی کریں")) } }
+    if (hasCart) item { TextButton(onClick = onClearCart, modifier = Modifier.fillMaxWidth()) { Text(uiState.word("Clear bill", "بل خالی کریں")) } }
     item { AdvancedButton(uiState) { advanced = true } }
   }
   if(holdDialog) AlertDialog(onDismissRequest={holdDialog=false},title={Text(uiState.word("Hold bill","بل محفوظ رکھیں"))},text={com.example.ui.dialogs.BusinessField(draftName,uiState.word("Bill name / customer","بل نام / گاہک")){draftName=it}},confirmButton={TextButton(onClick={onHoldCart?.invoke(draftName){draftMessage=it ?: uiState.word("Bill held","بل محفوظ ہے");if(it==null)holdDialog=false}}){Text(uiState.word("Hold","محفوظ"))}},dismissButton={TextButton(onClick={holdDialog=false}){Text(uiState.word("Cancel","منسوخ"))}})
   editingQty?.let { (id,value) -> AlertDialog(onDismissRequest={editingQty=null},title={Text(uiState.word("Quantity / weight", "مقدار / وزن"))},text={com.example.ui.dialogs.BusinessField(value,uiState.word("Decimal quantities allowed","اعشاریہ مقدار درج کر سکتے ہیں"),true){editingQty=id to it}},confirmButton={TextButton(onClick={val q=value.toDoubleOrNull(); if(q!=null&&q.isFinite()&&q>=0){onUpdateCartQty(id,q);editingQty=null}}){Text(uiState.word("Apply","محفوظ"))}},dismissButton={TextButton(onClick={editingQty=null}){Text(uiState.word("Cancel","منسوخ"))}}) }
   if (checkout) PremiumCheckout(uiState,
-    { invoice, entries, sync -> checkout = false; saving = true; onCompleteSale(invoice, entries, sync) { result -> saving = false; if (result != null) { onClearCart(); saved = result } } }, { checkout = false })
-  saved?.let { ThermalSlipDialog(it, uiState.businessProfile, uiState.currencySymbol, { saved = null }) }
+    { invoice, entries, sync -> checkout = false; saving = true; onCompleteSale(invoice, entries, sync) { result -> saving = false; if (result != null) { onClearCart(); saved = result } else checkoutFailed = true } }, { checkout = false })
+  saved?.let { ThermalSlipDialog(it, uiState.businessProfile, uiState.currencySymbol, { saved = null },
+    appLanguage = uiState.appLanguage) }
+}
+
+
+internal fun posProductName(product: InventoryItem, urdu: Boolean): String {
+  val details = BusinessLibrary.details(product.detailsJson)
+  return if (urdu) {
+    details.optString("nameUrdu").ifBlank { details.optString("urduName") }.ifBlank { product.name }
+  } else {
+    details.optString("nameEnglish").ifBlank { product.name }
+  }
 }
 
 
@@ -128,7 +166,8 @@ private fun PosToolsDashboard(
   onOpenReports: () -> Unit,
   onOpenAccounts: () -> Unit,
   onOpenSettings: () -> Unit,
-  onResumeCart: ((String,(String?)->Unit)->Unit)? = null
+  onResumeCart: ((String,(String?)->Unit)->Unit)? = null,
+  onOpenStudio: (() -> Unit)? = null
 ) {
   var tab by rememberSaveable { mutableIntStateOf(0) }
   var selectedInvoice by remember { mutableStateOf<Invoice?>(null) }
@@ -142,7 +181,7 @@ private fun PosToolsDashboard(
       FilterChip(selected=tab==0,onClick={tab=0},label={Text(state.word("More Tools","مزید ٹولز"))})
       FilterChip(selected=tab==1,onClick={tab=1},label={Text(state.word("Details Views","تفصیلی منظر"))})
     }
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.weight(1f).fillMaxWidth().testTag("pos_more_tools_scroll").verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
       if(tab==0) {
         Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(24.dp)) {
           Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -160,21 +199,30 @@ private fun PosToolsDashboard(
           Metric(state.word("Cart items","کارٹ آئٹمز"),state.cartItemCount.toString(),MaterialTheme.colorScheme.primaryContainer,Modifier.weight(1f))
         }
         Text(state.word("Quick actions","فوری کام"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+        if (onOpenStudio != null) PosToolAction(state.word("Business Studio", "بزنس اسٹوڈیو"),
+          studioTypesLabel(state.appLanguage == AppLanguage.URDU), Icons.Default.ReceiptLong, onOpenStudio)
         PosToolAction(state.word("Add product / service","پروڈکٹ / سروس شامل کریں"),state.word("Create or update your sales catalogue","اپنا سیلز کیٹلاگ بنائیں یا اپ ڈیٹ کریں"),Icons.Default.AddBox,onAddProduct)
         PosToolAction(state.word("Stock & inventory","اسٹاک اور انوینٹری"),state.word("Check stock, movement history and valuation","اسٹاک، موومنٹ ہسٹری اور مالیت دیکھیں"),Icons.Default.Inventory2,onOpenStock)
         PosToolAction(state.word("Business reports","کاروباری رپورٹس"),state.word("Review sales, expenses and performance","فروخت، اخراجات اور کارکردگی دیکھیں"),Icons.Default.Insights,onOpenReports)
         PosToolAction(state.word("Cash & accounts","کیش اور اکاؤنٹس"),state.word("Review balances and record transfers","بیلنس دیکھیں اور رقم منتقل کریں"),Icons.Default.AccountBalanceWallet,onOpenAccounts)
         PosToolAction(state.word("Settings & branding","سیٹنگز اور برانڈنگ"),state.word("Business profile, logo and preferences","کاروباری پروفائل، لوگو اور ترجیحات"),Icons.Default.Settings,onOpenSettings)
-        OutlinedButton(onClick=onClassic,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.PointOfSale,null);Spacer(Modifier.width(7.dp));Text(state.word("Open classic POS tools","کلاسک پی او ایس ٹولز کھولیں"))}
+        OutlinedButton(onClick=onClassic,modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.PointOfSale,null);Spacer(Modifier.width(7.dp));Text(state.word("Open detailed checkout","تفصیلی بلنگ کھولیں"))}
       } else {
         Text(state.word("Current bill details","موجودہ بل کی تفصیل"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         if(state.cartItems.isEmpty()) EmptyList(state.word("Cart is empty","کارٹ خالی ہے"),state.word("Add products to start a sale.","فروخت شروع کرنے کے لیے پروڈکٹس شامل کریں۔"),Icons.Default.ShoppingCart)
         state.cartItems.forEach { (id,qty) -> val product=state.posCatalogItems.firstOrNull{it.id==id};if(product!=null) ListTile(product.name,"$qty ${product.unit}",Icons.Default.Inventory2,state.money(product.salePrice*qty)) }
         Metric(state.word("Current bill total","موجودہ بل کا ٹوٹل"),state.money(state.cartSubtotal))
         Text(state.word("Recent completed sales","حالیہ مکمل فروخت"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+        val urdu = state.appLanguage == AppLanguage.URDU
+        LedgerPeriodActions(state.word("POS collections", "پی او ایس وصولی"), state.invoices.map { invoice ->
+          LedgerStatementLine(invoice.dateMillis, "${invoice.customerName} · ${invoice.invoiceNumber}",
+            invoice.amountPaid.takeUnless { invoice.paymentStatus.equals("PENDING_APPROVAL", true) })
+        }, state.businessProfile, state.currencySymbol, urdu)
         if(state.invoices.isEmpty()) EmptyList(state.word("No completed sales yet","ابھی کوئی مکمل فروخت نہیں"),state.word("Completed POS invoices will appear here.","مکمل پی او ایس انوائس یہاں نظر آئیں گی۔"),Icons.Default.ReceiptLong)
         state.invoices.sortedByDescending{it.dateMillis}.take(20).forEach { invoice ->
-          ListTile(invoice.invoiceNumber,invoice.customerName+" • "+invoice.paymentStatus,Icons.Default.ReceiptLong,state.money(invoice.netTotal()),click={selectedInvoice=invoice})
+          ListTile(invoice.invoiceNumber, listOf(invoice.customerName, LedgerPeriods.date(invoice.dateMillis, urdu = urdu),
+            state.word("Total", "کل") + " " + state.money(invoice.netTotal())).joinToString(" • "),
+            Icons.Default.ReceiptLong, LedgerPeriods.signed(invoice.amountPaid, state.currencySymbol), click = { selectedInvoice = invoice })
         }
         Text(state.word("Held bills","محفوظ بل"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         if(resumeMessage.isNotBlank()) Text(resumeMessage,color=MaterialTheme.colorScheme.primary)

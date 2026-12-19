@@ -1,0 +1,11 @@
+{
+  "name": "arshad-finance-owner-auth",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.mjs", "test": "node --test" },
+  "dependencies": {
+    "@google-cloud/firestore": "7.11.0",
+    "google-auth-library": "9.15.1"
+  }
+}

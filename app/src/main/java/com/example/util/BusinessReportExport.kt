@@ -1,9 +1,16 @@
 package com.example.util
 
+import com.example.business.AppBrand
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Paint
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import android.text.TextUtils
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -44,7 +51,10 @@ object ReportExportFormat {
         }
         sheet.append("</row>")
       }
-      sheet.append("</sheetData></worksheet>");entry("xl/worksheets/sheet1.xml",sheet.toString())
+      sheet.append("</sheetData><headerFooter><oddHeader>&amp;C").append(xml(AppBrand.name))
+        .append("</oddHeader><oddFooter>&amp;C").append(xml(AppBrand.footer))
+        .append("</oddFooter></headerFooter></worksheet>")
+      entry("xl/worksheets/sheet1.xml",sheet.toString())
     }
     return output.toByteArray()
   }
@@ -70,42 +80,153 @@ object BusinessReportExport {
   }
 
   fun exportPdf(context: Context, title: String, rows: List<List<String>>) {
-    val pdf = PdfDocument()
-    val pageWidth = 595
-    val pageHeight = 842
-    val margin = 38f
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF173D39.toInt(); textSize = 20f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF087B68.toInt(); textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF24323A.toInt(); textSize = 9f }
-    val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2E8F0.toInt(); strokeWidth = 1f }
-    var pageNumber = 0
-    var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, ++pageNumber).create())
-    var canvas = page.canvas
-    var y = 52f
-    canvas.drawText(title, margin, y, titlePaint); y += 23f
-    canvas.drawText(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()), margin, y, bodyPaint); y += 25f
-    rows.forEachIndexed { index, row ->
-      if (y > pageHeight - 48f) {
-        pdf.finishPage(page)
-        page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, ++pageNumber).create())
-        canvas = page.canvas
-        y = 48f
-      }
-      val paint = if (index == 0) headerPaint else bodyPaint
-      val text = row.joinToString("   •   ")
-      val maxChars = 105
-      text.chunked(maxChars).forEach { part ->
-        canvas.drawText(part, margin, y, paint)
-        y += if (index == 0) 19f else 16f
-      }
-      canvas.drawLine(margin, y - 5f, pageWidth - margin, y - 5f, linePaint)
-      y += 4f
-    }
-    pdf.finishPage(page)
     val file = File(context.cacheDir, ReportExportFormat.fileName(title, "pdf"))
-    file.outputStream().use { pdf.writeTo(it) }
-    pdf.close()
+    try {
+      writePdf(file, title, rows)
+    } catch (_: Exception) {
+      file.delete()
+      Toast.makeText(context, "Could not create the PDF report.", Toast.LENGTH_LONG).show()
+      return
+    }
     saveAndShare(context, file, "application/pdf", title)
+  }
+
+  internal const val PDF_PAGE_WIDTH = 595
+  internal const val PDF_PAGE_HEIGHT = 842
+
+  internal fun writePdf(file: File, title: String, rows: List<List<String>>) {
+    val pdf = PdfDocument()
+    var activePage: PdfDocument.Page? = null
+    try {
+      drawReportPages(title, rows, start = { number ->
+        pdf.startPage(PdfDocument.PageInfo.Builder(PDF_PAGE_WIDTH, PDF_PAGE_HEIGHT, number).create())
+          .also { activePage = it }.canvas
+      }, finish = {
+        pdf.finishPage(checkNotNull(activePage))
+        activePage = null
+      })
+      file.outputStream().use { pdf.writeTo(it) }
+    } finally {
+      try { activePage?.let(pdf::finishPage) }
+      finally { pdf.close() }
+    }
+  }
+
+  internal fun drawReportPages(
+    title: String, rows: List<List<String>>, start: (Int) -> Canvas, finish: () -> Unit
+  ) {
+    val pageWidth = PDF_PAGE_WIDTH
+    val pageHeight = PDF_PAGE_HEIGHT
+    val margin = 32f
+    val contentWidth = pageWidth - margin * 2f
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = 0xFF173D39.toInt()
+      textSize = 19f
+      typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF64748B.toInt(); textSize = 8.5f }
+    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = 0xFFFFFFFF.toInt()
+      textSize = 8.5f
+      typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF24323A.toInt(); textSize = 8f }
+    val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF087B68.toInt() }
+    val alternateFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F6F5.toInt() }
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDCE5E3.toInt(); strokeWidth = 0.7f }
+    val columns = rows.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
+    val columnWidth = contentWidth / columns.toFloat()
+    val headers = rows.firstOrNull().orEmpty()
+    val dataRows = rows.drop(1)
+    var pageNumber = 0
+    var canvas: Canvas? = null
+    var y = 0f
+
+    fun layoutCell(value: String, paint: Paint, maxWidth: Float, lines: Int): StaticLayout {
+      val clean = value.replace('\r', ' ').replace('\n', ' ').trim()
+      return StaticLayout.Builder.obtain(clean, 0, clean.length, TextPaint(paint), maxWidth.toInt().coerceAtLeast(1))
+        .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        .setIncludePad(false)
+        .setMaxLines(lines)
+        .setEllipsize(TextUtils.TruncateAt.END)
+        .build()
+    }
+
+    fun drawCell(canvas: Canvas, layout: StaticLayout, x: Float, y: Float) {
+      val saved = canvas.save()
+      canvas.translate(x, y)
+      layout.draw(canvas)
+      canvas.restoreToCount(saved)
+    }
+
+    val titleLayout = layoutCell(title, titlePaint, contentWidth, 2)
+    val headerLayouts = headers.map { layoutCell(it, headerPaint, columnWidth - 12f, 2) }
+
+    fun drawTableHeader() {
+      val c = canvas ?: return
+      if (headerLayouts.isEmpty()) return
+      val rowTop = y
+      val height = maxOf(28f, headerLayouts.maxOf { it.height } + 12f)
+      c.drawRoundRect(margin, rowTop, pageWidth - margin, rowTop + height, 5f, 5f, headerFill)
+      headerLayouts.forEachIndexed { index, layout ->
+        drawCell(c, layout, margin + index * columnWidth + 6f, rowTop + 6f)
+      }
+      y += height + 6f
+    }
+
+    fun beginPage() {
+      pageNumber += 1
+      val c = start(pageNumber)
+      canvas = c
+      c.drawColor(0xFFFFFFFF.toInt())
+      DocumentBranding.heading(c, pageWidth.toFloat(), 15f, 9f)
+      drawCell(c, titleLayout, margin, 22f)
+      val metaY = 22f + titleLayout.height + 15f
+      c.drawText(SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date()), margin, metaY, metaPaint)
+      c.drawLine(margin, metaY + 11f, pageWidth - margin, metaY + 11f, borderPaint)
+      y = metaY + 24f
+      drawTableHeader()
+    }
+
+    fun finishPage() {
+      val c = canvas ?: return
+      c.drawLine(margin, pageHeight - 34f, pageWidth - margin, pageHeight - 34f, borderPaint)
+      c.drawText("Page $pageNumber", margin, pageHeight - 20f, metaPaint)
+      DocumentBranding.footer(c, pageWidth.toFloat(), pageHeight - 20f, 8.5f)
+      finish()
+      canvas = null
+    }
+
+    beginPage()
+    if (dataRows.isEmpty()) {
+      canvas!!.drawText("No records available for this report.", margin, y + 12f, bodyPaint)
+      y += 28f
+    } else {
+      dataRows.forEachIndexed { rowIndex, row ->
+        val cells = (0 until columns).map { row.getOrNull(it).orEmpty() }
+        val layouts = cells.map { layoutCell(it, bodyPaint, columnWidth - 12f, 4) }
+        val rowHeight = maxOf(24f, (layouts.maxOfOrNull { it.height } ?: 0) + 12f)
+        if (y + rowHeight > pageHeight - 48f) {
+          finishPage()
+          beginPage()
+        }
+        val c = canvas!!
+        if (rowIndex % 2 == 1) {
+          c.drawRect(margin, y, pageWidth - margin, y + rowHeight, alternateFill)
+        }
+        layouts.forEachIndexed { column, layout ->
+          drawCell(c, layout, margin + column * columnWidth + 6f, y + 6f)
+          if (column > 0) {
+            val dividerX = margin + column * columnWidth
+            c.drawLine(dividerX, y, dividerX, y + rowHeight, borderPaint)
+          }
+        }
+        y += rowHeight
+        c.drawLine(margin, y, pageWidth - margin, y, borderPaint)
+      }
+    }
+    finishPage()
   }
 
   private fun saveAndShare(context: Context, source: File, mime: String, title: String) {

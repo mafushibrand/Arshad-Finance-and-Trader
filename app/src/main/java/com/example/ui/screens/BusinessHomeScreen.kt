@@ -6,8 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -20,6 +22,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.example.business.BusinessLibrary
+import com.example.business.isServiceItem
+import com.example.business.isCatalogOffer
+import com.example.business.regularPriceBeforeSale
+import com.example.business.topSellingCatalogProducts
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +79,7 @@ fun BusinessHomeScreen(
   var editingCategory by remember { mutableStateOf<String?>(null) }
   var categoryName by remember { mutableStateOf("") }
   var showCategoryEditor by remember { mutableStateOf(false) }
+  var categoryToRemove by remember { mutableStateOf<String?>(null) }
   val hidden = uiState.businessRecords.filter { it.kind == "CATALOG_CATEGORY" && it.archived }.map { it.title.lowercase(Locale.ROOT) }.toSet()
   val savedCategories = uiState.businessRecords.filter { it.kind == "CATALOG_CATEGORY" && !it.archived }.map { it.title }
   val mainDepartments = listOf(
@@ -79,18 +89,42 @@ fun BusinessHomeScreen(
   )
   val categories = (mainDepartments + savedCategories + uiState.inventoryItems.map { it.category.trim() }.filter { it.isNotBlank() })
     .distinctBy { it.lowercase(Locale.ROOT) }.filterNot { it.lowercase(Locale.ROOT) in hidden }.sortedBy { it.lowercase(Locale.ROOT) }
-  val products = uiState.inventoryItems.filter { it.salePrice > 0.0 && !it.category.equals("Uncategorized", true) && !it.barcode.startsWith("SRV-") }
-  val filtered = products.filter { query.isBlank() || it.name.contains(query, true) || it.category.contains(query, true) || it.barcode.contains(query, true) }
-  val visibleCategories = categories
+  val products = remember(uiState.inventoryItems) {
+    uiState.inventoryItems.filter { it.salePrice > 0.0 && !it.isServiceItem() &&
+      !BusinessLibrary.details(it.detailsJson).optBoolean("archived") }
+  }
+  val term = query.trim()
+  val filtered = remember(products, term) {
+    products.filter { item ->
+      if (term.isEmpty()) !item.category.equals("Uncategorized", true) else {
+        val details = BusinessLibrary.details(item.detailsJson)
+        listOf(item.name, item.category, item.barcode, details.optString("brand"), details.optString("nameEnglish"),
+          details.optString("nameUrdu"), details.optString("urduName")).any { it.contains(term, ignoreCase = true) }
+      }
+    }
+  }
+  val serviceResults = remember(uiState.services, uiState.features.services, term) {
+    if (!uiState.features.services || term.isEmpty()) emptyList()
+    else uiState.services.filter { service ->
+      listOf(service.name, service.urduName, service.businessCategory, service.description, service.serviceType)
+        .any { it.contains(term, ignoreCase = true) }
+    }
+  }
+  val offers = remember(products) { products.filter(InventoryItem::isCatalogOffer) }
+  val bestSellers = remember(products, uiState.invoices, uiState.businessRecords) {
+    topSellingCatalogProducts(products, uiState.invoices, uiState.businessRecords)
+  }
+  val displayProducts = remember(products, filtered, selectedCategory) {
+    val category = selectedCategory
+    if (category == null) filtered else products.filter { categoryMatchesDepartment(it.category, category) }
+  }
 
-  val cartCount = uiState.cartItems.values.sumOf { it.toInt() }
   if (selectedCategory != null) BackHandler { selectedCategory = null }
 
   LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    if (selectedCategory == null) {
-      item {
+    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    item {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
             Text(t("Shop by category", "کیٹیگری کے مطابق خریداری"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
@@ -100,41 +134,88 @@ fun BusinessHomeScreen(
         }
       }
       item {
-        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(value = query, onValueChange = { query = it; if (it.isNotBlank()) selectedCategory = null }, modifier = Modifier.fillMaxWidth().testTag("home_catalog_search"),
           singleLine = true, maxLines = 1, shape = RoundedCornerShape(24.dp), placeholder = { Text(t("Search products, brands or services...", "مصنوعات، برانڈ یا سروس تلاش کریں..."), maxLines = 1, overflow = TextOverflow.Ellipsis) },
           leadingIcon = { Icon(Icons.Default.Search, null) }, trailingIcon = { if(query.isNotEmpty()) IconButton(onClick={query=""}) { Icon(Icons.Default.Close,t("Clear search","تلاش صاف کریں")) } })
       }
-      item {
+      if (term.isBlank() && selectedCategory == null) item {
         HomePromoBannerSlider(appMode = uiState.appMode, isUrdu = urdu, onPosClick = onPosClick,
           onProductsClick = onStockClick, onServicesClick = onServicesClick, onKhataClick = onBillingClick,
           bannerImageUri = uiState.businessProfile.bannerImageUri)
       }
-      item {
+      if (term.isBlank()) item {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Text(t("Categories", "کیٹیگریز"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
           TextButton(onClick = { manageCategories = true }) { Text(t("Category settings", "کیٹیگری سیٹنگز")) }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          visibleCategories.forEach { category ->
-            val emoji = categoryEmoji(category)
-            Card(onClick = { selectedCategory = category }, shape = RoundedCornerShape(18.dp),
-              colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.width(108.dp)) {
-              Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(emoji, fontSize = 30.sp)
-                Text(categoryLabel(category, urdu), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+          FilterChip(selected = selectedCategory == null, onClick = { selectedCategory = null }, label = { Text(t("All", "تمام")) })
+          categories.forEach { category ->
+            FilterChip(selected = selectedCategory == category, onClick = { selectedCategory = category },
+              label = { Text(categoryLabel(category, urdu), maxLines = 1) })
+          }
+        }
+      }
+      if (uiState.features.products && term.isBlank() && selectedCategory == null) {
+        item(key = "top-selling") {
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(t("Top sellers", "سب سے زیادہ فروخت"), style = MaterialTheme.typography.titleLarge,
+              fontWeight = FontWeight.Bold, modifier = Modifier.testTag("home_top_sellers"))
+            Text(t("Ranked by number of bills after returns", "واپسی کے بعد بلوں کی تعداد کے مطابق"),
+              style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (bestSellers.isEmpty()) Text(t("Top sellers appear after your first sale.", "پہلی فروخت کے بعد مصنوعات یہاں دکھائی دیں گی۔"),
+              style = MaterialTheme.typography.bodyMedium)
+            else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              bestSellers.take(10).forEach { sale ->
+                StoreProductCard(sale.item, uiState.currencySymbol, urdu, { onAddToCart(sale.item.id) }, Modifier.width(160.dp))
+              }
+            }
+          }
+        }
+        item(key = "catalog-offers") {
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(t("On sale", "رعایتی اشیا"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+              modifier = Modifier.testTag("home_on_sale"))
+            if (offers.isEmpty()) Text(t("Mark products as on sale in Edit product.", "سامان کی ترمیم میں رعایت فعال کریں۔"),
+              style = MaterialTheme.typography.bodyMedium)
+            else LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              items(offers, key = { it.id }) { item ->
+                StoreProductCard(item, uiState.currencySymbol, urdu, { onAddToCart(item.id) }, Modifier.width(160.dp))
               }
             }
           }
         }
       }
-      if (demoProductsEnabled) item {
+      if (demoProductsEnabled && filtered.isNotEmpty() && term.isBlank() && selectedCategory == null) item {
         OutlinedButton(onClick = onLoadDemoCatalog, modifier = Modifier.fillMaxWidth()) {
           Icon(Icons.Default.Storefront, null)
           Spacer(Modifier.width(8.dp))
           Text(t("Load sample products for all categories", "تمام کیٹیگریز کے نمونہ پروڈکٹس لوڈ کریں"))
         }
       }
-      if (products.isEmpty()) {
+      if (term.isNotEmpty()) {
+        if (filtered.isEmpty() && serviceResults.isEmpty()) item {
+          EmptyList(t("No matches found", "کوئی نتیجہ نہیں ملا"),
+            t("Try another name, brand or barcode.", "کوئی اور نام، برانڈ یا بارکوڈ تلاش کریں۔"), Icons.Default.Search)
+        }
+        items(filtered, key = { "search-product-${it.id}" }) { product ->
+          StoreProductCard(product, uiState.currencySymbol, urdu, { onAddToCart(product.id) },
+            Modifier.fillMaxWidth(), detailed = true)
+        }
+        items(serviceResults, key = { "search-service-${it.id}" }) { service ->
+          ListTile(if (urdu) service.urduName.ifBlank { service.name } else service.name,
+            t("Open service catalog", "سروس کیٹلاگ کھولیں"), Icons.Default.Handyman,
+            uiState.money(service.effectivePrice), click = onServicesClick)
+        }
+      } else if (selectedCategory != null) {
+        if (displayProducts.isEmpty()) item {
+          Text(t("No products in this category yet.", "اس کیٹیگری میں ابھی پروڈکٹس موجود نہیں۔"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(displayProducts, key = { "category-product-${it.id}" }) { product ->
+          StoreProductCard(product, uiState.currencySymbol, urdu, { onAddToCart(product.id) }, Modifier.fillMaxWidth(), detailed = true)
+        }
+      } else if (filtered.isEmpty()) {
         item {
           Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -161,39 +242,33 @@ fun BusinessHomeScreen(
           }
         }
       }
-    } else {
-      item {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-          IconButton(onClick = { selectedCategory = null }) { Icon(Icons.Default.ArrowBack, t("Back", "واپس")) }
-          Text(categoryLabel(selectedCategory!!, urdu), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-          TextButton(onClick = onAddProduct) { Text(t("+ Product", "+ پروڈکٹ")) }
-        }
-      }
-      val categoryItems = products.filter { categoryMatchesDepartment(it.category, selectedCategory!!) }
-      if (categoryItems.isEmpty()) item {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          Text(t("No products in this category yet.", "اس کیٹیگری میں ابھی پروڈکٹس موجود نہیں۔"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-          if (demoProductsEnabled) Button(onClick = onLoadDemoCatalog, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Storefront, null)
-            Spacer(Modifier.width(8.dp))
-            Text(t("Load sample products", "نمونہ پروڈکٹس لوڈ کریں"))
-          }
-        }
-      }
-      items(categoryItems, key = { "product-${it.id}" }) { product -> StoreProductCard(product, uiState.currencySymbol, urdu, { onAddToCart(product.id) }, Modifier.fillMaxWidth(), detailed = true) }
-    }
   }
 
   if (manageCategories) AlertDialog(onDismissRequest = { manageCategories = false },
     title = { Text(t("Manage categories", "کیٹیگریز کی ترتیب")) },
-    text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Button(onClick = { editingCategory = null; categoryName = ""; showCategoryEditor = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Text(t("Add category", "کیٹیگری شامل کریں")) }
       categories.forEach { name -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f))
         IconButton(onClick = { editingCategory = name; categoryName = name; showCategoryEditor = true }) { Icon(Icons.Default.Edit, t("Edit", "ترمیم")) }
-        IconButton(onClick = { onDeleteCategory(name) }) { Icon(Icons.Default.Delete, t("Delete", "حذف"), tint = MaterialTheme.colorScheme.error) }
+        IconButton(onClick = { categoryToRemove = name }) { Icon(Icons.Default.Delete, t("Delete", "حذف"), tint = MaterialTheme.colorScheme.error) }
       } }
     } }, confirmButton = { TextButton(onClick = { manageCategories = false }) { Text(t("Done", "مکمل")) } })
+
+  categoryToRemove?.let { name ->
+    AlertDialog(onDismissRequest = { categoryToRemove = null },
+      title = { Text(t("Remove category?", "کیٹیگری ہٹائیں؟")) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(name, fontWeight = FontWeight.SemiBold)
+          Text(t("Products in this category will move to Uncategorized.", "اس کیٹیگری کی مصنوعات غیر درجہ بند فہرست میں منتقل ہو جائیں گی۔"))
+        }
+      },
+      confirmButton = { TextButton(onClick = { onDeleteCategory(name); categoryToRemove = null }) {
+        Text(t("Remove category", "کیٹیگری ہٹائیں"), color = MaterialTheme.colorScheme.error)
+      } },
+      dismissButton = { TextButton(onClick = { categoryToRemove = null }) { Text(t("Cancel", "منسوخ کریں")) } })
+  }
 
   if (showCategoryEditor) AlertDialog(onDismissRequest = { showCategoryEditor = false },
     title = { Text(if (editingCategory == null) t("Add category", "کیٹیگری شامل کریں") else t("Edit category", "کیٹیگری تبدیل کریں")) },
@@ -232,10 +307,14 @@ private fun StoreProductCard(item: InventoryItem, currency: String, urdu: Boolea
   val title = if (urdu) urduTitle else englishTitle
   Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(2.dp)) {
     Column(Modifier.padding(if (detailed) 14.dp else 9.dp), verticalArrangement = Arrangement.spacedBy(if (detailed) 10.dp else 5.dp)) {
-      val isOnSale=details.optBoolean("isOnSale",false)||details.optBoolean("saleActive",false)||details.optBoolean("isDiscountActive",false)||details.optDouble("discountPercent",0.0)>0.0
+      val isOnSale = item.isCatalogOffer()
       Box { if(photo!=null||demoPhoto!=null)AsyncImage(model=photo?:demoPhoto,contentDescription=title,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxWidth().height(if(detailed)228.dp else 132.dp).clip(RoundedCornerShape(12.dp))) else Box(Modifier.fillMaxWidth().height(if(detailed)228.dp else 132.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(item.icon,fontSize=42.sp)}
       if(isOnSale)Surface(Modifier.align(Alignment.TopEnd).padding(7.dp),shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary){Text(if(urdu)"سیل" else "SALE",Modifier.padding(horizontal=10.dp,vertical=5.dp),color=Color.White,fontWeight=FontWeight.ExtraBold)} }
       Text(title, style = if (detailed) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = if (detailed) 3 else 2, overflow = TextOverflow.Ellipsis)
+      if (isOnSale) item.regularPriceBeforeSale()?.let { previous ->
+        Text(String.format(Locale.US, "%s %,.2f", currency, previous), color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textDecoration = TextDecoration.LineThrough, style = MaterialTheme.typography.labelSmall)
+      }
       Text(String.format(Locale.US, "%s %,.2f / %s", currency, item.salePrice, item.unit), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.bodyMedium)
       Text(String.format(Locale.US, if (urdu) "اسٹاک: %s %s" else "Stock: %s %s", item.currentStock, item.unit), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Button(onClick = onAdd, enabled = item.currentStock > 0, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp)) {
@@ -286,7 +365,7 @@ private fun categoryLabel(name: String, urdu: Boolean): String {
     "fruit" -> "پھل"; "vegetables" -> "سبزیاں"; "meat" -> "گوشت"; "seafood" -> "سمندری خوراک"
     "dry fruits" -> "خشک میوہ جات"; "spices" -> "مصالحہ جات"; "dairy" -> "ڈیری"
     "beverages" -> "مشروبات"; "snacks" -> "سنیکس"; "beauty" -> "بیوٹی"; "skincare" -> "جلد کی دیکھ بھال"
-    "clothing" -> "کپڑے"; "footwear" -> "جوتے"; "electronics" -> "الیکٹرانکس"
+    "clothing" -> "کپڑے"; "footwear" -> "جوتے"
     "computers" -> "کمپیوٹر"; "accessories" -> "لوازمات"; "uncategorized" -> "غیر درجہ بند"
     else -> name
   }
