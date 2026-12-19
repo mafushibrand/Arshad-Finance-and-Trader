@@ -27,6 +27,7 @@ import com.example.data.model.UserAccount
 import com.example.ui.components.CustomerFeatureTour
 import com.example.ui.dialogs.hasLocalIdentity
 import com.example.ui.dialogs.rememberLocalAccountUnlock
+import com.example.util.MultiIndustryCatalog
 
 @Composable
 fun LoginScreen(
@@ -45,7 +46,7 @@ fun LoginScreen(
   onSaveClientProfile: ((ClientProfileInput) -> Boolean)? = null,
   onAppearance: (() -> Unit)? = null,
   onVerifiedSignIn: (() -> Unit)? = null,
-  onCreateWorkspace: ((ClientProfileInput, AppMode) -> Boolean)? = null
+  onCreateWorkspace: ((ClientProfileInput, AppMode, MultiIndustryCatalog.IndustryInfo?) -> Boolean)? = null
 ) {
   val urdu = appLanguage == AppLanguage.URDU
   fun label(en: String, ur: String) = if (urdu) ur else en
@@ -53,6 +54,8 @@ fun LoginScreen(
   var page by rememberSaveable { mutableStateOf("entry") }
   var message by rememberSaveable { mutableStateOf("") }
   var workspace by rememberSaveable { mutableStateOf(AppMode.BUSINESS_RETAIL) }
+  var categoryId by rememberSaveable { mutableStateOf("") }
+  val category = MultiIndustryCatalog.industries.firstOrNull { it.id == categoryId }
   fun goHome() {
     page = "entry"
     message = ""
@@ -75,7 +78,7 @@ fun LoginScreen(
   if (page == "registration" && !hasProfile) {
     ClientProfileForm(userAccount, urdu, onSave = { profile ->
       when {
-        onCreateWorkspace != null -> onCreateWorkspace(profile, workspace)
+        onCreateWorkspace != null -> onCreateWorkspace(profile, workspace, category.takeUnless { workspace == AppMode.PERSONAL_KHATA })
         onSaveClientProfile != null -> onSaveClientProfile(profile)
         else -> {
           onLoginSuccess(profile.mobile.trim(), profile.shop.trim(), profile.name.trim(), profile.city.trim())
@@ -93,6 +96,9 @@ fun LoginScreen(
           ).forEach { (mode, title) ->
             FilterChip(workspace == mode, { workspace = mode }, label = { Text(title) }, modifier = Modifier.weight(1f))
           }
+        }
+        if (workspace != AppMode.PERSONAL_KHATA) {
+          WorkspaceCategory(category, urdu) { categoryId = it }
         }
       }
     })
@@ -154,6 +160,30 @@ fun LoginScreen(
       alternatives.forEach { (title, action) ->
         if (action != null) TextButton(onClick = action, modifier = Modifier.fillMaxWidth()) { Text(title) }
       }
+    }
+  }
+}
+
+@Composable
+private fun WorkspaceCategory(
+  category: MultiIndustryCatalog.IndustryInfo?, urdu: Boolean, onChoose: (String) -> Unit
+) {
+  fun label(en: String, ur: String) = if (urdu) ur else en
+  var expanded by rememberSaveable { mutableStateOf(false) }
+  var query by rememberSaveable { mutableStateOf("") }
+  OutlinedButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+    Text(category?.let { label(it.name, it.urduName) } ?: label("Business category (optional)", "کاروبار کی قسم (اختیاری)"))
+  }
+  if (!expanded) return
+  OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+    label = { Text(label("Find a business category", "کاروبار کی قسم تلاش کریں")) })
+  val matches = MultiIndustryCatalog.industries.filter {
+    it.name.contains(query.trim(), ignoreCase = true) || it.urduName.contains(query.trim())
+  }.take(6)
+  if (matches.isEmpty()) Text(label("No matching category", "کوئی متعلقہ قسم نہیں ملی"))
+  matches.forEach { match ->
+    TextButton(onClick = { onChoose(match.id); query = ""; expanded = false }) {
+      Text(label(match.name, match.urduName))
     }
   }
 }

@@ -295,9 +295,13 @@ fun FinanceApp(
         onCancelBusinessSetup = { businessSetup = false },
         onSaveClientProfile = { viewModel.saveClientProfile(it, openWorkspace = true).also { saved -> if (saved) businessSetup = true } },
         onVerifiedSignIn = viewModel::resumeLocalWorkspace,
-        onCreateWorkspace = { input, mode ->
+        onCreateWorkspace = { input, mode, category ->
           viewModel.saveClientProfile(input, openWorkspace = true).also { saved ->
-            if (saved) { businessSetup = false; viewModel.confirmAppMode(mode) }
+            if (saved) {
+              businessSetup = false
+              category?.let(viewModel::applyWorkspaceCategory)
+              viewModel.confirmAppMode(mode)
+            }
           }
         },
         onUseFree = openFreeKhata,

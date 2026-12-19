@@ -47,6 +47,20 @@ class AccessDesignTest {
  @Test fun personalUrdu()=screen(true,true)
  @Test fun pricingEnglish()=screen(false,false)
  @Test fun pricingUrdu()=screen(false,true)
+ @Test fun welcomeOffersAccountActionsAndLeadsToSingleRegistrationForm() {
+   compose.setContent { MyApplicationTheme {
+     com.example.ui.screens.LoginScreen(UserAccount(), AppLanguage.ENGLISH, {}, { _, _, _, _ -> },
+       onCreateWorkspace = { _, _, _ -> true })
+   } }
+   compose.onNodeWithTag("welcome_sign_in").assertExists()
+   compose.onNodeWithTag("welcome_recovery").performScrollTo().performClick()
+   compose.onNodeWithText("Back to account").performScrollTo().performClick()
+   compose.onNodeWithTag("welcome_sign_up").performScrollTo().performClick()
+   compose.onNodeWithTag("feature_tour_screen").assertExists()
+   compose.onNodeWithText("Continue to registration").performScrollTo().performClick()
+   compose.onNodeWithTag("registration_modes").assertExists()
+   compose.onNodeWithText("Create workspace").assertExists()
+ }
  @Test fun newAccountOffersSignUpBeforeProfileSettings() {
    var signupOpened = false
    compose.setContent { MyApplicationTheme {

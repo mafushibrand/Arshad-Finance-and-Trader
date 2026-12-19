@@ -84,6 +84,9 @@ import com.example.ui.theme.IceBlueContainer
 import com.example.ui.theme.IceBlueContainerLight
 import com.example.ui.theme.IncomeGreen
 import com.example.ui.theme.InputFieldStyles
+import com.example.business.isServiceItem
+import com.example.business.saleFactor
+import com.example.util.InvoiceNumberGenerator
 import com.example.util.BusinessProfile
 import com.example.util.InvoicePrintExportUtils
 import java.text.SimpleDateFormat
@@ -183,12 +186,12 @@ fun LegacyAddEditInvoiceDialog(
   val paymentMethods = listOf("Cash", "EasyPaisa", "JazzCash", "Bank", "Card", "Raast", "Udhar")
 
   fun buildInvoiceObject(): Invoice {
-    val invoiceNumber = editingInvoice?.invoiceNumber ?: "${businessProfile.invoicePrefix.ifBlank { "AF" }}-${System.currentTimeMillis().toString()}"
+    val invoiceNumber = editingInvoice?.invoiceNumber ?: InvoiceNumberGenerator.next(context, businessProfile.invoicePrefix)
     return Invoice(
       id = editingInvoice?.id ?: 0L,
       invoiceNumber = invoiceNumber,
       customerId = selectedCustomerId,
-      customerName = customerName.trim(),
+      customerName = customerName.trim().ifBlank { "Walk-in" },
       customerPhone = customerPhone.trim(),
       customerAddress = customerAddress.trim(),
       dateMillis = editingInvoice?.dateMillis ?: System.currentTimeMillis(),
@@ -631,19 +634,16 @@ fun LegacyAddEditInvoiceDialog(
                         Toast.makeText(context, "Please enter item or service name", Toast.LENGTH_SHORT).show()
                         return@Button
                       }
-                      val qty = newItemQtyStr.toDoubleOrNull() ?: 1.0
-                      val rate = newItemRateStr.toDoubleOrNull() ?: 0.0
-                      if (rate <= 0.0) {
-                        Toast.makeText(context, "Please enter item rate", Toast.LENGTH_SHORT).show()
+                      val qty = newItemQtyStr.toDoubleOrNull()
+                      val rate = newItemRateStr.toDoubleOrNull()
+                      if (qty == null || !qty.isFinite() || qty <= 0 || rate == null || !rate.isFinite() || rate < 0) {
+                        Toast.makeText(context, t("Enter a valid quantity and price.", "درست مقدار اور قیمت درج کریں۔"), Toast.LENGTH_SHORT).show()
                         return@Button
                       }
 
-                      val isService = newItemUnit.equals("Service", ignoreCase = true) ||
-                          newItemCategory.contains("Service", ignoreCase = true) ||
-                          newItemName.contains("Facial", ignoreCase = true) ||
-                          newItemName.contains("Makeup", ignoreCase = true) ||
-                          newItemName.contains("Stitching", ignoreCase = true) ||
-                          newItemName.contains("Repair", ignoreCase = true)
+                      val stockItem = selectedInventoryItem
+                      val isService = stockItem?.isServiceItem() ?: newItemUnit.equals("Service", ignoreCase = true)
+                      val saleFactor = stockItem?.saleFactor() ?: 1.0
 
                       // If save to inventory is checked, persist to shop database
                       if (saveAsNewProductToInventory && selectedInventoryItem == null) {
@@ -670,9 +670,9 @@ fun LegacyAddEditInvoiceDialog(
                           itemId = selectedInventoryItem?.id,
                           itemName = newItemName.trim(),
                           category = newItemCategory,
-                          quantity = qty,
-                          unit = newItemUnit.trim().ifBlank { "Piece" },
-                          unitPrice = rate,
+                          quantity = qty * saleFactor,
+                          unit = stockItem?.unit ?: newItemUnit.trim().ifBlank { "Piece" },
+                          unitPrice = rate / saleFactor,
                           total = qty * rate,
                           isService = isService
                         )
@@ -686,6 +686,8 @@ fun LegacyAddEditInvoiceDialog(
                       newProductInitialStockStr = "10"
                       saveAsNewProductToInventory = false
                       selectedInventoryItem = null
+                      newItemUnit = "Piece"
+                      newItemCategory = "General"
                     },
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
@@ -1031,15 +1033,16 @@ fun LegacyAddEditInvoiceDialog(
 
         fun saveAndShare(afterSave: (Invoice) -> Unit = {}) {
           if (savingInvoice) return
-          if (customerName.isBlank() || billItems.isEmpty()) {
-            val message = if (customerName.isBlank()) t("Enter the customer name.", "گاہک کا نام درج کریں۔")
+          val requiresCustomer = remainingBalance > 0 && customerName.isBlank()
+          if (requiresCustomer || billItems.isEmpty()) {
+            val message = if (requiresCustomer) t("Enter the customer name for a credit bill.", "ادھار بل کے لیے گاہک کا نام درج کریں۔")
               else t("Add at least one item to the bill.", "بل میں کم از کم ایک آئٹم شامل کریں۔")
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             return
           }
           val financialInputs = listOf(discountStr, extraChargesStr, taxRate) +
             if (isPaidManuallyEdited) listOf(paidAmountStr) else emptyList()
-          if (financialInputs.any { input ->
+          if (amountPaid > grandTotal || discount > subtotal || financialInputs.any { input ->
             input.isNotBlank() && input.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } != true
           }) {
             Toast.makeText(context, t("Check the amounts and tax rate.", "رقوم اور ٹیکس کی شرح چیک کریں۔"), Toast.LENGTH_SHORT).show()

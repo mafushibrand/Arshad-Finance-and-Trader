@@ -22,7 +22,7 @@ internal fun topSellingCatalogProducts(
 ): List<TopSellingProduct> {
   val eligible = products.filter { it.id > 0 && !it.isServiceItem() }.associateBy { it.id }
   if (eligible.isEmpty()) return emptyList()
-  val returns = records.filter { it.kind == "SALES_RETURN" && !it.archived }
+  val returns = records.filter { it.kind == "SALES_RETURN" }
     .groupBy { BusinessLibrary.details(it.payload).optLong("invoiceId", -1) }
   val counts = mutableMapOf<Long, Int>()
   for (invoice in invoices) {

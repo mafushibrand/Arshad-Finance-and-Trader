@@ -89,7 +89,10 @@ fun BusinessHomeScreen(
   )
   val categories = (mainDepartments + savedCategories + uiState.inventoryItems.map { it.category.trim() }.filter { it.isNotBlank() })
     .distinctBy { it.lowercase(Locale.ROOT) }.filterNot { it.lowercase(Locale.ROOT) in hidden }.sortedBy { it.lowercase(Locale.ROOT) }
-  val products = uiState.inventoryItems.filter { it.salePrice > 0.0 && !it.isServiceItem() }
+  val products = remember(uiState.inventoryItems) {
+    uiState.inventoryItems.filter { it.salePrice > 0.0 && !it.isServiceItem() &&
+      !BusinessLibrary.details(it.detailsJson).optBoolean("archived") }
+  }
   val term = query.trim()
   val filtered = remember(products, term) {
     products.filter { item ->
